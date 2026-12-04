@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { localized, money, timeOf } from "@/lib/format";
 import { ageLabel, bookSeat, cancelSeat, cancelSession, getRoster, listParticipants, listSessions, markAttendance, type ParticipantView, passLabel, type RosterSeat, type SessionView, type Timetable } from "@/lib/classes";
 import { dangerBtn, Drawer, Empty, errorText, inputCls, primaryBtn, quietBtn } from "./ui";
@@ -26,12 +26,17 @@ export function Week({ timetable }: { timetable: Timetable }) {
   const [open, setOpen] = useState<{ scheduleId: string; date: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Answers can arrive out of order when the week is changed quickly: only the latest request may update the screen.
+  const latest = useRef(0);
   const refresh = useCallback(async () => {
+    const mine = ++latest.current;
     try {
-      setSessions((await listSessions(start, shift(start, 6))).sessions);
+      const loaded = (await listSessions(start, shift(start, 6))).sessions;
+      if (mine !== latest.current) return;
+      setSessions(loaded);
       setError(null);
     } catch (err) {
-      setError(errorText(err, "Could not load the sessions"));
+      if (mine === latest.current) setError(errorText(err, "Could not load the sessions"));
     }
   }, [start]);
 
@@ -109,7 +114,7 @@ function SessionCard({ session: s, tz, onOpen }: { session: SessionView; tz: str
     <button type="button" onClick={onOpen} className={`block w-full rounded-md border px-2.5 py-2 text-left text-xs shadow-sm transition hover:border-slate-400 ${s.cancelled ? "border-slate-200 bg-slate-50 text-slate-400" : "border-slate-200 bg-white"}`}>
       <div className="flex items-baseline justify-between gap-2">
         <span className={`font-semibold tabular-nums ${s.cancelled ? "line-through" : "text-slate-900"}`}>{timeOf(s.startAt, tz)}</span>
-        {s.cancelled ? <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">Cancelled</span> : full ? <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">Full</span> : null}
+        {s.cancelled ? <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">Cancelled</span> : s.hidden ? <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">Hidden</span> : full ? <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">Full</span> : null}
       </div>
       <div className={`mt-0.5 truncate text-sm font-medium ${s.cancelled ? "" : "text-slate-800"}`}>{localized(s.program.name)}</div>
       {s.coach ? <div className="truncate text-slate-500">{localized(s.coach.name)}</div> : null}
@@ -176,6 +181,7 @@ function Roster({ scheduleId, date, timetable, onClose, onChanged }: { scheduleI
   const s = data?.session;
   const seated = data?.seats.filter((x) => x.booking.status !== "waitlisted") ?? [];
   const waiting = data?.seats.filter((x) => x.booking.status === "waitlisted") ?? [];
+  const unreleased = data?.seats.filter((x) => x.booking.status === "booked" || x.booking.status === "waitlisted").length ?? 0;
   const inSession = new Set(data?.seats.map((x) => x.booking.participantId));
   const candidates = people.filter((p) => !inSession.has(p.id));
   const sessionYear = Number(date.slice(0, 4));
@@ -201,6 +207,17 @@ function Roster({ scheduleId, date, timetable, onClose, onChanged }: { scheduleI
           </div>
 
           {s.cancelled ? <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">This session was cancelled{s.note ? `: ${s.note}` : "."} Everyone booked was told and got their session back.</p> : null}
+          {s.cancelled && unreleased > 0 ? (
+            <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              <p>
+                {unreleased} {unreleased === 1 ? "place was" : "places were"} not released when the session was cancelled.
+              </p>
+              <button type="button" disabled={busy !== null} onClick={() => run("call-off", () => cancelSession(scheduleId, date, s.note ?? ""), "Could not release the places")} className={`${quietBtn} mt-2 bg-white`}>
+                Release {unreleased === 1 ? "it" : "them"} and tell the {unreleased === 1 ? "family" : "families"}
+              </button>
+            </div>
+          ) : null}
+          {s.hidden && !s.cancelled ? <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">This class is hidden from customers. It still runs for the people below, and you can add more.</p> : null}
 
           <section>
             <h3 className="mb-2 text-sm font-semibold">Participants</h3>

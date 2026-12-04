@@ -54,6 +54,7 @@ export class ClassNotifier implements OnModuleInit {
     if (event.type === CLASS_REMINDER_EVENT) {
       // Re-read at delivery: a cancelled place, a session called off or one already under way gets no reminder.
       if (booking.status !== "booked" || payload.startAt !== booking.startAt || new Date(booking.startAt) <= now) return;
+      if ((await this.repo.listExceptions(event.tenantId, booking.date, booking.date)).some((e) => e.scheduleId === booking.scheduleId)) return;
     } else if (event.type === CLASS_PROMOTED_EVENT) {
       if (booking.status !== "booked") return;
     }

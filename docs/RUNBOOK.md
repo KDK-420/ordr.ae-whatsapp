@@ -79,6 +79,11 @@ session of a weekly timetable, with limited places.
   that date and inserts "booked" or "waitlisted" in one transaction. A partial unique index stops
   the same participant holding two live places in one session. When a place frees, or staff give
   the class more places, the longest waiting participant moves up and gets a WhatsApp message.
+- **One winner.** Cancelling a place, releasing it when a session is called off, attaching a pass
+  and marking attendance all write "only if the place is still in the state I read"
+  (`updateBooking(..., ifStatus)`). Of two callers, one gets the row and acts (refund, message);
+  the other gets nothing and stops. So a session is given back at most once, however many
+  cancellations and call-offs overlap, and calling a session off twice is safe.
 - **Changing a class time.** Pausing a time, or narrowing its dates, releases the upcoming places
   on the sessions that no longer run: the families are told and the sessions go back on their
   passes. Moving a time to another day or hour is refused while upcoming places are booked on it
@@ -86,7 +91,13 @@ session of a weekly timetable, with limited places.
 - **Passes.** Staff record a sale on the participant (Classes › Participants). Payment is taken
   outside the system. Booking takes one session from a usable pass; cancelling before the cut-off
   gives it back; cancelling later, or not turning up, does not. Staff cancelling a whole session
-  gives everyone's session back.
+  gives everyone's session back. A place that came off the waiting list inside the cut-off
+  (`ClassBooking.promotedAt`) can still be cancelled without losing the session: the family did
+  not choose that timing. With `requirePass` on, a freed place goes to the first person waiting
+  who still has a usable pass; the others keep their spot in the queue.
+- **Hiding a class** (Catalog or Classes › Timetable › Edit class) closes it to new customer
+  bookings only. Its sessions still run, staff still see the rosters and can add people, and the
+  coach stays blocked for private lessons at those hours. To stop a class, pause its times.
 - **Rules** (`tenant.settings.classes`, edited under Classes › Passes and rules): `requirePass`
   (default off: without a pass the session is paid at the venue), `cancelCutoffMinutes` (120),
   `waitlist` (on), `bookAheadDays` (14). Customers are held to the age group and the booking

@@ -140,6 +140,7 @@ function ClassForm({ program, currency, onClose, onSaved }: { program: Offering 
           <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
           Customers can see and book this class
         </label>
+        {program && !isActive ? <p className="text-xs text-amber-700">A hidden class still runs for the people already booked, and staff can still add people. To stop a class and tell the families, pause its times instead.</p> : null}
         {error ? <p className="text-sm text-red-600">{error}</p> : null}
         <div className="flex gap-2">
           <button type="submit" disabled={busy} className={primaryBtn}>

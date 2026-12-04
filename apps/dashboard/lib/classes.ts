@@ -65,6 +65,8 @@ export interface SessionView {
   waitlisted: number;
   seatsLeft: number;
   cancelled: boolean;
+  /** The class is hidden from customers; it still runs and staff can add people. */
+  hidden: boolean;
   note?: string;
   minAge?: number;
   maxAge?: number;

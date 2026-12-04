@@ -885,6 +885,8 @@ model ClassBooking {
   passId         String?
   source         String
   createdBy      String?
+  /// When the place came off the waiting list
+  promotedAt     DateTime?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 

@@ -259,6 +259,13 @@ describe("group classes", () => {
     expect(body(await send(fixtures.textMessageWebhook("Lina Haddad", base)))).toContain("What year were they born?");
     await send(fixtures.textMessageWebhook("nine", base));
     expect(sender.to(base.from).slice(-2).map(body).join(" ")).toContain("four digits");
+    // A slip of the fingers (2071 for 2017) is answered as what it is, not as "the session is gone".
+    expect(body(await send(fixtures.textMessageWebhook("2071", base)))).toBe('That name or birth year does not look right. Send "classes" to start again.');
+    await send(fixtures.textMessageWebhook("classes", base));
+    await send(fixtures.listReplyWebhook("cls_kids_foil", "Kids Foil Beginners", base));
+    await send(fixtures.listReplyWebhook("cls_kids_mon@2026-12-07", "Mon 7 Dec, 17:00", base));
+    await send(fixtures.listReplyWebhook("new", "Someone new", base));
+    await send(fixtures.textMessageWebhook("Lina Haddad", base));
     const booked = body(await send(fixtures.textMessageWebhook("2017", base)));
     expect(booked).toBe("Booked! Lina Haddad has a place in Kids Foil Beginners on *Mon 7 Dec, 17:00* with Coach Omar. AED 90.00 for the session, paid at the academy. We will remind you before the class.\n📍 Sports Hall, Level 1, Example Sports Centre, Dubai");
     expect((await session("cls_kids_mon")).session).toMatchObject({ booked: 1, seatsLeft: 0 });

@@ -20,14 +20,14 @@ import {
 
 type ParticipantRow = { id: string; tenantId: string; customerId: string; name: string; birthYear: number | null; level: string | null; notes: string | null; isActive: boolean; createdAt: Date };
 type ScheduleRow = { id: string; tenantId: string; offeringId: string; resourceId: string | null; weekday: number; startTime: string; durationMinutes: number; capacity: number; minAge: number | null; maxAge: number | null; level: string | null; startsOn: string | null; endsOn: string | null; isActive: boolean };
-type BookingRow = { id: string; tenantId: string; scheduleId: string; date: string; startAt: Date; customerId: string; participantId: string; conversationId: string | null; status: string; passId: string | null; source: string; createdBy: string | null; createdAt: Date; updatedAt: Date };
+type BookingRow = { id: string; tenantId: string; scheduleId: string; date: string; startAt: Date; customerId: string; participantId: string; conversationId: string | null; status: string; passId: string | null; source: string; createdBy: string | null; promotedAt: Date | null; createdAt: Date; updatedAt: Date };
 type PlanRow = { id: string; tenantId: string; name: unknown; sessions: number | null; validDays: number; priceMinor: number; offeringIds: unknown; sortOrder: number; isActive: boolean };
 type PassRow = { id: string; tenantId: string; customerId: string; participantId: string; planId: string | null; name: string; sessionsTotal: number | null; sessionsUsed: number; validFrom: string; validUntil: string; offeringIds: unknown; pricePaidMinor: number; status: string; createdBy: string | null; createdAt: Date };
 
 const ids = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 const toParticipant = (r: ParticipantRow): Participant => ({ id: r.id, tenantId: r.tenantId, customerId: r.customerId, name: r.name, birthYear: r.birthYear ?? undefined, level: r.level ?? undefined, notes: r.notes ?? undefined, isActive: r.isActive, createdAt: r.createdAt.toISOString() });
 const toSchedule = (r: ScheduleRow): ClassSchedule => ({ id: r.id, tenantId: r.tenantId, offeringId: r.offeringId, resourceId: r.resourceId ?? undefined, weekday: r.weekday, startTime: r.startTime, durationMinutes: r.durationMinutes, capacity: r.capacity, minAge: r.minAge ?? undefined, maxAge: r.maxAge ?? undefined, level: r.level ?? undefined, startsOn: r.startsOn ?? undefined, endsOn: r.endsOn ?? undefined, isActive: r.isActive });
-const toBooking = (r: BookingRow): ClassBooking => ({ id: r.id, tenantId: r.tenantId, scheduleId: r.scheduleId, date: r.date, startAt: r.startAt.toISOString(), customerId: r.customerId, participantId: r.participantId, conversationId: r.conversationId ?? undefined, status: r.status as SeatStatus, passId: r.passId ?? undefined, source: r.source, createdBy: r.createdBy ?? undefined, createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt.toISOString() });
+const toBooking = (r: BookingRow): ClassBooking => ({ id: r.id, tenantId: r.tenantId, scheduleId: r.scheduleId, date: r.date, startAt: r.startAt.toISOString(), customerId: r.customerId, participantId: r.participantId, conversationId: r.conversationId ?? undefined, status: r.status as SeatStatus, passId: r.passId ?? undefined, source: r.source, createdBy: r.createdBy ?? undefined, promotedAt: r.promotedAt?.toISOString(), createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt.toISOString() });
 const toPlan = (r: PlanRow): ClassPlan => ({ id: r.id, tenantId: r.tenantId, name: (r.name ?? {}) as Record<string, string>, sessions: r.sessions, validDays: r.validDays, priceMinor: r.priceMinor, offeringIds: ids(r.offeringIds), sortOrder: r.sortOrder, isActive: r.isActive });
 const toPass = (r: PassRow): ClassPass => ({ id: r.id, tenantId: r.tenantId, customerId: r.customerId, participantId: r.participantId, planId: r.planId ?? undefined, name: r.name, sessionsTotal: r.sessionsTotal, sessionsUsed: r.sessionsUsed, validFrom: r.validFrom, validUntil: r.validUntil, offeringIds: ids(r.offeringIds), pricePaidMinor: r.pricePaidMinor, status: r.status as ClassPass["status"], createdBy: r.createdBy ?? undefined, createdAt: r.createdAt.toISOString() });
 
@@ -126,14 +126,14 @@ export class PrismaClassRepository implements ClassRepository {
     }
   }
 
-  async promoteNext(tenantId: string, scheduleId: string, date: string, capacity: number): Promise<ClassBooking | null> {
+  async promoteNext(tenantId: string, scheduleId: string, date: string, capacity: number, bookingId?: string, at?: Date): Promise<ClassBooking | null> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "ClassSchedule" WHERE "id" = ${scheduleId} FOR UPDATE`;
       const taken = await tx.classBooking.count({ where: { tenantId, scheduleId, date, status: { in: SEATED } } });
       if (taken >= capacity) return null;
-      const next = await tx.classBooking.findFirst({ where: { tenantId, scheduleId, date, status: "waitlisted" }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+      const next = await tx.classBooking.findFirst({ where: { tenantId, scheduleId, date, status: "waitlisted", ...(bookingId ? { id: bookingId } : {}) }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
       if (!next) return null;
-      return toBooking(await tx.classBooking.update({ where: { id: next.id }, data: { status: "booked" } }));
+      return toBooking(await tx.classBooking.update({ where: { id: next.id }, data: { status: "booked", promotedAt: at ?? new Date() } }));
     });
   }
 
@@ -158,9 +158,13 @@ export class PrismaClassRepository implements ClassRepository {
     return rows.map(toBooking);
   }
 
-  async updateBooking(tenantId: string, id: string, patch: Partial<Pick<ClassBooking, "status" | "passId">>): Promise<ClassBooking | null> {
-    if (!(await this.prisma.classBooking.findFirst({ where: { tenantId, id }, select: { id: true } }))) return null;
-    return toBooking(await this.prisma.classBooking.update({ where: { id }, data: { ...(patch.status ? { status: patch.status } : {}), ...("passId" in patch ? { passId: patch.passId ?? null } : {}) } }));
+  async updateBooking(tenantId: string, id: string, patch: Partial<Pick<ClassBooking, "status" | "passId">>, ifStatus?: SeatStatus[]): Promise<ClassBooking | null> {
+    // One conditional statement: of two callers changing the same place, only one gets a row back.
+    const changed = await this.prisma.classBooking.updateMany({
+      where: { tenantId, id, ...(ifStatus ? { status: { in: ifStatus } } : {}) },
+      data: { ...(patch.status ? { status: patch.status } : {}), ...("passId" in patch ? { passId: patch.passId ?? null } : {}) },
+    });
+    return changed.count === 0 ? null : this.getBooking(tenantId, id);
   }
 
   async listPlans(tenantId: string, opts: { includeInactive?: boolean } = {}): Promise<ClassPlan[]> {

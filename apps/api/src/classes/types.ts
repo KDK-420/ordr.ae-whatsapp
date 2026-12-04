@@ -72,6 +72,8 @@ export interface ClassBooking {
   passId?: string;
   source: string;
   createdBy?: string;
+  /** When the place came off the waiting list, if it did. */
+  promotedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -164,11 +166,18 @@ export interface ClassRepository {
    * A participant already holding a place or a waiting-list spot gets DuplicateSeatError.
    */
   takeSeat(input: Omit<ClassBooking, "id" | "status" | "createdAt" | "updatedAt">, capacity: number, waitlist: boolean): Promise<ClassBooking>;
-  /** Moves the longest-waiting participant into a free seat, if there is both; resolves to them. */
-  promoteNext(tenantId: string, scheduleId: string, date: string, capacity: number): Promise<ClassBooking | null>;
+  /**
+   * Moves a waiting participant into a free seat, if there is both; resolves to them. The longest
+   * waiting one, or the one named by `bookingId` when the caller has chosen who is next.
+   */
+  promoteNext(tenantId: string, scheduleId: string, date: string, capacity: number, bookingId?: string, at?: Date): Promise<ClassBooking | null>;
   getBooking(tenantId: string, id: string): Promise<ClassBooking | null>;
   listBookings(tenantId: string, filter?: SeatFilter): Promise<ClassBooking[]>;
-  updateBooking(tenantId: string, id: string, patch: Partial<Pick<ClassBooking, "status" | "passId">>): Promise<ClassBooking | null>;
+  /**
+   * Changes a place. With `ifStatus`, only when its status is one of those at the moment of
+   * writing (resolves to null otherwise), so two callers can never both cancel or both charge it.
+   */
+  updateBooking(tenantId: string, id: string, patch: Partial<Pick<ClassBooking, "status" | "passId">>, ifStatus?: SeatStatus[]): Promise<ClassBooking | null>;
 
   listPlans(tenantId: string, opts?: { includeInactive?: boolean }): Promise<ClassPlan[]>;
   getPlan(tenantId: string, id: string): Promise<ClassPlan | null>;

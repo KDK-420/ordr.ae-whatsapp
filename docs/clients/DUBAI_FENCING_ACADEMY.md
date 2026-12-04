@@ -28,7 +28,7 @@ interim "request a class, staff confirm by hand" stage. Step 3 (paying online) i
 
 Still open before the client goes live:
 
-1. Merge and deploy. The database change is additive (new tables only).
+1. Merge and deploy. The database change is additive (new tables, two migrations).
 2. Everything in section 4 from task 1 onwards: the discovery call, the number, Meta
    verification, their real programs and prices.
 3. Submit the class message template to Meta for approval (Settings › WhatsApp templates). Until

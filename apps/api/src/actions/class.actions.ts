@@ -33,6 +33,7 @@ const C = {
   needsPass: { en: "A class pass is needed to book, and {{name}} has none with a session left. Send \"agent\" and our team will help you get one.", ar: "يلزم وجود باقة حصص للحجز، ولا توجد لدى {{name}} باقة بها حصص متبقية. أرسل \"موظف\" وسيساعدك فريقنا." },
   notEligible: { en: "Sorry, {{reason}}. Send \"menu\" to pick another class.", ar: "عذراً، هذه الحصة لفئة عمرية أخرى. أرسل \"القائمة\" لاختيار حصة أخرى." },
   duplicate: { en: "{{name}} already has a place in that session.", ar: "لدى {{name}} مكان في هذه الحصة بالفعل." },
+  badPerson: { en: "That name or birth year does not look right. Send \"classes\" to start again.", ar: "الاسم أو سنة الميلاد غير صحيحة. أرسل \"حصص\" للبدء من جديد." },
   refused: { en: "That session cannot be booked any more. Send \"menu\" to pick another one.", ar: "لم يعد من الممكن حجز هذه الحصة. أرسل \"القائمة\" لاختيار حصة أخرى." },
   onWaitingList: { en: "Waiting list", ar: "قائمة الانتظار" },
   seatCancelled: { en: "The place on {{when}} has been cancelled.", ar: "تم إلغاء المكان في {{when}}." },
@@ -109,6 +110,8 @@ export function registerClassActions(registry: MapActionRegistry, classes: Class
       if (err.code === "needs_pass") return { status: "refused", participantId, text: t(C.needsPass, lang, values) };
       if (err.code === "not_eligible") return { status: "refused", participantId, text: t(C.notEligible, lang, { reason: err.message }) };
       if (err.code === "duplicate") return { status: "refused", participantId, text: t(C.duplicate, lang, values) };
+      // Only adding the participant can be "invalid": the name or the birth year they typed.
+      if (err.code === "invalid") return { status: "refused", participantId, text: t(C.badPerson, lang) };
       return { status: "refused", participantId, text: t(C.refused, lang) };
     }
   });

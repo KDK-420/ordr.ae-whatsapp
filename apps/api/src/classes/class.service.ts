@@ -57,6 +57,8 @@ export interface SessionView {
   waitlisted: number;
   seatsLeft: number;
   cancelled: boolean;
+  /** The class is hidden from customers: it still runs for the people in it, and only staff add to it. */
+  hidden: boolean;
   note?: string;
   minAge?: number;
   maxAge?: number;
@@ -90,7 +92,14 @@ interface Context {
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const digits = (v: string) => v.replace(/\D/g, "");
+/**
+ * A phone number as staff type it, as the WhatsApp id the parent writes from. "+971 50 111 0001",
+ * "00971501110001", "0501110001" and "501110001" are all the same UAE mobile.
+ */
+export function toWaId(phone: string): string {
+  const d = phone.replace(/\D/g, "").replace(/^00/, "");
+  return d.replace(/^0?(5\d{8})$/, "971$1").replace(/^9710(5\d{8})$/, "971$1");
+}
 
 /**
  * Group classes: the timetable, who has a seat in which session, waiting lists, passes and
@@ -183,11 +192,36 @@ export class ClassService {
     return updated;
   }
 
-  /** Frees a place because the session will not run: the session goes back on the pass and the family is told. */
-  private async release(b: ClassBooking, note?: string): Promise<void> {
-    if (b.passId) await this.repo.usePass(b.tenantId, b.passId, -1);
-    await this.repo.updateBooking(b.tenantId, b.id, { status: "cancelled", passId: undefined });
-    await this.bus.publish(this.event(randomUUID(), CLASS_CANCELLED_EVENT, b, { startAt: b.startAt, note, wasWaitlisted: b.status === "waitlisted" }));
+  /**
+   * Takes a live place out of its session, exactly once: of two callers, one gets the place as it
+   * was at that moment (its status, and the pass a session came off), the other gets null.
+   */
+  private async vacate(tenantId: string, bookingId: string): Promise<{ was: "booked" | "waitlisted"; booking: ClassBooking } | null> {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const current = await this.repo.getBooking(tenantId, bookingId);
+      if (!current || (current.status !== "booked" && current.status !== "waitlisted")) return null;
+      const updated = await this.repo.updateBooking(tenantId, bookingId, { status: "cancelled" }, [current.status]);
+      if (updated) return { was: current.status, booking: updated };
+      // Its status changed between the read and the write (it was just promoted): look again.
+    }
+    return null;
+  }
+
+  /** Gives the session back to the pass a cancelled place was charged to. */
+  private async refund(booking: ClassBooking): Promise<boolean> {
+    if (!booking.passId) return false;
+    const returned = (await this.repo.usePass(booking.tenantId, booking.passId, -1)) !== null;
+    if (returned) await this.repo.updateBooking(booking.tenantId, booking.id, { passId: undefined });
+    return returned;
+  }
+
+  /** Frees a place because the session will not run: the session goes back on the pass and the family is told. Resolves to false when the place was already gone. */
+  private async release(b: ClassBooking, note?: string): Promise<boolean> {
+    const gone = await this.vacate(b.tenantId, b.id);
+    if (!gone) return false;
+    await this.refund(gone.booking);
+    await this.bus.publish(this.event(randomUUID(), CLASS_CANCELLED_EVENT, b, { startAt: b.startAt, note, wasWaitlisted: gone.was === "waitlisted" }));
+    return true;
   }
 
   /** A bigger class has room for the people who were waiting: they move up, first come first, in every session still to come. */
@@ -209,7 +243,7 @@ export class ClassService {
     if (s.minAge !== undefined && s.maxAge !== undefined && s.maxAge < s.minAge) throw new ClassError("invalid", "the oldest age is below the youngest age");
   }
 
-  /** Sessions on local dates fromDate to toDate, inclusive, with how full each one is. Cancelled ones are included and marked. */
+  /** Sessions on local dates fromDate to toDate, inclusive, with how full each one is. Cancelled ones, and those of a class hidden from customers, are included and marked. */
   async sessions(tenantId: string, fromDate: string, toDate: string, opts: { offeringId?: string } = {}): Promise<SessionView[]> {
     if (!DATE.test(fromDate) || !DATE.test(toDate) || toDate < fromDate) throw new ClassError("invalid", "from and to must be dates, with to on or after from");
     const ctx = await this.context(tenantId);
@@ -230,7 +264,7 @@ export class ClassService {
     const out: SessionView[] = [];
     for (const s of schedules) {
       const program = programs.get(s.offeringId);
-      if (!program || !program.isActive) continue;
+      if (!program) continue;
       if (opts.offeringId && s.offeringId !== opts.offeringId) continue;
       for (const o of occurrences(s, fromDate, toDate, ctx.tz)) {
         const key = sessionKey(s.id, o.date);
@@ -250,6 +284,7 @@ export class ClassService {
           waitlisted: c.waitlisted,
           seatsLeft: Math.max(0, s.capacity - c.booked),
           cancelled: !!off,
+          hidden: !program.isActive,
           note: off?.note,
           minAge: s.minAge,
           maxAge: s.maxAge,
@@ -266,7 +301,9 @@ export class ClassService {
     const now = this.now();
     const today = localDateKey(now, ctx.tz);
     const days = Math.min(opts.days ?? ctx.policy.bookAheadDays, ctx.policy.bookAheadDays);
-    return (await this.sessions(tenantId, today, addDays(today, days), opts)).filter((s) => !s.cancelled && new Date(s.startAt) > now);
+    // The same limit book() applies, to the minute: nothing is offered that would then be refused.
+    const until = now.getTime() + days * 24 * 60 * 60_000;
+    return (await this.sessions(tenantId, today, addDays(today, days), opts)).filter((s) => !s.cancelled && !s.hidden && new Date(s.startAt) > now && new Date(s.startAt).getTime() <= until);
   }
 
   /** When coaches are teaching, so the appointment engine does not offer those times for private lessons. */
@@ -313,7 +350,7 @@ export class ClassService {
 
   /** Staff adding someone who came in person: the parent is found or created by phone number. */
   async addParticipantByPhone(tenantId: string, input: ParticipantInput & { phone: string; parentName?: string }): Promise<Participant> {
-    const waId = digits(input.phone).replace(/^0(5\d{8})$/, "971$1");
+    const waId = toWaId(input.phone);
     if (waId.length < 8 || waId.length > 15) throw new ClassError("invalid", "enter the parent's mobile number in international format");
     const customer = await this.customers.upsertCustomer(tenantId, waId, input.parentName?.trim() || undefined);
     const { phone: _phone, parentName: _parent, ...rest } = input;
@@ -349,7 +386,10 @@ export class ClassService {
     if (!DATE.test(input.date)) throw new ClassError("invalid", "that is not a date");
     const schedule = await this.repo.getSchedule(input.tenantId, input.scheduleId);
     if (!schedule || !runsOn(schedule, input.date)) throw new ClassError("unavailable", "there is no such class on that date");
-    if ((await this.repo.listExceptions(input.tenantId, input.date, input.date)).some((e) => e.scheduleId === schedule.id)) throw new ClassError("unavailable", "that session was cancelled");
+    // A class hidden from customers keeps running for the people in it; only staff add to it.
+    const program = await this.catalog.getOffering(input.tenantId, schedule.offeringId);
+    if (!program || (!program.isActive && !input.staff)) throw new ClassError("unavailable", "that class is not open for booking");
+    if (await this.calledOff(input.tenantId, schedule.id, input.date)) throw new ClassError("unavailable", "that session was cancelled");
     const startAt = zonedToUtc(input.date, schedule.startTime, ctx.tz);
     // Staff can still add a walk-in once the class has begun; customers cannot book a session in progress.
     if (startAt <= now && !input.staff) throw new ClassError("unavailable", "that session has already started");
@@ -377,19 +417,40 @@ export class ClassService {
       if (err instanceof DuplicateSeatError) throw new ClassError("duplicate", err.existing.status === "waitlisted" ? "this participant is already on the waiting list for that session" : "this participant already has a place in that session");
       throw err;
     }
-    const used = booking.status === "booked" ? await this.settle(booking, pass, ctx) : null;
+    // Staff may have called the session off while this place was being taken. Checking again after
+    // the seat exists means either this check or the call-off's sweep is certain to see the other.
+    if (await this.calledOff(input.tenantId, schedule.id, input.date)) {
+      await this.vacate(input.tenantId, booking.id);
+      throw new ClassError("unavailable", "that session was cancelled");
+    }
+    let used: ClassPass | null = null;
+    if (booking.status === "booked") {
+      used = await this.charge(booking, pass);
+      // The pass's last session went to another booking made at the same moment.
+      if (ctx.policy.requirePass && !input.staff && !used) {
+        await this.vacate(input.tenantId, booking.id);
+        throw new ClassError("needs_pass", "a class pass is needed to book, and this participant has none with a session left");
+      }
+      await this.remind(booking, ctx);
+    }
     const session = await this.session(input.tenantId, schedule.id, input.date);
     this.logger.log(`class seat ${booking.id}: ${participant.name} ${booking.status} for ${session.key}${used ? ` on pass ${used.id}` : ""}`);
     return { booking: used ? { ...booking, passId: used.id } : booking, session, pass: used ? passView(used, input.date) : null };
   }
 
-  /** What follows a confirmed seat: a session comes off the pass, and reminders are queued. */
-  private async settle(booking: ClassBooking, pass: ClassPass | null, ctx: Context): Promise<ClassPass | null> {
-    let used: ClassPass | null = null;
-    if (pass) {
-      used = await this.repo.usePass(booking.tenantId, pass.id, 1);
-      if (used) await this.repo.updateBooking(booking.tenantId, booking.id, { passId: used.id });
-    }
+  /** Takes a session from the pass for a confirmed place. Resolves to null when nothing was charged. */
+  private async charge(booking: ClassBooking, pass: ClassPass | null): Promise<ClassPass | null> {
+    if (!pass) return null;
+    const used = await this.repo.usePass(booking.tenantId, pass.id, 1);
+    if (!used) return null;
+    // Written only while the place is still booked: if it was cancelled in between, the session goes straight back.
+    if (await this.repo.updateBooking(booking.tenantId, booking.id, { passId: used.id }, ["booked"])) return used;
+    await this.repo.usePass(booking.tenantId, pass.id, -1);
+    return null;
+  }
+
+  /** Queues the reminders for a confirmed place. */
+  private async remind(booking: ClassBooking, ctx: Context): Promise<void> {
     const start = new Date(booking.startAt).getTime();
     const now = this.now().getTime();
     for (const lead of ctx.policy.reminderMinutes) {
@@ -397,52 +458,90 @@ export class ClassService {
       if (at <= now) continue;
       await this.outbox.schedule([this.event(`${booking.id}:class-reminder:${lead}`, CLASS_REMINDER_EVENT, booking, { leadMinutes: lead, startAt: booking.startAt })], new Date(at));
     }
-    return used;
+  }
+
+  private async calledOff(tenantId: string, scheduleId: string, date: string): Promise<boolean> {
+    return (await this.repo.listExceptions(tenantId, date, date)).some((e) => e.scheduleId === scheduleId);
   }
 
   /**
    * Gives up a place or a waiting-list spot. A customer cancelling after the cut-off keeps the
-   * seat free for someone else but does not get the session back. The first person waiting moves up.
+   * seat free for someone else but does not get the session back, unless the place only reached
+   * them inside the cut-off (it came off the waiting list late). The first person waiting moves up.
    */
   async cancel(input: { tenantId: string; bookingId: string; customerId?: string; staff?: boolean }): Promise<{ booking: ClassBooking; sessionReturned: boolean; late: boolean; promoted: ClassBooking | null }> {
     const ctx = await this.context(input.tenantId);
     const booking = await this.repo.getBooking(input.tenantId, input.bookingId);
     if (!booking || (!input.staff && booking.customerId !== input.customerId)) throw new ClassError("not_found", "class booking not found");
     if (booking.status !== "booked" && booking.status !== "waitlisted") throw new ClassError("not_allowed", `a ${booking.status.replace("_", " ")} place cannot be cancelled`);
-    const minutesLeft = (new Date(booking.startAt).getTime() - this.now().getTime()) / 60_000;
+    const start = new Date(booking.startAt).getTime();
+    const minutesLeft = (start - this.now().getTime()) / 60_000;
     if (!input.staff && minutesLeft <= 0) throw new ClassError("not_allowed", "that session has already started");
-    const late = !input.staff && booking.status === "booked" && minutesLeft < ctx.policy.cancelCutoffMinutes;
-    const hadSeat = booking.status === "booked";
-    let sessionReturned = false;
-    if (booking.passId && !late) sessionReturned = (await this.repo.usePass(input.tenantId, booking.passId, -1)) !== null;
-    const updated = (await this.repo.updateBooking(input.tenantId, booking.id, { status: "cancelled", ...(sessionReturned ? { passId: undefined } : {}) }))!;
-    const promoted = hadSeat ? await this.promote(input.tenantId, booking.scheduleId, booking.date, ctx) : null;
+    const gone = await this.vacate(input.tenantId, booking.id);
+    if (!gone) throw new ClassError("not_allowed", "that place was already cancelled");
+    const cutoffMs = ctx.policy.cancelCutoffMinutes * 60_000;
+    const cameLate = !!gone.booking.promotedAt && start - new Date(gone.booking.promotedAt).getTime() < cutoffMs;
+    const late = !input.staff && gone.was === "booked" && minutesLeft < ctx.policy.cancelCutoffMinutes && !cameLate;
+    const sessionReturned = late ? false : await this.refund(gone.booking);
+    const updated = sessionReturned ? { ...gone.booking, passId: undefined } : gone.booking;
+    const promoted = gone.was === "booked" ? await this.promote(input.tenantId, booking.scheduleId, booking.date, ctx) : null;
     return { booking: updated, sessionReturned, late, promoted };
   }
 
-  /** Moves the first person on the waiting list into a freed seat and tells them. */
+  /**
+   * Moves the first person on the waiting list into a freed seat and tells them. When a pass is
+   * needed to book, the first person who still has one: the others keep their spot in the queue.
+   */
   private async promote(tenantId: string, scheduleId: string, date: string, ctx: Context): Promise<ClassBooking | null> {
     const schedule = await this.repo.getSchedule(tenantId, scheduleId);
     if (!schedule) return null;
     // Nobody is moved into a class that has already begun: they would be told too late to come.
     if (zonedToUtc(date, schedule.startTime, ctx.tz) <= this.now()) return null;
-    const next = await this.repo.promoteNext(tenantId, scheduleId, date, schedule.capacity);
-    if (!next) return null;
-    const pass = usablePass(await this.repo.listPasses(tenantId, { participantId: next.participantId }), next.participantId, schedule.offeringId, date);
-    await this.settle(next, pass, ctx);
-    await this.bus.publish(this.event(randomUUID(), CLASS_PROMOTED_EVENT, next, { startAt: next.startAt }));
-    return next;
+    const waiting = (await this.repo.listBookings(tenantId, { scheduleId, date, statuses: ["waitlisted"] })).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+    for (const candidate of waiting) {
+      const pass = usablePass(await this.repo.listPasses(tenantId, { participantId: candidate.participantId }), candidate.participantId, schedule.offeringId, date);
+      if (ctx.policy.requirePass && !pass) continue;
+      const next = await this.repo.promoteNext(tenantId, scheduleId, date, schedule.capacity, candidate.id, this.now());
+      if (!next) {
+        // Either the class is full again (stop), or this person just left the queue (try the next).
+        if ((await this.repo.getBooking(tenantId, candidate.id))?.status === "waitlisted") return null;
+        continue;
+      }
+      const used = await this.charge(next, pass);
+      if (ctx.policy.requirePass && !used) {
+        // Their pass's last session went elsewhere a moment ago: back to waiting, and on to the next person.
+        await this.repo.updateBooking(tenantId, next.id, { status: "waitlisted" }, ["booked"]);
+        continue;
+      }
+      await this.remind(next, ctx);
+      await this.bus.publish(this.event(randomUUID(), CLASS_PROMOTED_EVENT, next, { startAt: next.startAt }));
+      return next;
+    }
+    return null;
   }
 
-  /** Calls one session off: everyone booked or waiting is released, gets their session back and is told why. */
+  /**
+   * Calls one session off: everyone booked or waiting is released, gets their session back and is
+   * told why. Safe to run again: a place already released is skipped, one that was missed is caught.
+   */
   async cancelSession(tenantId: string, scheduleId: string, date: string, note?: string): Promise<{ affected: number }> {
     const schedule = await this.repo.getSchedule(tenantId, scheduleId);
     if (!schedule || !DATE.test(date) || !runsOn(schedule, date)) throw new ClassError("not_found", "there is no such class on that date");
     await this.repo.addException(tenantId, scheduleId, date, note?.trim() || undefined);
     const seats = await this.repo.listBookings(tenantId, { scheduleId, date, statuses: ["booked", "waitlisted"] });
-    for (const b of seats) await this.release(b, note?.trim() || undefined);
-    this.logger.log(`class session ${sessionKey(scheduleId, date)} cancelled; ${seats.length} place(s) released`);
-    return { affected: seats.length };
+    let affected = 0;
+    let failed = 0;
+    for (const b of seats) {
+      try {
+        if (await this.release(b, note?.trim() || undefined)) affected += 1;
+      } catch (err) {
+        failed += 1;
+        this.logger.error(`class session ${sessionKey(scheduleId, date)}: place ${b.id} could not be released: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+    this.logger.log(`class session ${sessionKey(scheduleId, date)} cancelled; ${affected} place(s) released`);
+    if (failed > 0) throw new ClassError("unavailable", `the session is cancelled, but ${failed} ${failed === 1 ? "place was" : "places were"} not released. Cancel the session again to finish.`);
+    return { affected };
   }
 
   /** Marks who came. "booked" undoes a tick. */
@@ -450,7 +549,10 @@ export class ClassService {
     const booking = await this.repo.getBooking(tenantId, bookingId);
     if (!booking) throw new ClassError("not_found", "class booking not found");
     if (!SEATED.includes(booking.status)) throw new ClassError("not_allowed", `attendance cannot be marked on a ${booking.status} place`);
-    return (await this.repo.updateBooking(tenantId, bookingId, { status }))!;
+    // Only a place that is still held: one cancelled a moment ago stays cancelled.
+    const updated = await this.repo.updateBooking(tenantId, bookingId, { status }, SEATED);
+    if (!updated) throw new ClassError("not_allowed", "that place was just cancelled");
+    return updated;
   }
 
   /** One session and everyone in it or waiting for it. */
@@ -462,7 +564,8 @@ export class ClassService {
     return {
       session,
       seats: seats.map((booking) => {
-        const pass = booking.passId ? passes.find((p) => p.id === booking.passId) : usablePass(passes, booking.participantId, session.program.id, date);
+        // Only the pass a session actually came off: a pass bought after booking was never charged for this place.
+        const pass = booking.passId ? passes.find((p) => p.id === booking.passId) : undefined;
         return { booking, participant: byId.get(booking.participantId) ?? null, customer: contact(parents.get(booking.customerId)) ?? null, pass: pass ? passView(pass, date) : null };
       }),
     };

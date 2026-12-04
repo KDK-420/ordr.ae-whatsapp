@@ -14,6 +14,7 @@ import {
   type SchedulePatch,
   SEATED,
   type SeatFilter,
+  type SeatStatus,
 } from "../classes/types";
 
 let seq = 0;
@@ -114,13 +115,13 @@ export class InMemoryClassRepository implements ClassRepository {
     return copy(b);
   }
 
-  async promoteNext(tenantId: string, scheduleId: string, date: string, capacity: number): Promise<ClassBooking | null> {
+  async promoteNext(tenantId: string, scheduleId: string, date: string, capacity: number, bookingId?: string, at?: Date): Promise<ClassBooking | null> {
     const session = this.bookings.filter((b) => b.tenantId === tenantId && b.scheduleId === scheduleId && b.date === date);
     if (session.filter((b) => SEATED.includes(b.status)).length >= capacity) return null;
-    const next = session.filter((b) => b.status === "waitlisted").sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))[0];
+    const next = session.filter((b) => b.status === "waitlisted" && (!bookingId || b.id === bookingId)).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))[0];
     if (!next) return null;
     next.status = "booked";
-    next.updatedAt = this.now().toISOString();
+    next.promotedAt = next.updatedAt = (at ?? this.now()).toISOString();
     return copy(next);
   }
 
@@ -140,9 +141,9 @@ export class InMemoryClassRepository implements ClassRepository {
       .map(copy);
   }
 
-  async updateBooking(tenantId: string, id: string, patch: Partial<Pick<ClassBooking, "status" | "passId">>): Promise<ClassBooking | null> {
+  async updateBooking(tenantId: string, id: string, patch: Partial<Pick<ClassBooking, "status" | "passId">>, ifStatus?: SeatStatus[]): Promise<ClassBooking | null> {
     const b = this.bookings.find((x) => x.tenantId === tenantId && x.id === id);
-    if (!b) return null;
+    if (!b || (ifStatus && !ifStatus.includes(b.status))) return null;
     if (patch.status) b.status = patch.status;
     if ("passId" in patch) b.passId = patch.passId;
     b.updatedAt = this.now().toISOString();

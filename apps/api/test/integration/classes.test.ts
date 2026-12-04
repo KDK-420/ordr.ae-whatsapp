@@ -83,6 +83,29 @@ describe("Group classes on Postgres", () => {
     expect(await repo.listBookings(tenantId, { from: new Date("2026-12-07T00:00:00Z"), to: new Date("2026-12-08T00:00:00Z"), statuses: ["waitlisted"] })).toHaveLength(5);
   });
 
+  it("lets only one of several callers change a place, and promotes the person named", async () => {
+    const own = (await repo.createSchedule(tenantId, { offeringId: `cls_it_${suffix}`, weekday: 3, startTime: "17:00", durationMinutes: 60, capacity: 1 })).id;
+    const place = (participantId: string) => ({ tenantId, scheduleId: own, date: "2026-12-09", startAt: "2026-12-09T13:00:00.000Z", customerId, participantId, source: "whatsapp" });
+    const [a, b, c] = await Promise.all(["A", "B", "C"].map((n) => repo.createParticipant(tenantId, customerId, { name: `Racer ${n}` })));
+    const seated = await repo.takeSeat(place(a!.id), 1, true);
+    const second = await repo.takeSeat(place(b!.id), 1, true);
+    const third = await repo.takeSeat(place(c!.id), 1, true);
+
+    // Six cancellations of the same place at once: one gets the row, five get nothing.
+    const cancelled = await Promise.all(Array.from({ length: 6 }, () => repo.updateBooking(tenantId, seated.id, { status: "cancelled" }, ["booked"])));
+    expect(cancelled.filter(Boolean)).toHaveLength(1);
+    // A pass is attached only while the place is still booked.
+    expect(await repo.updateBooking(tenantId, seated.id, { passId: "pass_x" }, ["booked"])).toBeNull();
+    expect((await repo.getBooking(tenantId, seated.id))!.passId).toBeUndefined();
+
+    // The caller chose the third in the queue (the second has no pass): that one moves up, stamped with the time given.
+    const at = new Date("2026-12-09T12:30:00.000Z");
+    expect(await repo.promoteNext(tenantId, own, "2026-12-09", 1, third.id, at)).toMatchObject({ id: third.id, status: "booked", promotedAt: at.toISOString() });
+    expect(await repo.promoteNext(tenantId, own, "2026-12-09", 1, second.id, at)).toBeNull();
+    expect((await repo.getBooking(tenantId, second.id))!).toMatchObject({ status: "waitlisted" });
+    expect((await repo.getBooking(tenantId, second.id))!.promotedAt).toBeUndefined();
+  });
+
   it("takes sessions from a pass one at a time and never below zero", async () => {
     const fencer = await repo.createParticipant(tenantId, customerId, { name: "Pass holder" });
     const pass = await repo.createPass({ tenantId, customerId, participantId: fencer.id, name: "3 sessions", sessionsTotal: 3, validFrom: "2026-12-01", validUntil: "2027-03-01", offeringIds: [], pricePaidMinor: 30000, createdBy: "user:it" });

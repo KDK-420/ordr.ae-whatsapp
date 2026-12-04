@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { academy, blueprints } from "./index";
+import { academy, blueprints, salon } from "./index";
 
 describe("academy blueprint", () => {
   it("is registered, books coaches on the spot and turns the classes module on", () => {
@@ -17,5 +17,14 @@ describe("academy blueprint", () => {
     expect(welcome.input.options.map((o) => o.title.en)).toEqual(["Book a class", "Trial or private", "My bookings"]);
     // WhatsApp cuts button titles at 20 characters.
     for (const o of welcome.input.options) for (const title of Object.values(o.title)) expect(title.length).toBeLessThanOrEqual(20);
+  });
+  it("uses lesson and coach wording in the booking steps it shares with the salon", () => {
+    const flow = academy.flows.find((f) => f.id === "book_service")!;
+    const prompt = (id: string) => (flow.nodes.find((n) => n.id === id) as { prompt?: { en: string }; text?: { en: string } });
+    expect(prompt("pick_service").prompt!.en).toBe("Which lesson would you like?");
+    expect(prompt("pick_staff").prompt!.en).toContain("which coach");
+    expect(prompt("no_staff").text!.en).toContain("No coach is available");
+    // The salon keeps its own words.
+    expect((salon.flows.find((f) => f.id === "book_service")!.nodes.find((n) => n.id === "pick_service") as { prompt: { en: string } }).prompt.en).toBe("Which service would you like?");
   });
 });

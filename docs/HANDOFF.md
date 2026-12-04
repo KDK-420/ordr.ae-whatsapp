@@ -14,7 +14,11 @@ note says where the build is and what to do next.
   and "session cancelled" messages. Customers book through the assistant (seven new tools) or the
   guided menu. Staff get a Classes section in the dashboard, and the Calendar shows a coach's
   classes. Settings cards and team wording now follow the business type, so a coffee shop is no
-  longer offered "Resorts". Migration `20261204090000_group_classes` is additive. Operations
+  longer offered "Resorts". Migrations `20261204090000_group_classes` and
+  `20261204100000_class_booking_promoted_at` are additive. An independent review found ten
+  defects (double refund on overlapping cancellations, "pass required" bypassed through the
+  waiting list, a hidden class stranding its places, and others); all are fixed with tests in
+  `apps/api/test/classes-rules.e2e.test.ts`. Operations
   notes: `docs/RUNBOOK.md` under "Academies and group classes"; the first client and what is
   still open: `docs/clients/DUBAI_FENCING_ACADEMY.md` section 0.
 
