@@ -261,6 +261,35 @@ export class SchedulingService {
     return this.slotsOn(settings, offering, await this.candidates(tenantId, offeringId, resourceId), date, opts);
   }
 
+  /**
+   * Free slots for several services at once, with any resource, on each local date from
+   * `fromDate` for `days` days. What occupies the window is read once for all of them, so a
+   * public page can show a week without a query per service per day. Dates before today or past
+   * the booking horizon come back empty.
+   */
+  async openSlots(tenantId: string, offeringIds: string[], fromDate: string, days: number): Promise<Map<string, Array<{ date: string; slots: Slot[] }>>> {
+    const settings = await this.settings(tenantId);
+    const now = this.now();
+    const today = localDateKey(now, settings.tz);
+    const last = addDays(today, settings.maxAdvanceDays);
+    const [offerings, resources, occupied] = await Promise.all([
+      this.services(tenantId),
+      this.resources.list(tenantId),
+      this.occupied(settings, tenantId, zonedToUtc(fromDate, "00:00", settings.tz), zonedToUtc(addDays(fromDate, days), "00:00", settings.tz), now),
+    ]);
+    const out = new Map<string, Array<{ date: string; slots: Slot[] }>>();
+    for (const offering of offerings.filter((o) => offeringIds.includes(o.id))) {
+      const candidates = resources.filter((r) => canServe(r, offering.id));
+      const perDay: Array<{ date: string; slots: Slot[] }> = [];
+      for (let d = 0; d < days; d++) {
+        const date = addDays(fromDate, d);
+        perDay.push({ date, slots: date < today || date > last ? [] : this.slotsFor(settings, offering, candidates, date, now, occupied) });
+      }
+      out.set(offering.id, perDay);
+    }
+    return out;
+  }
+
   /** `slots` with everything already looked up. */
   private async slotsOn(settings: SchedulingSettings, offering: Offering, candidates: Resource[], date: string, opts: { period?: Period; forCustomerId?: string } = {}): Promise<Slot[]> {
     const now = this.now();

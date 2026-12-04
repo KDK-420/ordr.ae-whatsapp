@@ -45,6 +45,7 @@ import { MerchantPushController } from "./push/push.controller";
 import { VapidWebPushSender, type WebPushSender } from "./push/web-push";
 import { SiteController } from "./site/site.controller";
 import { SiteService } from "./site/site.service";
+import { AvailabilityService } from "./site/availability.service";
 import { WebChatController } from "./webchat/webchat.controller";
 import { WebChatService } from "./webchat/webchat.service";
 import { InMemoryMediaRepository, InMemoryPropertyRepository, InMemoryStayRepository } from "./adapters/memory-stays";
@@ -235,6 +236,7 @@ export class AppModule {
       MemoryService,
       WebChatService,
       SiteService,
+      AvailabilityService,
       MaintenanceService,
       OutboxRelay,
       {

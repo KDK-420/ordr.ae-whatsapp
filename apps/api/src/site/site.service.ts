@@ -91,7 +91,7 @@ export class SiteService {
   ) {}
 
   /** The tenant behind a slug, only when its page is published. */
-  private async publishedTenant(slug: string): Promise<Tenant | null> {
+  async publishedTenant(slug: string): Promise<Tenant | null> {
     if (!SUBDOMAIN.test(slug)) return null;
     const tenant = await this.tenants.findBySlug(slug);
     return tenant && siteSettings(tenant.settings).published ? tenant : null;
@@ -183,7 +183,7 @@ export class SiteService {
 }
 
 /** A seed placeholder channel has an all-zero id and must never become a public "chat with us" link. */
-function whatsappDigits(phoneNumberId: string | undefined, displayPhone: string | undefined): string | undefined {
+export function whatsappDigits(phoneNumberId: string | undefined, displayPhone: string | undefined): string | undefined {
   if (!phoneNumberId || /^0+$/.test(phoneNumberId)) return undefined;
   const digits = (displayPhone ?? "").replace(/\D/g, "");
   return digits.length >= 8 ? digits : undefined;

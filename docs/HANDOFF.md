@@ -7,6 +7,13 @@ note says where the build is and what to do next.
 
 ### Changelog
 
+- 2026-12-04: **public availability API** (branch `claude/public-availability-api`, not merged,
+  not deployed). `GET /v1/sites/<slug>/availability` returns the bookable class sessions with
+  places left and the free appointment times per service, for a business to show on its own
+  website. Read-only, no key, any origin; only for a business that has published its page; no
+  customer data. The hosted public page shows it under "Available this week". Reference and a
+  copy-paste snippet: `docs/PUBLIC_API.md`.
+
 - 2026-12-04: **academy vertical and group classes** (branch `claude/academy-classes`, not
   merged, not deployed). A sixth business type, `academy`: trials and private lessons on the
   booking engine, plus group classes with a weekly timetable, places per session, a waiting list

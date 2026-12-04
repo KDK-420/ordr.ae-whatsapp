@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { AvailabilitySection } from "./availability";
 
 export interface SiteItem {
   id: string;
@@ -192,6 +193,9 @@ export function SitePage({ site }: { site: PublicSite }) {
             </div>
           </Section>
         )}
+
+        {/* Live: what can be booked in the next seven days. Resorts book by the night, not by the hour. */}
+        {site.vertical !== "resort" ? <AvailabilitySection slug={site.slug} language={site.language} chatHref={chatHref} /> : null}
 
         {hasVisit ? (
           <Section title={say(LABELS.visit)}>
