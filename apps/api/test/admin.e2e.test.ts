@@ -144,6 +144,27 @@ describe("platform admin: tenants and the number pool", () => {
     expect(schedules.some((s) => s.id === "cls_kids_mon" || s.offeringId === "cls_kids_foil" || s.resourceId === "res_coach_omar")).toBe(false);
     expect(plans.map((p) => p.name.en)).toEqual(["10 sessions", "Monthly unlimited", "Term, twice a week"]);
 
+    // Without the tick there are no made-up people: a real academy starts with its own.
+    expect((await request(server()).get("/merchant/classes/participants").set("authorization", owner.auth)).body.participants).toEqual([]);
+
+    // A demo academy can come with sample families, passes and a lived-in fortnight of classes.
+    const demo = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Demo Fencing", blueprintId: "academy", ownerEmail: "owner@demofencing.test", ownerName: "Demo", sampleBookings: true });
+    expect(demo.status).toBe(201);
+    const demoOwner = await login("owner@demofencing.test", demo.body.owner.temporaryPassword);
+    const people = (await request(server()).get("/merchant/classes/participants").set("authorization", demoOwner.auth)).body.participants as Array<{ name: string; customer?: { name?: string; phone?: string }; passes: Array<{ sessionsUsed: number }> }>;
+    expect(people).toHaveLength(17);
+    // The sample parents have a name and no phone number: nothing can be sent to them.
+    expect(people.every((p) => p.customer?.name && p.customer.phone === undefined)).toBe(true);
+    expect(people.find((p) => p.name === "Lina Haddad")!.passes[0]!.sessionsUsed).toBeGreaterThan(0);
+    const today = new Date().toISOString().slice(0, 10);
+    const day = (n: number) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+    const sessions = (await request(server()).get(`/merchant/classes/sessions?from=${day(-7)}&to=${day(13)}`).set("authorization", demoOwner.auth)).body.sessions as Array<{ scheduleId: string; startAt: string; capacity: number; booked: number; waitlisted: number }>;
+    expect(sessions.every((s) => s.booked <= s.capacity)).toBe(true);
+    const saturdays = sessions.filter((s) => s.capacity === 7);
+    // The small Saturday class is full; the ones still to come have people waiting, the ones gone by do not.
+    expect(saturdays.length).toBeGreaterThanOrEqual(2);
+    for (const s of saturdays) expect(s).toMatchObject({ booked: 7, waitlisted: new Date(s.startAt) > new Date() ? 3 : 0 });
+
     // A salon has no classes: the same address refuses.
     const salon = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Glow Salon", blueprintId: "salon", ownerEmail: "owner@glow.test", ownerName: "Lina" });
     const salonOwner = await login("owner@glow.test", salon.body.owner.temporaryPassword);

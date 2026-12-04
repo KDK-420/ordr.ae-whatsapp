@@ -307,6 +307,9 @@ function NewTenantDrawer({ overview, onClose, onCreated }: { overview: AdminOver
   // "coffee": a whole coffee shop (menu with photos, stations, stock, recipes, suppliers); "": the vertical's plain catalog.
   const [demoSet, setDemoSet] = useState<"coffee" | "">("coffee");
   const restaurant = form.blueprintId === "restaurant";
+  // Academy demos can come with made-up families, passes and class places, so the screens are not empty.
+  const academy = form.blueprintId === "academy";
+  const [sampleBookings, setSampleBookings] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -315,7 +318,7 @@ function NewTenantDrawer({ overview, onClose, onCreated }: { overview: AdminOver
     setBusy(true);
     setError(null);
     try {
-      await onCreated(await createTenant({ ...form, numberId: form.numberId || undefined, ...(restaurant ? { modules, swatch, ...(form.seedDemo && demoSet ? { demoSet } : {}) } : {}) }));
+      await onCreated(await createTenant({ ...form, numberId: form.numberId || undefined, ...(restaurant ? { modules, swatch, ...(form.seedDemo && demoSet ? { demoSet } : {}) } : {}), ...(academy && form.seedDemo && sampleBookings ? { sampleBookings: true } : {}) }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create the merchant");
     } finally {
@@ -403,6 +406,15 @@ function NewTenantDrawer({ overview, onClose, onCreated }: { overview: AdminOver
                 <option value="">Restaurant menu only</option>
               </select>
               {demoSet === "coffee" ? <span className="mt-1 block text-xs font-normal text-slate-500">Everything is the merchant's own copy and can be edited or deleted. Stock moves with the first sale.</span> : null}
+            </label>
+          ) : null}
+          {academy && form.seedDemo ? (
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" checked={sampleBookings} onChange={(e) => setSampleBookings(e.target.checked)} />
+              <span>
+                Add sample families, passes and class bookings
+                <span className="mt-0.5 block text-xs text-slate-500">For demos only: untick for a real academy. The sample families have no phone number, so no message is ever sent to them.</span>
+              </span>
             </label>
           ) : null}
           {error ? <p className="text-sm text-red-600">{error}</p> : null}

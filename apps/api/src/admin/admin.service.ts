@@ -1,12 +1,12 @@
 import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
-import type { Channel, Tenant } from "@ordr/domain";
+import { addDays, type Channel, localDateKey, type Tenant, zonedToUtc } from "@ordr/domain";
 import { type DemoSet, demoDataFor } from "../actions/demo";
 import type { AcademyDemo } from "../actions/demo-academy";
 import type { CoffeeDemo } from "../actions/demo-coffee";
 import { hashPassword } from "../auth/password";
-import type { ClassRepository } from "../classes/types";
+import { ClassFullError, type ClassRepository, type ClassSchedule, occurrences } from "../classes/types";
 import { temporaryPassword } from "../merchant/users.controller";
-import type { BlueprintRegistry, CatalogRepository, ChannelInput, NumberPoolRepository, PooledNumber, PropertyRepository, ResourceRepository, TenantRepository, UserRecord, UserRepository } from "../ports";
+import type { BlueprintRegistry, CatalogRepository, ChannelInput, ConversationRepository, NumberPoolRepository, PooledNumber, PropertyRepository, ResourceRepository, TenantRepository, UserRecord, UserRepository } from "../ports";
 import { type InventoryRepository, SUITE_MODULES, type SuiteModule, type SuiteRepository, type SwatchId } from "../suite/types";
 import { TOKENS } from "../tokens";
 
@@ -33,6 +33,8 @@ export interface CreateTenantRequest {
   swatch?: SwatchId;
   /** A fuller demo than the vertical's plain catalog. "coffee": a coffee shop with photos, stations, stock, recipes and suppliers. */
   demoSet?: DemoSet;
+  /** Academy demos: also load made-up families with passes and class places, so the staff screens are not empty. */
+  sampleBookings?: boolean;
 }
 
 export interface CreateTenantResult {
@@ -67,6 +69,7 @@ export class AdminService {
     @Inject(TOKENS.SuiteRepository) private readonly suite: SuiteRepository,
     @Inject(TOKENS.InventoryRepository) private readonly inventory: InventoryRepository,
     @Optional() @Inject(TOKENS.ClassRepository) private readonly classes?: ClassRepository,
+    @Optional() @Inject(TOKENS.ConversationRepository) private readonly customers?: ConversationRepository,
   ) {}
 
   async listTenants(): Promise<TenantOverview[]> {
@@ -158,7 +161,7 @@ export class AdminService {
   }
 
   /** The same demo data the seed loads, with fresh ids so several tenants can have it. */
-  private async seedDemo(tenant: Tenant, req: Pick<CreateTenantRequest, "demoSet" | "modules" | "swatch"> = {}): Promise<Tenant> {
+  private async seedDemo(tenant: Tenant, req: Pick<CreateTenantRequest, "demoSet" | "modules" | "swatch" | "sampleBookings"> = {}): Promise<Tenant> {
     const demo = demoDataFor(tenant.blueprintId, tenant.id, req.demoSet);
     const propertyIds = new Map<string, string>();
     for (const p of demo.properties) {
@@ -209,23 +212,74 @@ export class AdminService {
       const created = await this.resources.create(tenant.id, { name: r.name, type: r.type, hours: r.hours, skills: r.skills.map((s) => offeringIds.get(s) ?? s), sortOrder: r.sortOrder, isActive: r.isActive });
       resourceIds.set(r.id, created.id);
     }
-    if (demo.academy) return this.seedAcademy(tenant, demo.academy, { offeringIds, resourceIds });
+    if (demo.academy) return this.seedAcademy(tenant, demo.academy, { offeringIds, resourceIds }, req.sampleBookings === true);
     return demo.suite ? this.seedSuite(tenant, demo.suite, { categoryIds, offeringIds, optionIds }, req) : tenant;
   }
 
   /** The class side of an academy demo: the weekly timetable, the passes it sells and what the assistant may say. */
-  private async seedAcademy(tenant: Tenant, demo: AcademyDemo, ids: { offeringIds: Map<string, string>; resourceIds: Map<string, string> }): Promise<Tenant> {
+  private async seedAcademy(tenant: Tenant, demo: AcademyDemo, ids: { offeringIds: Map<string, string>; resourceIds: Map<string, string> }, withPeople = false): Promise<Tenant> {
     if (!this.classes) return tenant;
+    const scheduleIds = new Map<string, ClassSchedule>();
+    const planIds = new Map<string, string>();
     for (const s of demo.schedules) {
       const offeringId = ids.offeringIds.get(s.offeringId);
       // A slot whose program did not make it across is dropped rather than left pointing nowhere.
       if (!offeringId) continue;
-      await this.classes.createSchedule(tenant.id, { offeringId, resourceId: s.resourceId ? ids.resourceIds.get(s.resourceId) : undefined, weekday: s.weekday, startTime: s.startTime, durationMinutes: s.durationMinutes, capacity: s.capacity, minAge: s.minAge, maxAge: s.maxAge, level: s.level, startsOn: s.startsOn, endsOn: s.endsOn, isActive: s.isActive });
+      const capacity = withPeople ? (demo.sample.capacity[s.id] ?? s.capacity) : s.capacity;
+      const created = await this.classes.createSchedule(tenant.id, { offeringId, resourceId: s.resourceId ? ids.resourceIds.get(s.resourceId) : undefined, weekday: s.weekday, startTime: s.startTime, durationMinutes: s.durationMinutes, capacity, minAge: s.minAge, maxAge: s.maxAge, level: s.level, startsOn: s.startsOn, endsOn: s.endsOn, isActive: s.isActive });
+      scheduleIds.set(s.id, created);
     }
     for (const p of demo.plans) {
-      await this.classes.createPlan(tenant.id, { name: p.name, sessions: p.sessions, validDays: p.validDays, priceMinor: p.priceMinor, offeringIds: p.offeringIds.map((o) => ids.offeringIds.get(o)).filter((o): o is string => !!o), sortOrder: p.sortOrder, isActive: p.isActive });
+      const created = await this.classes.createPlan(tenant.id, { name: p.name, sessions: p.sessions, validDays: p.validDays, priceMinor: p.priceMinor, offeringIds: p.offeringIds.map((o) => ids.offeringIds.get(o)).filter((o): o is string => !!o), sortOrder: p.sortOrder, isActive: p.isActive });
+      planIds.set(p.id, created.id);
     }
+    if (withPeople) await this.seedAcademyPeople(tenant, demo, scheduleIds, planIds);
     return (await this.tenants.updateSettings(tenant.id, demo.settings)) ?? tenant;
+  }
+
+  /**
+   * A lived-in week for a demo academy: families with their children, passes, and places in last
+   * week's classes (attendance marked) and the next two weeks' (one class full, with people
+   * waiting). The families have no phone number and nothing is queued, so no message can go out.
+   */
+  private async seedAcademyPeople(tenant: Tenant, demo: AcademyDemo, schedules: Map<string, ClassSchedule>, planIds: Map<string, string>, now = new Date()): Promise<void> {
+    if (!this.classes || !this.customers) return;
+    const tz = tenant.timezone || "Asia/Dubai";
+    const today = localDateKey(now, tz);
+    const plans = new Map(demo.plans.map((p) => [p.id, p]));
+    let seats = 0;
+    for (const [f, family] of demo.sample.families.entries()) {
+      const customer = await this.customers.upsertCustomer(tenant.id, `demo-family-${f + 1}`, family.name);
+      for (const person of family.people) {
+        const participant = await this.classes.createParticipant(tenant.id, customer.id, { name: person.name, birthYear: person.birthYear, level: person.level });
+        const plan = person.planId ? plans.get(person.planId) : undefined;
+        const validFrom = addDays(today, -14);
+        const pass = plan
+          ? await this.classes.createPass({ tenantId: tenant.id, customerId: customer.id, participantId: participant.id, planId: planIds.get(plan.id), name: plan.name[tenant.defaultLanguage] ?? plan.name.en ?? "Pass", sessionsTotal: plan.sessions, validFrom, validUntil: addDays(validFrom, plan.validDays - 1), offeringIds: [], pricePaidMinor: plan.priceMinor, createdBy: "demo" })
+          : null;
+        for (const key of person.schedules) {
+          const schedule = schedules.get(key);
+          if (!schedule) continue;
+          for (const o of occurrences(schedule, addDays(today, -7), addDays(today, 13), tz)) {
+            const past = o.startAt <= now;
+            let seat: Awaited<ReturnType<ClassRepository["takeSeat"]>>;
+            try {
+              // Only classes still to come keep a waiting list.
+              seat = await this.classes.takeSeat({ tenantId: tenant.id, scheduleId: schedule.id, date: o.date, startAt: zonedToUtc(o.date, schedule.startTime, tz).toISOString(), customerId: customer.id, participantId: participant.id, source: "demo", createdBy: "demo" }, schedule.capacity, !past);
+            } catch (err) {
+              if (err instanceof ClassFullError) continue;
+              throw err;
+            }
+            seats += 1;
+            if (seat.status !== "booked") continue;
+            const used = pass ? await this.classes.usePass(tenant.id, pass.id, 1) : null;
+            // Last week's classes have their attendance taken; roughly one in nine did not come.
+            await this.classes.updateBooking(tenant.id, seat.id, { ...(used ? { passId: used.id } : {}), ...(past ? { status: seats % 9 === 4 ? "no_show" : "attended" } : {}) });
+          }
+        }
+      }
+    }
+    this.logger.log(`demo academy ${tenant.slug}: ${demo.sample.families.length} sample families, ${seats} class places`);
   }
 
   /**

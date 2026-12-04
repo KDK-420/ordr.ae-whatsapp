@@ -79,6 +79,11 @@ session of a weekly timetable, with limited places.
   that date and inserts "booked" or "waitlisted" in one transaction. A partial unique index stops
   the same participant holding two live places in one session. When a place frees, or staff give
   the class more places, the longest waiting participant moves up and gets a WhatsApp message.
+- **Demo academy.** Admin › New merchant › Academy, with "Load the demo catalog" ticked, gives the
+  timetable, two coaches and three passes. The extra tick "Add sample families, passes and class
+  bookings" also loads 11 made-up families (17 participants) with last week's attendance and the
+  next two weeks' places, one class full with a waiting list. The sample families have no phone
+  number and no reminders are queued, so nothing is ever sent to them. Untick it for a real academy.
 - **One winner.** Cancelling a place, releasing it when a session is called off, attaching a pass
   and marking attendance all write "only if the place is still in the state I read"
   (`updateBooking(..., ifStatus)`). Of two callers, one gets the row and acts (refund, message);

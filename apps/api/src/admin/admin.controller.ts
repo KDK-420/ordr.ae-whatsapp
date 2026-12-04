@@ -21,6 +21,8 @@ const CreateTenantSchema = z.object({
   swatch: z.enum(SWATCHES).optional(),
   /** A fuller demo than the plain catalog; "coffee" needs the restaurant vertical. */
   demoSet: z.enum(DEMO_SETS).optional(),
+  /** Academy demos: also load made-up families with passes and class places. */
+  sampleBookings: z.boolean().optional(),
 });
 
 const AddNumberSchema = z.object({

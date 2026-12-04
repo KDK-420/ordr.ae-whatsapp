@@ -108,5 +108,33 @@ describe("Admin: a merchant created as an academy, on Postgres", () => {
     // The coach is teaching then, so that hour is busy for private lessons.
     expect(await classes.busy(tenant.id, new Date("2026-12-07T12:00:00Z"), new Date("2026-12-07T15:00:00Z"))).toHaveLength(1);
   });
+
+  it("loads sample families, passes and a fortnight of class places when asked", async () => {
+    const catalog = new PrismaCatalogRepository(prisma);
+    const resources = new PrismaResourceRepository(prisma);
+    const tenants = new PrismaTenantRepository(prisma, 0);
+    const classRepo = new PrismaClassRepository(prisma);
+    const conversations = new PrismaConversationRepository(prisma);
+    const admin = new AdminService(tenants, new PrismaUserRepository(prisma), catalog, resources, new PrismaPropertyRepository(prisma), new PrismaNumberPoolRepository(prisma), { get: getBlueprint }, new PrismaSuiteRepository(prisma), new PrismaInventoryRepository(prisma), classRepo, conversations);
+    const { tenant } = await admin.createTenant({ name: `Sample Academy ${suffix}`, blueprintId: "academy", ownerEmail: `owner-${suffix}@sample.test`, ownerName: "Demo", sampleBookings: true });
+    created.push(tenant.id);
+
+    const noBus = { publish: async () => undefined, subscribe: () => undefined } as never;
+    const noOutbox = { schedule: async () => undefined, append: async () => undefined } as never;
+    const classes = new ClassService(classRepo, tenants, catalog, resources, conversations, { get: getBlueprint }, noBus, noOutbox);
+    const people = await classes.allParticipants(tenant.id);
+    expect(people).toHaveLength(17);
+    expect(people.every((p) => p.customer?.name && p.customer.phone === undefined)).toBe(true);
+    // Every session taken from a pass is on a place, and no pass is overdrawn.
+    const seats = await classRepo.listBookings(tenant.id);
+    for (const pass of await classRepo.listPasses(tenant.id)) {
+      expect(seats.filter((b) => b.passId === pass.id)).toHaveLength(pass.sessionsUsed);
+      if (pass.sessionsTotal !== null) expect(pass.sessionsUsed).toBeLessThanOrEqual(pass.sessionsTotal);
+    }
+    const now = new Date();
+    expect(seats.filter((b) => new Date(b.startAt) <= now).every((b) => b.status === "attended" || b.status === "no_show")).toBe(true);
+    expect(seats.filter((b) => new Date(b.startAt) > now).every((b) => b.status === "booked" || b.status === "waitlisted")).toBe(true);
+    expect(seats.some((b) => b.status === "waitlisted")).toBe(true);
+  });
 });
 

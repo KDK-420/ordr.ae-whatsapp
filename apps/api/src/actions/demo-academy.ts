@@ -9,6 +9,18 @@ export interface AcademyDemo {
   plans: ClassPlan[];
   /** Facts and details the assistant may share, so a demo academy answers like a real one. */
   settings: Record<string, unknown>;
+  /** Made-up families for a demo, so the staff screens show a lived-in week. Never loaded for a real academy. */
+  sample: AcademySample;
+}
+
+export interface AcademySample {
+  /** Class times made smaller for the demo, so one of them is full with people waiting. */
+  capacity: Record<string, number>;
+  families: Array<{
+    /** The parent, or the adult who fences. */
+    name: string;
+    people: Array<{ name: string; birthYear: number; level?: string; planId?: string; schedules: string[] }>;
+  }>;
 }
 
 /**
@@ -70,5 +82,24 @@ export function demoAcademy(tenantId: string): AcademyDemo {
     ],
   };
 
-  return { categories, offerings, resources, schedules, plans, settings };
+  // Invented names. The families have no phone number, so nothing can ever be sent to them.
+  const kids = ["cls_kids_mon", "cls_kids_wed", "cls_kids_sat"];
+  const sample: AcademySample = {
+    capacity: { cls_kids_sat: 7 },
+    families: [
+      { name: "Sara Haddad", people: [{ name: "Lina Haddad", birthYear: 2017, level: "Beginner", planId: "plan_term", schedules: kids }, { name: "Adam Haddad", birthYear: 2015, level: "Beginner", planId: "plan_10", schedules: ["cls_kids_mon", "cls_kids_sat"] }] },
+      { name: "Omar Khalil", people: [{ name: "Yusuf Khalil", birthYear: 2016, level: "Beginner", planId: "plan_10", schedules: kids }] },
+      { name: "Priya Nair", people: [{ name: "Anika Nair", birthYear: 2018, planId: "plan_10", schedules: ["cls_kids_wed", "cls_kids_sat"] }, { name: "Rohan Nair", birthYear: 2012, level: "Intermediate", planId: "plan_term", schedules: ["cls_junior_tue", "cls_junior_thu"] }] },
+      { name: "James Carter", people: [{ name: "Mia Carter", birthYear: 2017, schedules: ["cls_kids_mon", "cls_kids_sat"] }] },
+      { name: "Fatima Al Mansoori", people: [{ name: "Noor Al Mansoori", birthYear: 2016, planId: "plan_month", schedules: ["cls_kids_wed", "cls_kids_sat"] }, { name: "Hamdan Al Mansoori", birthYear: 2011, level: "Intermediate", planId: "plan_10", schedules: ["cls_junior_tue", "cls_junior_thu"] }] },
+      { name: "Maria Rossi", people: [{ name: "Luca Rossi", birthYear: 2015, planId: "plan_10", schedules: ["cls_kids_mon", "cls_kids_sat"] }, { name: "Sofia Rossi", birthYear: 2019, schedules: ["cls_kids_sat"] }] },
+      { name: "Ahmed Saleh", people: [{ name: "Zayd Saleh", birthYear: 2018, planId: "plan_10", schedules: ["cls_kids_sat"] }, { name: "Maryam Saleh", birthYear: 2010, level: "Intermediate", schedules: ["cls_junior_tue"] }] },
+      { name: "Hana Yamada", people: [{ name: "Ken Yamada", birthYear: 2017, planId: "plan_10", schedules: ["cls_kids_sat", "cls_kids_wed"] }] },
+      { name: "Daniel Weber", people: [{ name: "Daniel Weber", birthYear: 1988, planId: "plan_month", schedules: ["cls_adult_mon", "cls_adult_wed"] }] },
+      { name: "Layla Hassan", people: [{ name: "Layla Hassan", birthYear: 1992, schedules: ["cls_adult_mon"] }] },
+      { name: "Tom Baker", people: [{ name: "Tom Baker", birthYear: 1985, planId: "plan_10", schedules: ["cls_adult_wed"] }, { name: "Ella Baker", birthYear: 2013, level: "Intermediate", planId: "plan_10", schedules: ["cls_junior_thu"] }] },
+    ],
+  };
+
+  return { categories, offerings, resources, schedules, plans, settings, sample };
 }
