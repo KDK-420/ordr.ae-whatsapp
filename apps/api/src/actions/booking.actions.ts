@@ -70,7 +70,13 @@ export function registerBookingActions(registry: MapActionRegistry, scheduling: 
       status: order.status,
       when,
       // A court is confirmed on the spot, so this message is the customer's confirmation and carries the address.
-      text: settings.resourceNoun === "court" ? [t(COPY.courtBooked, ctx.language, { ...values, number: order.number }), ...settings.location].join("\n") : t(COPY.bookingPlaced, ctx.language, values),
+      text:
+        settings.resourceNoun === "court"
+          ? [t(COPY.courtBooked, ctx.language, { ...values, number: order.number }), ...settings.location].join("\n")
+          : order.status === "confirmed"
+            ? // Confirmed without staff approval (an academy's trial or private lesson): say so, and say where to come.
+              [t(COPY.bookingConfirmedNow, ctx.language, { ...values, number: order.number, price: order.totalMinor === 0 ? t(COPY.priceFree, ctx.language) : t(COPY.priceTotal, ctx.language, values) }), ...settings.location].join("\n")
+            : t(COPY.bookingPlaced, ctx.language, values),
     };
   });
 

@@ -25,6 +25,13 @@ export const COPY = {
     en: "Booked! {{service}} on *{{staff}}*, *{{when}}*. Total {{total}}. Booking number {{number}}. We will remind you before you play.",
     ar: "تم الحجز! {{service}} في *{{staff}}*، *{{when}}*. الإجمالي {{total}}. رقم الحجز {{number}}. سنذكّرك قبل موعد اللعب.",
   },
+  /** For businesses whose bookings need no approval (an academy's lessons): this message is the confirmation. */
+  bookingConfirmedNow: {
+    en: "Booked! {{service}} with {{staff}} on *{{when}}*. {{price}} Booking number {{number}}. We will remind you before it.",
+    ar: "تم الحجز! {{service}} مع {{staff}} في *{{when}}*. {{price}} رقم الحجز {{number}}. سنذكّرك قبل الموعد.",
+  },
+  priceTotal: { en: "Total {{total}}.", ar: "الإجمالي {{total}}." },
+  priceFree: { en: "It is free.", ar: "الحصة مجانية." },
   bookingPlaced: {
     en: "Booked! {{service}} with {{staff}} on {{when}}. Total {{total}}. We will confirm shortly and remind you before your visit.",
     ar: "تم الحجز! {{service}} مع {{staff}} في {{when}}. الإجمالي {{total}}. سنؤكد الحجز قريباً ونذكّرك قبل موعدك.",
