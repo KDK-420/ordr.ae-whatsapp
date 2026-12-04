@@ -118,8 +118,11 @@ export function Calendar() {
     const active = resources.filter((r) => r.isActive || bookings.some((b) => b.resourceId === r.id));
     const cols = active.map((r) => ({ resource: r, bookings: bookings.filter((b) => b.resourceId === r.id) }));
     const unassigned = bookings.filter((b) => !b.resourceId || !active.some((r) => r.id === b.resourceId));
-    return unassigned.length ? [...cols, { resource: null, bookings: unassigned }] : cols;
-  }, [resources, bookings]);
+    // A class with no coach, or a coach who is not on the calendar, still has to be seen: it goes in the last column.
+    const loose = sessions.some((x) => !x.coach || !active.some((r) => r.id === x.coach?.id));
+    return unassigned.length || loose ? [...cols, { resource: null, bookings: unassigned }] : cols;
+  }, [resources, bookings, sessions]);
+  const places = useMemo(() => sessions.reduce((n, x) => n + x.booked, 0), [sessions]);
 
   const hours = useMemo(() => Array.from({ length: DAY_END - DAY_START + 1 }, (_, i) => DAY_START + i), []);
   const gridHeight = (DAY_END - DAY_START) * 60 * PX_PER_MIN;
@@ -149,7 +152,7 @@ export function Calendar() {
       </div>
       <div className="mb-3 flex items-center justify-between text-sm">
         <span className="font-medium">{title}</span>
-        <span className="text-slate-500">{error ? <span className="text-red-600">{error}</span> : loaded ? `${bookings.length} booking${bookings.length === 1 ? "" : "s"}` : "Loading…"}</span>
+        <span className="text-slate-500">{error ? <span className="text-red-600">{error}</span> : loaded ? `${bookings.length} booking${bookings.length === 1 ? "" : "s"}${hasClasses ? ` · ${places} class place${places === 1 ? "" : "s"}` : ""}` : "Loading…"}</span>
       </div>
 
       {loaded && resources.length === 0 ? (
@@ -182,15 +185,15 @@ export function Calendar() {
                 ))}
                 {col.resource ? <OffHours resource={col.resource} day={day} /> : null}
                 {sessions
-                  .filter((x) => col.resource && x.coach?.id === col.resource.id)
+                  .filter((x) => (col.resource ? x.coach?.id === col.resource.id : !x.coach || !columns.some((c) => c.resource?.id === x.coach?.id)))
                   .map((x) => {
                     const startMin = minutesInDay(x.startAt, timeZone);
                     const minutes = Math.round((Date.parse(x.endAt) - Date.parse(x.startAt)) / 60000);
                     return (
                       <Link
                         key={x.key}
-                        href="/classes"
-                        title="Group class: open Classes for the list of participants"
+                        href={`/classes?session=${encodeURIComponent(x.key)}`}
+                        title="Group class: open the list of participants"
                         className="absolute inset-x-1 overflow-hidden rounded-md border border-dashed border-violet-300 bg-violet-50 px-2 py-1 text-left text-xs text-violet-900"
                         style={{ top: Math.max(0, (startMin - DAY_START * 60) * PX_PER_MIN), height: Math.max(22, minutes * PX_PER_MIN - 2) }}
                       >
@@ -198,7 +201,7 @@ export function Calendar() {
                           {timeOf(x.startAt, timeZone)} {localized(x.program.name)}
                         </div>
                         <div className="truncate">
-                          Class · {x.booked} of {x.capacity}
+                          Class · {x.booked} of {x.capacity} booked{x.waitlisted ? ` · ${x.waitlisted} waiting` : ""}
                         </div>
                       </Link>
                     );

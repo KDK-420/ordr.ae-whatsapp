@@ -12,6 +12,7 @@ import { MemoryError, type MemoryService } from "../memory/memory.service";
 import { formatDay, formatTime, formatWhen } from "../scheduling/format";
 import { ANY_RESOURCE, atResource, BookingError, type Period, resourceNoun, type SchedulingService } from "../scheduling/scheduling.service";
 import { StayError, type StayService } from "../stays/stay.service";
+import { ACTION_LABELS, brief } from "./actions";
 import type { AgentAttachment, AgentInput, AgentPhoto, AgentReply, ConversationAgent, ToolTrace } from "./agent";
 import type { CatalogRepository, PropertyRepository } from "../ports";
 import { photoRows } from "../actions/catalog.actions";
@@ -148,14 +149,18 @@ function traced<I>(ctx: ToolContext, name: string, run: (args: I) => Promise<str
     const t0 = Date.now();
     try {
       const out = await run(args);
-      ctx.trace.push({ name, input: args, ok: true, ms: Date.now() - t0 });
+      ctx.trace.push({ name, input: args, ok: true, ms: Date.now() - t0, ...outcome(name, out) });
       return out;
     } catch (err) {
-      ctx.trace.push({ name, input: args, ok: false, ms: Date.now() - t0 });
-      return errorText(err);
+      const out = errorText(err);
+      ctx.trace.push({ name, input: args, ok: false, ms: Date.now() - t0, ...outcome(name, out) });
+      return out;
     }
   };
 }
+
+/** The outcome of a tool that changes something, kept with the trace so staff can see what the assistant really did. */
+const outcome = (name: string, out: string): { result?: string } => (ACTION_LABELS[name] ? { result: brief(out) } : {});
 
 function errorText(err: unknown): string {
   if (err instanceof BookingError || err instanceof CommerceError || err instanceof MemoryError || err instanceof StayError || err instanceof ClassError) return `Not possible: ${err.message}.`;
@@ -742,6 +747,7 @@ function systemPrompt(input: AgentInput, tz: string, now: Date, memoryOn: boolea
     "",
     "Hard rules:",
     "- Every price, duration, availability, stock, booking and order must come from a tool. Never invent or guess them, never quote from memory.",
+    "- Say that something is booked, reserved, on the waiting list, moved or cancelled only when the tool for it answered so in this same turn. A time or room you are only holding is not booked yet: say it is held until they confirm. If the tool refused or you did not call it, say plainly that it is not done yet.",
     selling ? "- Payment happens only on the hosted payment page. Never ask for card details in the chat." : "- You cannot take payments; hand over to a human for refunds and special requests.",
     staying ? "- Dates: a stay from the 24th to the 27th is 3 nights with check_out 27. Resolve 'this weekend', 'next Friday' and similar against the dates above and confirm the dates you understood before searching." : "",
     "- If the customer asks for a person, is upset, or asks something the tools and facts do not cover, call hand_over_to_human; say the question went to the team and will be answered here, and offer to keep helping meanwhile. Never tell the customer the team has been told, alerted or will reply unless you called hand_over_to_human in this very turn; words alone alert nobody.",

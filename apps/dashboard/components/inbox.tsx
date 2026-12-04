@@ -1,7 +1,7 @@
 "use client";
 
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, type ConversationView, draftReply, getThread, listConversations, type MessageView, replyToConversation, resolveConversationRequest, setConversationStatus, typingInConversation } from "@/lib/api";
+import { type FormEvent, Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ApiError, type AssistantActionView, type ConversationView, draftReply, getThread, listConversations, type MessageView, replyToConversation, resolveConversationRequest, setConversationStatus, typingInConversation } from "@/lib/api";
 import { isMuted, playChime, setMuted, unlockChime } from "@/lib/chime";
 import { age } from "@/lib/format";
 import { waFormat } from "@/lib/wa-format";
@@ -53,7 +53,7 @@ function notifyHandoff(c: ConversationView): void {
 export function Inbox() {
   const [conversations, setConversations] = useState<ConversationView[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
-  const [thread, setThread] = useState<{ conversation: ConversationView; messages: MessageView[] } | null>(null);
+  const [thread, setThread] = useState<{ conversation: ConversationView; messages: MessageView[]; actions?: AssistantActionView[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [notifications, setNotifications] = useState<NotificationPermission | "unsupported">("unsupported");
@@ -210,6 +210,7 @@ export function Inbox() {
             key={thread.conversation.id}
             conversation={thread.conversation}
             messages={thread.messages}
+            actions={thread.actions ?? []}
             onBack={backToList}
             onChange={async () => {
               await refreshThread(thread.conversation.id);
@@ -224,7 +225,31 @@ export function Inbox() {
   );
 }
 
-function Thread({ conversation, messages, onBack, onChange }: { conversation: ConversationView; messages: MessageView[]; onBack: () => void; onChange: () => Promise<void> }) {
+/** One line for something the assistant did, so staff can tell a real booking from a reply that only says so. */
+function ActionLine({ action: a }: { action: AssistantActionView }) {
+  return (
+    <div className="flex justify-center">
+      <div dir="auto" title="Recorded by the assistant when it wrote the next reply" className={`max-w-[90%] rounded-full border px-3 py-1 text-center text-[11px] ${a.ok ? "border-slate-200 bg-white text-slate-600" : "border-red-200 bg-red-50 text-red-700"}`}>
+        <span className="font-medium">Assistant · {a.label}</span>
+        {a.result ? `: ${a.result}` : a.ok ? "" : ": did not go through"}
+      </div>
+    </div>
+  );
+}
+
+function Thread({ conversation, messages, actions, onBack, onChange }: { conversation: ConversationView; messages: MessageView[]; actions: AssistantActionView[]; onBack: () => void; onChange: () => Promise<void> }) {
+  // An action is recorded just before the reply that reports it: it is drawn above that reply, or at the end while the reply is on its way.
+  const placed = useMemo(() => {
+    const before = new Map<string, AssistantActionView[]>();
+    const tail: AssistantActionView[] = [];
+    for (const a of actions) {
+      const reply = messages.find((m) => m.direction === "out" && m.createdAt >= a.at);
+      if (reply) before.set(reply.id, [...(before.get(reply.id) ?? []), a]);
+      else tail.push(a);
+    }
+    return { before, tail };
+  }, [messages, actions]);
+
   const [draft, setDraft] = useState("");
   const [replyTo, setReplyTo] = useState<MessageView | null>(null);
   const [busy, setBusy] = useState(false);
@@ -373,7 +398,9 @@ function Thread({ conversation, messages, onBack, onChange }: { conversation: Co
 
       <div ref={list} className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain bg-slate-50 px-3 py-3 md:px-4 md:py-4">
         {messages.map((m) => (
-          <div key={m.id} className={`group flex items-end gap-1 ${m.direction === "out" ? "justify-end" : "justify-start"}`}>
+          <Fragment key={m.id}>
+          {placed.before.get(m.id)?.map((a) => <ActionLine key={a.id} action={a} />)}
+          <div className={`group flex items-end gap-1 ${m.direction === "out" ? "justify-end" : "justify-start"}`}>
             {m.direction === "out" && conversation.windowOpen ? <ReplyButton onClick={() => quote(m)} /> : null}
             <div
               dir="auto"
@@ -403,6 +430,10 @@ function Thread({ conversation, messages, onBack, onChange }: { conversation: Co
             </div>
             {m.direction === "in" && conversation.windowOpen ? <ReplyButton onClick={() => quote(m)} /> : null}
           </div>
+          </Fragment>
+        ))}
+        {placed.tail.map((a) => (
+          <ActionLine key={a.id} action={a} />
         ))}
       </div>
 

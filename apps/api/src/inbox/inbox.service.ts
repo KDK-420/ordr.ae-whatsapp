@@ -1,7 +1,8 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { type DownloadedMedia, MediaError, type MessageSender, text } from "@ordr/whatsapp";
+import { type AssistantAction, toActions } from "../ai/actions";
 import { previewOf } from "../conversation/preview";
-import type { ConversationRepository, ConversationStatus, ConversationSummary, HandoffRequestRecord, HandoffRequestRepository, StoredMessage, TenantRepository } from "../ports";
+import type { AgentRunRepository, ConversationRepository, ConversationStatus, ConversationSummary, HandoffRequestRecord, HandoffRequestRepository, StoredMessage, TenantRepository } from "../ports";
 import { TOKENS } from "../tokens";
 
 /** Meta allows free-form replies only within 24 hours of the customer's last message. */
@@ -68,6 +69,7 @@ export class InboxService {
     @Inject(TOKENS.TenantRepository) private readonly tenants: TenantRepository,
     @Inject(TOKENS.MessageSender) private readonly sender: MessageSender,
     @Inject(TOKENS.HandoffRequestRepository) private readonly requests: HandoffRequestRepository,
+    @Inject(TOKENS.AgentRunRepository) private readonly runs: AgentRunRepository,
   ) {}
 
   async list(tenantId: string, status?: ConversationStatus): Promise<ConversationView[]> {
@@ -76,10 +78,13 @@ export class InboxService {
     return rows.map((r) => this.present(r, byConversation.get(r.id)));
   }
 
-  async thread(tenantId: string, conversationId: string): Promise<{ conversation: ConversationView; messages: MessageView[] }> {
+  /** The thread, with what the assistant actually did (booked, held, cancelled) so a written confirmation can be checked. */
+  async thread(tenantId: string, conversationId: string): Promise<{ conversation: ConversationView; messages: MessageView[]; actions: AssistantAction[] }> {
     const conversation = await this.summary(tenantId, conversationId);
-    const [messages, open] = await Promise.all([this.conversations.listMessages(conversationId, { limit: 200 }), this.requests.findOpen(conversationId)]);
-    return { conversation: this.present(conversation, open ?? undefined), messages: messages.map(toMessageView) };
+    const [messages, open, runs] = await Promise.all([this.conversations.listMessages(conversationId, { limit: 200 }), this.requests.findOpen(conversationId), this.runs.listForConversation(tenantId, conversationId, 200).catch(() => [])]);
+    // Only the actions that belong to the messages on screen.
+    const since = messages[0]?.createdAt.toISOString() ?? "";
+    return { conversation: this.present(conversation, open ?? undefined), messages: messages.map(toMessageView), actions: toActions(runs).filter((a) => a.at >= since) };
   }
 
   /**

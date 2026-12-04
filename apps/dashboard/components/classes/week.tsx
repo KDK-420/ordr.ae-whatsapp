@@ -17,13 +17,22 @@ const shift = (key: string, days: number): string => {
 const mondayOf = (key: string): string => shift(key, -((new Date(`${key}T12:00:00Z`).getUTCDay() + 6) % 7));
 const dayTitle = (key: string, opts: Intl.DateTimeFormatOptions): string => new Intl.DateTimeFormat("en-GB", { ...opts, timeZone: "UTC" }).format(new Date(`${key}T12:00:00Z`));
 
+/** The session named in the page address, when the page was opened from a class on the Calendar. */
+function sessionFromLink(): { scheduleId: string; date: string } | null {
+  if (typeof window === "undefined") return null;
+  const m = /^([^@]+)@(\d{4}-\d{2}-\d{2})$/.exec(new URLSearchParams(window.location.search).get("session") ?? "");
+  return m ? { scheduleId: m[1]!, date: m[2]! } : null;
+}
+
 /** One week of sessions, a column per day; a session opens its list of participants. */
 export function Week({ timetable }: { timetable: Timetable }) {
   const tz = timetable.timezone;
   const today = dateKey(new Date(), tz);
-  const [start, setStart] = useState(() => mondayOf(today));
+  // The Calendar links here with "?session=<weekly time>@<date>": start on that week with its list of participants open.
+  const [linked] = useState(() => sessionFromLink());
+  const [start, setStart] = useState(() => mondayOf(linked?.date ?? today));
   const [sessions, setSessions] = useState<SessionView[] | null>(null);
-  const [open, setOpen] = useState<{ scheduleId: string; date: string } | null>(null);
+  const [open, setOpen] = useState<{ scheduleId: string; date: string } | null>(linked);
   const [error, setError] = useState<string | null>(null);
 
   // Answers can arrive out of order when the week is changed quickly: only the latest request may update the screen.

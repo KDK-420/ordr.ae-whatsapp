@@ -10,6 +10,8 @@ import { InMemoryEventBus, InMemoryOrderRepository } from "../src/adapters/memor
 import { AppModule, seedTenantFromConfig } from "../src/app.module";
 import { loadConfig } from "../src/config";
 import { OrderService } from "../src/orders/order.service";
+import type { AgentRunRepository } from "../src/ports";
+import { TOKENS } from "../src/tokens";
 
 const EMAIL = "owner@demo.test";
 const PASSWORD = "very-secret-password";
@@ -202,6 +204,19 @@ describe("merchant API", () => {
     expect(thread.body.messages.at(-1)).toMatchObject({ direction: "out", preview: "On its way!", quoted: { direction: "in" } });
     expect(await h.requests.findOpen(open.id)).toBeNull();
     expect((await request(server()).post(`/merchant/conversations/${open.id}/messages`).set(auth).send({ text: "x", replyToMessageId: "nope" })).status).toBe(404);
+
+    // What the assistant really did is shown with the thread: actions only (not look-ups), with their outcome, and only this conversation's.
+    expect(thread.body.actions).toEqual([]);
+    const runs = h.app.get<AgentRunRepository>(TOKENS.AgentRunRepository);
+    const run = { tenantId: h.tenantId, channel: "whatsapp", model: "m", memoryIds: [], inputTokens: 0, outputTokens: 0, durationMs: 1, outcome: "replied" as const };
+    await runs.record({ ...run, conversationId: open.id, tools: [{ name: "class_sessions", input: {}, ok: true, ms: 1 }, { name: "book_class", input: {}, ok: true, ms: 1, result: "Booked: a place in Kids Foil Beginners, Mon 7 Dec, 17:00." }, { name: "confirm_booking", input: {}, ok: false, ms: 1 }] });
+    await runs.record({ ...run, conversationId: closedCustomer.conversationId!, tools: [{ name: "book_class", input: {}, ok: true, ms: 1, result: "Booked elsewhere." }] });
+    await runs.record({ ...run, tenantId: "another-tenant", conversationId: open.id, tools: [{ name: "book_class", input: {}, ok: true, ms: 1, result: "Not ours." }] });
+    const acted = (await request(server()).get(`/merchant/conversations/${open.id}`).set(auth)).body.actions;
+    expect(acted).toHaveLength(2);
+    expect(acted[0]).toMatchObject({ tool: "book_class", label: "Book a class place", ok: true, result: "Booked: a place in Kids Foil Beginners, Mon 7 Dec, 17:00." });
+    expect(acted[1]).toMatchObject({ tool: "confirm_booking", label: "Confirm a booking", ok: false });
+    expect(acted[1].result).toBeUndefined();
 
     // Resolve without replying (handled by phone), and explicit take over / hand back still work.
     await h.requests.create({ tenantId: h.tenantId, conversationId: open.id, customerId: open.customer.id, reason: "parking" });

@@ -437,6 +437,8 @@ describe("AnthropicAgent", () => {
     expect(mine).toContain("Lina, Kids Foil Beginners, Mon 7 Dec, 17:00 with Coach Omar - booked");
     expect(mine).toContain("Adam, Kids Foil Beginners, Mon 7 Dec, 17:00 with Coach Omar - on the waiting list");
     expect(waiting.trace?.tools.map((t) => [t.name, t.ok])).toEqual([["book_class", true], ["book_class", true], ["book_class", false], ["book_class", true], ["my_class_bookings", true]]);
+    // Staff see what came of each action in the inbox: the outcome is kept, the advice written for the assistant is not, and look-ups keep nothing.
+    expect(waiting.trace?.tools.map((t) => t.result)).toEqual(["That session is full.", "On the waiting list for Kids Foil Beginners, Mon 7 Dec, 17:00 with Coach Omar (1 waiting). They are moved up and told here automatically if a place frees up; nothing is charged while waiting.", "Not possible: this class is for ages 18 and up.", "That is not a session id. Take one from class_sessions.", undefined]);
 
     // Lina cancels in good time: Adam moves up by himself.
     const linaSeat = (await h.classes.upcomingFor(h.tenantId, "parent1")).find((r) => r.participant?.name === "Lina")!.booking;

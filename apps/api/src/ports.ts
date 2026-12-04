@@ -465,7 +465,7 @@ export interface AgentRunRecord {
   inboundMessageId?: string;
   channel: string;
   model: string;
-  tools: Array<{ name: string; input: unknown; ok: boolean; ms: number }>;
+  tools: Array<{ name: string; input: unknown; ok: boolean; ms: number; result?: string }>;
   memoryIds: string[];
   inputTokens: number;
   outputTokens: number;

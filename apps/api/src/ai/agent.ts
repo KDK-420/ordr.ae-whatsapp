@@ -57,6 +57,8 @@ export interface ToolTrace {
   input: unknown;
   ok: boolean;
   ms: number;
+  /** For tools that change something: what came of the call, shown to staff in the inbox. */
+  result?: string;
 }
 
 export interface AgentTrace {

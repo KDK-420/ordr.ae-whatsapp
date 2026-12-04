@@ -75,6 +75,18 @@ session of a weekly timetable, with limited places.
   no row of its own. A place is a `ClassBooking`, not an order, so class places do not appear
   under Orders. The people who attend are `ClassParticipant` rows under the WhatsApp customer
   (a parent with two children has two). Code: `apps/api/src/classes`.
+- **Where staff see a class place.** Under Classes (the session's list of participants and
+  Participants). On the Calendar a class is a dashed block on its coach's column reading
+  "Class · 4 of 12 booked"; it opens that session's list (`/classes?session=<scheduleId>@<date>`).
+  The Calendar's header counts both: "2 bookings · 6 class places". A class with no coach on the
+  calendar is drawn in the last column.
+- **Did the assistant really book it?** The assistant writes its own confirmation, so check what
+  it did, not what it said. Every reply records the tools it ran (`AgentRun.tools`); for the ones
+  that change something (hold, confirm, book a class place, cancel, hand over) the outcome is
+  kept too. The inbox shows them above the reply: "Assistant · Book a class place: Booked: a place
+  in Kids Foil Beginners, Mon 7 Dec, 17:00". A confirmation with no such line above it means
+  nothing was booked. Replies from before this was added show the action without its outcome.
+  Code: `apps/api/src/ai/actions.ts`.
 - **Capacity.** `takeSeat` locks the schedule row (`SELECT ... FOR UPDATE`), counts the seats on
   that date and inserts "booked" or "waitlisted" in one transaction. A partial unique index stops
   the same participant holding two live places in one session. When a place frees, or staff give

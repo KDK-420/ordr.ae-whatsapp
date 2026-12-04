@@ -139,6 +139,18 @@ export interface MessageView {
   quoted?: { id: string; direction: "in" | "out"; preview: string };
 }
 
+/** Something the assistant did for the customer (booked, held, cancelled), from its own record of the reply. */
+export interface AssistantActionView {
+  id: string;
+  at: string;
+  tool: string;
+  label: string;
+  /** False when the action raised an error. */
+  ok: boolean;
+  /** What came of it. Missing on replies from before outcomes were recorded. */
+  result?: string;
+}
+
 export type LocalizedText = Record<string, string>;
 
 export interface Category {
@@ -222,7 +234,7 @@ export const syncTemplates = () => call<{ templates: MessageTemplate[] }>("/merc
 
 export const listConversations = (status?: ConversationStatus) =>
   call<{ conversations: ConversationView[] }>(`/merchant/conversations${status ? `?status=${status}` : ""}`);
-export const getThread = (id: string) => call<{ conversation: ConversationView; messages: MessageView[] }>(`/merchant/conversations/${encodeURIComponent(id)}`);
+export const getThread = (id: string) => call<{ conversation: ConversationView; messages: MessageView[]; actions?: AssistantActionView[] }>(`/merchant/conversations/${encodeURIComponent(id)}`);
 export const replyToConversation = (id: string, text: string, replyToMessageId?: string) =>
   call<MessageView>(`/merchant/conversations/${encodeURIComponent(id)}/messages`, { method: "POST", body: JSON.stringify({ text, replyToMessageId }) });
 /** Heartbeat while the composer is in use: the bot holds its replies on this thread for a few seconds. */
