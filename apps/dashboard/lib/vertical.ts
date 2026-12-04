@@ -43,3 +43,40 @@ const WORDS: Record<string, TeamWords> = {
 };
 
 export const teamWords = (blueprintId?: string | null): TeamWords => WORDS[blueprintId ?? ""] ?? SALON;
+
+export type OfferingKind = "product" | "service" | "stay" | "class";
+export interface KindOption {
+  value: OfferingKind;
+  label: string;
+}
+
+const ALL_KINDS: KindOption[] = [
+  { value: "product", label: "Product" },
+  { value: "service", label: "Service" },
+  { value: "stay", label: "Room type (per night)" },
+  { value: "class", label: "Group class (per session)" },
+];
+
+/** What each kind of business sells. The first one is what a new catalog item starts as. */
+const KINDS: Record<string, KindOption[]> = {
+  restaurant: [{ value: "product", label: "Product" }],
+  retail: [{ value: "product", label: "Product" }],
+  salon: [{ value: "service", label: "Service" }],
+  sports: [{ value: "service", label: "Session (booked by the hour)" }],
+  resort: [{ value: "stay", label: "Room type (per night)" }],
+  academy: [
+    { value: "service", label: "Lesson with a coach (by appointment)" },
+    { value: "class", label: "Group class (per session)" },
+  ],
+};
+
+/**
+ * The kinds of catalog item to offer in the Catalog form: only what this business type sells, so
+ * an academy is not asked whether a lesson is a product or a hotel room. An item that already has
+ * another kind keeps it in the list, so opening it never changes what it is.
+ */
+export function offeringKinds(blueprintId: string | undefined, current?: OfferingKind): KindOption[] {
+  const kinds = (blueprintId && KINDS[blueprintId]) || ALL_KINDS;
+  if (!current || kinds.some((k) => k.value === current)) return kinds;
+  return [...kinds, ALL_KINDS.find((k) => k.value === current)!];
+}

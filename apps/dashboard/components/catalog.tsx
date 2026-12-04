@@ -7,6 +7,7 @@ import {
   createOffering,
   getCatalog,
   listProperties,
+  me,
   type LocalizedText,
   type ModifierGroup,
   type Offering,
@@ -16,6 +17,7 @@ import {
   uploadImage,
 } from "@/lib/api";
 import { money } from "@/lib/format";
+import { offeringKinds } from "@/lib/vertical";
 
 const LANGS = [
   { code: "en", label: "English" },
@@ -32,6 +34,8 @@ export function Catalog() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [offerings, setOfferings] = useState<Offering[]>([]);
   const [properties, setProperties] = useState<Property[]>([]);
+  // The business type decides which kinds of item the form offers.
+  const [blueprintId, setBlueprintId] = useState<string | undefined>(undefined);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>("all");
@@ -53,6 +57,9 @@ export function Catalog() {
 
   useEffect(() => {
     void refresh();
+    me()
+      .then((s) => setBlueprintId(s.tenant?.blueprintId))
+      .catch(() => undefined);
   }, [refresh]);
 
   const visible = useMemo(() => {
@@ -179,6 +186,7 @@ export function Catalog() {
           item={editing.item}
           categories={categories}
           properties={properties}
+          blueprintId={blueprintId}
           defaultCategoryId={filter !== "all" && filter !== "none" ? filter : null}
           onClose={() => setEditing(null)}
           onSaved={async () => {
@@ -353,11 +361,13 @@ function CategoryDrawer({ item, onClose, onSaved }: { item: Category | null; onC
   );
 }
 
-function OfferingDrawer({ item, categories, properties, defaultCategoryId, onClose, onSaved }: { item: Offering | null; categories: Category[]; properties: Property[]; defaultCategoryId: string | null; onClose: () => void; onSaved: () => Promise<void> }) {
+function OfferingDrawer({ item, categories, properties, blueprintId, defaultCategoryId, onClose, onSaved }: { item: Offering | null; categories: Category[]; properties: Property[]; blueprintId?: string; defaultCategoryId: string | null; onClose: () => void; onSaved: () => Promise<void> }) {
+  // Only the kinds this business sells; a new item starts as the first of them.
+  const kinds = offeringKinds(blueprintId, item?.type);
   const [name, setName] = useState<LocalizedText>(item?.name ?? {});
   const [description, setDescription] = useState<LocalizedText>(item?.description ?? {});
   const [price, setPrice] = useState(item ? fromMinor(item.priceMinor) : "");
-  const [type, setType] = useState<Offering["type"]>(item?.type ?? (properties.length ? "stay" : "product"));
+  const [type, setType] = useState<Offering["type"]>(item?.type ?? (blueprintId ? kinds[0]!.value : properties.length ? "stay" : "product"));
   const [propertyId, setPropertyId] = useState(item?.propertyId ?? properties[0]?.id ?? "");
   const [maxGuests, setMaxGuests] = useState(String(item?.maxGuests ?? 2));
   const [units, setUnits] = useState(String(item?.units ?? 1));
@@ -428,15 +438,18 @@ function OfferingDrawer({ item, categories, properties, defaultCategoryId, onClo
           </div>
         </label>
         <div className="grid grid-cols-3 gap-3">
-          <label className="block text-sm font-medium">
-            Kind
-            <select value={type} onChange={(e) => setType(e.target.value as Offering["type"])} className={`${inputCls} mt-1`}>
-              <option value="product">Product</option>
-              <option value="service">Service</option>
-              <option value="stay">Room type (per night)</option>
-              <option value="class">Group class (per session)</option>
-            </select>
-          </label>
+          {kinds.length > 1 ? (
+            <label className="block text-sm font-medium">
+              Kind
+              <select value={type} onChange={(e) => setType(e.target.value as Offering["type"])} className={`${inputCls} mt-1`}>
+                {kinds.map((k) => (
+                  <option key={k.value} value={k.value}>
+                    {k.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           {type === "service" || type === "class" ? (
             <label className="block text-sm font-medium">
               Duration (min)
