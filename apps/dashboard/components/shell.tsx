@@ -13,6 +13,7 @@ const NAV: Array<{ href: string; label: string; module?: string; admin?: boolean
   { href: "/r", label: "Apps", suite: true },
   { href: "/orders", label: "Orders" },
   { href: "/calendar", label: "Calendar", module: "calendar" },
+  { href: "/classes", label: "Classes", module: "classes" },
   { href: "/properties", label: "Resorts", module: "properties" },
   { href: "/inbox", label: "Inbox" },
   { href: "/catalog", label: "Catalog" },

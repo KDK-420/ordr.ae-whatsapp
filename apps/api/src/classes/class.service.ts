@@ -20,6 +20,7 @@ import {
   type PlanInput,
   runsOn,
   type ScheduleInput,
+  type SchedulePatch,
   SEATED,
   type SeatStatus,
   sessionKey,
@@ -133,6 +134,15 @@ export class ClassService {
     return tenant ? locationLines(businessProfile(tenant.settings)) : [];
   }
 
+  /** Changes the booking rules (pass required, cancellation cut-off, waiting list, how far ahead). */
+  async updatePolicy(tenantId: string, patch: Partial<Pick<ClassPolicy, "requirePass" | "cancelCutoffMinutes" | "waitlist" | "bookAheadDays">>): Promise<ClassPolicy> {
+    const tenant = await this.tenants.findById(tenantId);
+    if (!tenant) throw new ClassError("not_found", "tenant not found");
+    const current = tenant.settings.classes && typeof tenant.settings.classes === "object" ? (tenant.settings.classes as Record<string, unknown>) : {};
+    await this.tenants.updateSettings(tenantId, { classes: { ...current, ...patch } });
+    return (await this.context(tenantId)).policy;
+  }
+
   // -- timetable -------------------------------------------------------------
 
   /** Everything the Classes screen needs to draw and edit the timetable. */
@@ -152,10 +162,12 @@ export class ClassService {
     return this.repo.createSchedule(tenantId, input);
   }
 
-  async updateSchedule(tenantId: string, id: string, patch: Partial<ScheduleInput>): Promise<ClassSchedule> {
+  async updateSchedule(tenantId: string, id: string, patch: SchedulePatch): Promise<ClassSchedule> {
     const current = await this.repo.getSchedule(tenantId, id);
     if (!current) throw new ClassError("not_found", "class time not found");
-    await this.checkSchedule(tenantId, { ...current, ...patch });
+    // Check the slot as it will be: nulls in the patch clear a detail.
+    const merged = Object.fromEntries(Object.entries({ ...current, ...patch }).filter(([, v]) => v !== null && v !== undefined)) as unknown as ScheduleInput;
+    await this.checkSchedule(tenantId, merged);
     return (await this.repo.updateSchedule(tenantId, id, patch))!;
   }
 
@@ -309,7 +321,8 @@ export class ClassService {
     if (!schedule || !runsOn(schedule, input.date)) throw new ClassError("unavailable", "there is no such class on that date");
     if ((await this.repo.listExceptions(input.tenantId, input.date, input.date)).some((e) => e.scheduleId === schedule.id)) throw new ClassError("unavailable", "that session was cancelled");
     const startAt = zonedToUtc(input.date, schedule.startTime, ctx.tz);
-    if (startAt <= now) throw new ClassError("unavailable", "that session has already started");
+    // Staff can still add a walk-in once the class has begun; customers cannot book a session in progress.
+    if (startAt <= now && !input.staff) throw new ClassError("unavailable", "that session has already started");
     if (!input.staff && startAt.getTime() > now.getTime() + ctx.policy.bookAheadDays * 24 * 60 * 60_000) throw new ClassError("not_allowed", `booking opens ${ctx.policy.bookAheadDays} days before a class`);
 
     const participant = await this.repo.getParticipant(input.tenantId, input.participantId);

@@ -127,6 +127,8 @@ export class DuplicateSeatError extends Error {
 
 export type ParticipantInput = Pick<Participant, "name"> & Partial<Pick<Participant, "birthYear" | "level" | "notes" | "isActive">>;
 export type ScheduleInput = Omit<ClassSchedule, "id" | "tenantId" | "isActive"> & { isActive?: boolean };
+/** A change to a class time. Null clears a detail (no coach, no age limit, no end date). */
+export type SchedulePatch = Partial<Omit<ScheduleInput, "resourceId" | "minAge" | "maxAge" | "level" | "startsOn" | "endsOn">> & { resourceId?: string | null; minAge?: number | null; maxAge?: number | null; level?: string | null; startsOn?: string | null; endsOn?: string | null };
 export type PlanInput = Omit<ClassPlan, "id" | "tenantId" | "isActive" | "sortOrder" | "offeringIds"> & { isActive?: boolean; sortOrder?: number; offeringIds?: string[] };
 
 export interface SeatFilter {
@@ -149,7 +151,7 @@ export interface ClassRepository {
   listSchedules(tenantId: string, opts?: { includeInactive?: boolean }): Promise<ClassSchedule[]>;
   getSchedule(tenantId: string, id: string): Promise<ClassSchedule | null>;
   createSchedule(tenantId: string, input: ScheduleInput & { id?: string }): Promise<ClassSchedule>;
-  updateSchedule(tenantId: string, id: string, patch: Partial<ScheduleInput>): Promise<ClassSchedule | null>;
+  updateSchedule(tenantId: string, id: string, patch: SchedulePatch): Promise<ClassSchedule | null>;
 
   /** Dates on which sessions are called off, for local dates in [fromDate, toDate]. */
   listExceptions(tenantId: string, fromDate: string, toDate: string): Promise<ClassException[]>;

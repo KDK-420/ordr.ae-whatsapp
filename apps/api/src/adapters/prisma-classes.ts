@@ -12,6 +12,7 @@ import {
   type ParticipantInput,
   type PlanInput,
   type ScheduleInput,
+  type SchedulePatch,
   SEATED,
   type SeatFilter,
   type SeatStatus,
@@ -79,7 +80,7 @@ export class PrismaClassRepository implements ClassRepository {
     );
   }
 
-  async updateSchedule(tenantId: string, id: string, patch: Partial<ScheduleInput>): Promise<ClassSchedule | null> {
+  async updateSchedule(tenantId: string, id: string, patch: SchedulePatch): Promise<ClassSchedule | null> {
     if (!(await this.prisma.classSchedule.findFirst({ where: { tenantId, id }, select: { id: true } }))) return null;
     const data: Prisma.ClassScheduleUpdateInput = {};
     for (const key of ["offeringId", "weekday", "startTime", "durationMinutes", "capacity", "isActive"] as const) if (patch[key] !== undefined) Object.assign(data, { [key]: patch[key] });

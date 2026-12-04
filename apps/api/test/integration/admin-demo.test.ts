@@ -1,11 +1,13 @@
 import { getBlueprint } from "@ordr/blueprints";
 import { PrismaClient } from "@prisma/client";
 import { afterAll, describe, expect, it } from "vitest";
-import { PrismaNumberPoolRepository, PrismaTenantRepository, PrismaUserRepository } from "../../src/adapters/prisma";
+import { PrismaConversationRepository, PrismaNumberPoolRepository, PrismaTenantRepository, PrismaUserRepository } from "../../src/adapters/prisma";
+import { PrismaClassRepository } from "../../src/adapters/prisma-classes";
 import { PrismaCatalogRepository, PrismaResourceRepository } from "../../src/adapters/prisma-catalog";
 import { PrismaPropertyRepository } from "../../src/adapters/prisma-stays";
 import { PrismaInventoryRepository, PrismaSuiteRepository } from "../../src/adapters/prisma-suite";
 import { AdminService } from "../../src/admin/admin.service";
+import { ClassService } from "../../src/classes/class.service";
 
 const prisma = new PrismaClient();
 const suffix = Date.now().toString(36);
@@ -13,6 +15,13 @@ const created: string[] = [];
 
 afterAll(async () => {
   const where = { tenantId: { in: created } };
+  await prisma.classBooking.deleteMany({ where });
+  await prisma.classPass.deleteMany({ where });
+  await prisma.classPlan.deleteMany({ where });
+  await prisma.classSchedule.deleteMany({ where });
+  await prisma.classParticipant.deleteMany({ where });
+  await prisma.resource.deleteMany({ where });
+  await prisma.customer.deleteMany({ where });
   await prisma.stockMovement.deleteMany({ where });
   await prisma.stockLevel.deleteMany({ where });
   await prisma.recipeLine.deleteMany({ where });
@@ -62,3 +71,42 @@ describe("Admin: a merchant created with the coffee shop demo, on Postgres", () 
     expect(await inventory.listSuppliers(tenant.id)).toHaveLength(3);
   });
 });
+describe("Admin: a merchant created as an academy, on Postgres", () => {
+  it("gets class programs that stay classes, a timetable on its own ids, and can take a booking on a pass", async () => {
+    const catalog = new PrismaCatalogRepository(prisma);
+    const resources = new PrismaResourceRepository(prisma);
+    const tenants = new PrismaTenantRepository(prisma, 0);
+    const classRepo = new PrismaClassRepository(prisma);
+    const admin = new AdminService(tenants, new PrismaUserRepository(prisma), catalog, resources, new PrismaPropertyRepository(prisma), new PrismaNumberPoolRepository(prisma), { get: getBlueprint }, new PrismaSuiteRepository(prisma), new PrismaInventoryRepository(prisma), classRepo);
+
+    const { tenant } = await admin.createTenant({ name: `Blade Academy ${suffix}`, blueprintId: "academy", ownerEmail: `owner-${suffix}@blade.test`, ownerName: "Sami" });
+    created.push(tenant.id);
+    expect(tenant.settings).toMatchObject({ profile: { address: "Sports Hall, Level 1, Example Sports Centre, Dubai" } });
+
+    const noBus = { publish: async () => undefined, subscribe: () => undefined } as never;
+    const noOutbox = { schedule: async () => undefined, append: async () => undefined } as never;
+    const classes = new ClassService(classRepo, tenants, catalog, resources, new PrismaConversationRepository(prisma), { get: getBlueprint }, noBus, noOutbox);
+    // Monday 7 December 2026, 08:00 in Dubai.
+    classes.now = () => new Date("2026-12-07T04:00:00Z");
+
+    const t = await classes.timetable(tenant.id);
+    expect(t.programs.map((p) => [p.name.en, p.type])).toEqual([["Kids Foil Beginners", "class"], ["Junior Épée", "class"], ["Adult Sabre", "class"]]);
+    expect(t.schedules).toHaveLength(7);
+    expect(t.schedules.every((s) => t.programs.some((p) => p.id === s.offeringId) && t.coaches.some((c) => c.id === s.resourceId))).toBe(true);
+    expect(t.plans.map((p) => p.name.en)).toEqual(["10 sessions", "Monthly unlimited", "Term, twice a week"]);
+
+    const kidsMonday = (await classes.bookable(tenant.id)).find((s) => s.program.name.en === "Kids Foil Beginners" && s.date === "2026-12-07")!;
+    expect(kidsMonday).toMatchObject({ startAt: "2026-12-07T13:00:00.000Z", capacity: 12, seatsLeft: 12, coach: { name: { en: "Coach Omar" } } });
+    const child = await classes.addParticipantByPhone(tenant.id, { name: "Lina", birthYear: 2017, phone: "0501112233", parentName: "Huda" });
+    await classes.issuePass(tenant.id, { participantId: child.id, planId: t.plans[0]!.id });
+    const { booking, pass } = await classes.book({ tenantId: tenant.id, scheduleId: kidsMonday.scheduleId, date: kidsMonday.date, participantId: child.id, customerId: child.customerId, source: "whatsapp" });
+    expect(booking.status).toBe("booked");
+    expect(pass).toMatchObject({ sessionsLeft: 9 });
+    const roster = await classes.roster(tenant.id, kidsMonday.scheduleId, kidsMonday.date);
+    expect(roster.session).toMatchObject({ booked: 1, seatsLeft: 11 });
+    expect(roster.seats[0]).toMatchObject({ participant: { name: "Lina" }, customer: { name: "Huda", phone: "971501112233" }, pass: { sessionsLeft: 9 } });
+    // The coach is teaching then, so that hour is busy for private lessons.
+    expect(await classes.busy(tenant.id, new Date("2026-12-07T12:00:00Z"), new Date("2026-12-07T15:00:00Z"))).toHaveLength(1);
+  });
+});
+

@@ -1,0 +1,51 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { PushToggle } from "@/components/push-toggle";
+import { me, type Me } from "@/lib/api";
+import { teamWords } from "@/lib/vertical";
+
+/** `module` shows a card only to businesses whose type has that part of the dashboard. */
+function sections(tenant: Me["tenant"]): Array<{ href: string; title: string; body: string; module?: string }> {
+  const team = teamWords(tenant?.blueprintId);
+  return [
+    { href: "/settings/conversation", title: "Conversation", body: "Natural chat with Claude or guided menus, and the facts the bot may share with customers." },
+    { href: "/settings/website", title: "Website", body: "Your public page: publish it, set the headline, the description and the main photo." },
+    { href: "/settings/templates", title: "WhatsApp templates", body: "Approved templates let the bot update customers after their 24 hour window closes." },
+    { href: "/settings/team", title: team.title, body: team.card, module: "resources" },
+    { href: "/classes", title: "Classes", body: "The weekly timetable, who is in each session, participants, passes and the booking rules.", module: "classes" },
+    { href: "/properties", title: "Resorts", body: "The properties you run from this number: address, check-in times, amenities and photos. Room types live in the catalog.", module: "properties" },
+    { href: "/settings/staff", title: "Staff", body: "Who can sign in to this dashboard. Owners can add staff and reset passwords." },
+    { href: "/settings/password", title: "Your password", body: "Change the password you sign in with." },
+  ];
+}
+
+/** The Settings front page. Cards follow the kind of business, so a coffee shop is not offered resorts. */
+export function SettingsCards() {
+  const [session, setSession] = useState<Me | null>(null);
+  useEffect(() => {
+    me()
+      .then(setSession)
+      .catch(() => undefined);
+  }, []);
+  const modules = session?.tenant?.modules ?? [];
+  // Until we know the business type, show only what every business has; nothing then disappears under the pointer.
+  const shown = sections(session?.tenant ?? null).filter((s) => !s.module || modules.includes(s.module));
+  return (
+    <div>
+      <h1 className="mb-4 text-xl font-semibold">Settings</h1>
+      <div className="mb-4 max-w-2xl">
+        <PushToggle />
+      </div>
+      <div className="grid gap-4 md:grid-cols-3">
+        {shown.map((s) => (
+          <Link key={s.href} href={s.href} className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm transition hover:border-slate-300">
+            <h2 className="font-semibold">{s.title}</h2>
+            <p className="mt-2 text-sm text-slate-600">{s.body}</p>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}

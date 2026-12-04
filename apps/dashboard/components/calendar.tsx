@@ -1,7 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, listBookings, me, type OrderView, type Resource, type StateMachine, transitionOrder } from "@/lib/api";
+import { listSessions, type SessionView } from "@/lib/classes";
+import { teamWords } from "@/lib/vertical";
 import { DESTRUCTIVE_EVENTS, EVENT_LABEL, label, localized, money, STATUS_LABEL, timeOf } from "@/lib/format";
 
 const POLL_MS = 15000;
@@ -57,11 +60,17 @@ export function Calendar() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [emptyHint, setEmptyHint] = useState(() => teamWords(null).calendarEmpty);
+  /** Group classes on this day, for businesses that run them: drawn on the coach's column so their day is complete. */
+  const [hasClasses, setHasClasses] = useState(false);
+  const [sessions, setSessions] = useState<SessionView[]>([]);
 
   useEffect(() => {
     me()
       .then((s) => {
         const tz = s.tenant?.timezone || "Asia/Dubai";
+        setEmptyHint(teamWords(s.tenant?.blueprintId).calendarEmpty);
+        setHasClasses(s.tenant?.modules.includes("classes") ?? false);
         setTimeZone(tz);
         setDay(dateKey(new Date(), tz));
       })
@@ -77,13 +86,14 @@ export function Calendar() {
       setResources(data.resources);
       setStates(data.states);
       setTimeZone(data.timezone);
+      if (hasClasses) setSessions((await listSessions(day, day).catch(() => ({ sessions: [] }))).sessions.filter((x) => !x.cancelled));
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load bookings");
     } finally {
       setLoaded(true);
     }
-  }, [day, timeZone]);
+  }, [day, timeZone, hasClasses]);
 
   useEffect(() => {
     void refresh();
@@ -144,7 +154,7 @@ export function Calendar() {
 
       {loaded && resources.length === 0 ? (
         <p className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-500">
-          No team members yet. Add stylists, rooms or chairs under Settings › Team and hours so customers can book them.
+          {emptyHint}
         </p>
       ) : null}
 
@@ -171,6 +181,28 @@ export function Calendar() {
                   <div key={h} className="absolute inset-x-0 border-t border-slate-100" style={{ top: (h - DAY_START) * 60 * PX_PER_MIN }} />
                 ))}
                 {col.resource ? <OffHours resource={col.resource} day={day} /> : null}
+                {sessions
+                  .filter((x) => col.resource && x.coach?.id === col.resource.id)
+                  .map((x) => {
+                    const startMin = minutesInDay(x.startAt, timeZone);
+                    const minutes = Math.round((Date.parse(x.endAt) - Date.parse(x.startAt)) / 60000);
+                    return (
+                      <Link
+                        key={x.key}
+                        href="/classes"
+                        title="Group class: open Classes for the list of participants"
+                        className="absolute inset-x-1 overflow-hidden rounded-md border border-dashed border-violet-300 bg-violet-50 px-2 py-1 text-left text-xs text-violet-900"
+                        style={{ top: Math.max(0, (startMin - DAY_START * 60) * PX_PER_MIN), height: Math.max(22, minutes * PX_PER_MIN - 2) }}
+                      >
+                        <div className="truncate font-medium">
+                          {timeOf(x.startAt, timeZone)} {localized(x.program.name)}
+                        </div>
+                        <div className="truncate">
+                          Class · {x.booked} of {x.capacity}
+                        </div>
+                      </Link>
+                    );
+                  })}
                 {col.bookings.map((b) => {
                   const start = b.scheduledAt ? minutesInDay(b.scheduledAt, timeZone) : DAY_START * 60;
                   const top = Math.max(0, (start - DAY_START * 60) * PX_PER_MIN);

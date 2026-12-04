@@ -1,8 +1,9 @@
 "use client";
 
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { ApiError, createResource, getCatalog, type LocalizedText, listResources, type Offering, type Resource, type ResourceInput, updateResource, WEEKDAYS, type Weekday, type WeeklyHours } from "@/lib/api";
+import { ApiError, createResource, getCatalog, type LocalizedText, listResources, me, type Offering, type Resource, type ResourceInput, updateResource, WEEKDAYS, type Weekday, type WeeklyHours } from "@/lib/api";
 import { localized } from "@/lib/format";
+import { teamWords } from "@/lib/vertical";
 
 const DAY_LABEL: Record<Weekday, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
 const inputCls = "w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand";
@@ -17,6 +18,7 @@ export default function TeamPage() {
   const [services, setServices] = useState<Offering[]>([]);
   const [editing, setEditing] = useState<Resource | "new" | null>(null);
   const [forbidden, setForbidden] = useState(false);
+  const [words, setWords] = useState(() => teamWords(null));
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -32,6 +34,9 @@ export default function TeamPage() {
 
   useEffect(() => {
     void refresh();
+    me()
+      .then((s) => setWords(teamWords(s.tenant?.blueprintId)))
+      .catch(() => undefined);
   }, [refresh]);
 
   async function toggle(r: Resource) {
@@ -48,8 +53,8 @@ export default function TeamPage() {
     <div className="max-w-4xl">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold">Team and hours</h1>
-          <p className="mt-2 text-sm text-slate-600">Who (or what) customers book: stylists, rooms, chairs. Hours are in the salon's timezone; skills limit which services each one offers.</p>
+          <h1 className="text-xl font-semibold">{words.title}</h1>
+          <p className="mt-2 text-sm text-slate-600">{words.intro}</p>
         </div>
         <button type="button" onClick={() => setEditing("new")} className="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark">
           Add
@@ -73,7 +78,7 @@ export default function TeamPage() {
             {resources.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
-                  Nobody yet. Add your first team member.
+                  {words.empty}
                 </td>
               </tr>
             ) : null}
@@ -103,6 +108,7 @@ export default function TeamPage() {
 
       {editing ? (
         <ResourceDrawer
+          newTitle={words.newOne}
           item={editing === "new" ? null : editing}
           services={services}
           onClose={() => setEditing(null)}
@@ -117,7 +123,7 @@ export default function TeamPage() {
   );
 }
 
-function ResourceDrawer({ item, services, onClose, onSaved, onForbidden }: { item: Resource | null; services: Offering[]; onClose: () => void; onSaved: () => Promise<void>; onForbidden: () => void }) {
+function ResourceDrawer({ item, services, newTitle, onClose, onSaved, onForbidden }: { item: Resource | null; services: Offering[]; newTitle: string; onClose: () => void; onSaved: () => Promise<void>; onForbidden: () => void }) {
   const [name, setName] = useState<LocalizedText>(item?.name ?? {});
   const [type, setType] = useState<Resource["type"]>(item?.type ?? "staff");
   const [hours, setHours] = useState<WeeklyHours>(item?.hours ?? {});
@@ -159,7 +165,7 @@ function ResourceDrawer({ item, services, onClose, onSaved, onForbidden }: { ite
     <div className="fixed inset-0 z-20 flex justify-end bg-slate-900/30" onClick={onClose} onKeyDown={(e) => e.key === "Escape" && onClose()} role="presentation">
       <div className="h-full w-full max-w-lg overflow-y-auto bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()} onKeyDown={() => undefined} role="presentation">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{item ? "Edit" : "New team member"}</h2>
+          <h2 className="text-lg font-semibold">{item ? "Edit" : newTitle}</h2>
           <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-700" aria-label="Close">
             ✕
           </button>

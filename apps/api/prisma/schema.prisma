@@ -205,7 +205,7 @@ model Offering {
   id              String   @id @default(cuid())
   tenantId        String
   categoryId      String?
-  /// product, service, or stay (a room type at a property, priced per night)
+  /// product, service, stay (a room type at a property, priced per night), or class (a group class with seats per session)
   type            String   @default("product")
   name            Json
   description     Json?

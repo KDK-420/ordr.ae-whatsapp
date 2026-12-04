@@ -387,7 +387,7 @@ function OfferingDrawer({ item, categories, properties, defaultCategoryId, onClo
         description: Object.values(description).some(Boolean) ? description : null,
         priceMinor: toMinor(price),
         type,
-        durationMinutes: type === "service" ? Number(duration) || null : null,
+        durationMinutes: type === "service" || type === "class" ? Number(duration) || null : null,
         categoryId: categoryId || null,
         imageUrl: imageUrl.trim() || null,
         propertyId: type === "stay" ? propertyId || null : null,
@@ -434,9 +434,10 @@ function OfferingDrawer({ item, categories, properties, defaultCategoryId, onClo
               <option value="product">Product</option>
               <option value="service">Service</option>
               <option value="stay">Room type (per night)</option>
+              <option value="class">Group class (per session)</option>
             </select>
           </label>
-          {type === "service" ? (
+          {type === "service" || type === "class" ? (
             <label className="block text-sm font-medium">
               Duration (min)
               <input type="number" min={5} step={5} required value={duration} onChange={(e) => setDuration(e.target.value)} className={`${inputCls} mt-1`} />

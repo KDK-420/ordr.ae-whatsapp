@@ -66,6 +66,19 @@ describe("group classes", () => {
     expect(week.map((s: { key: string }) => s.key)).toEqual(["cls_kids_mon@2026-12-07", "cls_adult_mon@2026-12-07", "cls_junior_tue@2026-12-08", "cls_kids_wed@2026-12-09", "cls_adult_wed@2026-12-09", "cls_junior_thu@2026-12-10", "cls_kids_sat@2026-12-12"]);
     expect(week[0]).toMatchObject({ startAt: "2026-12-07T13:00:00.000Z", capacity: 12, booked: 0, seatsLeft: 12, cancelled: false, coach: { name: { en: "Coach Omar" } }, minAge: 7, maxAge: 11 });
     await request(server()).get("/merchant/classes/sessions?from=2026-12-13&to=2026-12-07").set(auth).expect(400);
+
+    // Clearing a detail: no coach and no upper age on Saturday's class; the rest is untouched.
+    const cleared = (await request(server()).patch("/merchant/classes/schedules/cls_kids_sat").set(auth).send({ resourceId: null, maxAge: null, capacity: 16 }).expect(200)).body;
+    expect(cleared).toMatchObject({ capacity: 16, minAge: 7, level: "Beginner" });
+    expect(cleared.resourceId ?? null).toBeNull();
+    expect(cleared.maxAge ?? null).toBeNull();
+    await request(server()).patch("/merchant/classes/schedules/cls_kids_sat").set(auth).send({ minAge: 12, maxAge: 9 }).expect(400);
+
+    // The owner changes the booking rules; what was not sent stays as it was.
+    const policy = (await request(server()).patch("/merchant/classes/policy").set(auth).send({ requirePass: true, cancelCutoffMinutes: 240 }).expect(200)).body;
+    expect(policy).toMatchObject({ requirePass: true, cancelCutoffMinutes: 240, waitlist: true, bookAheadDays: 14 });
+    await request(server()).patch("/merchant/classes/policy").set(auth).send({ bookAheadDays: 0 }).expect(400);
+    expect((await request(server()).get("/merchant/classes").set(auth)).body.policy.cancelCutoffMinutes).toBe(240);
   });
 
   it("fills a class, puts the next child on the waiting list, and moves them up when a place frees", async () => {

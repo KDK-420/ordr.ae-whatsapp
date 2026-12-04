@@ -11,6 +11,7 @@ import {
   type ParticipantInput,
   type PlanInput,
   type ScheduleInput,
+  type SchedulePatch,
   SEATED,
   type SeatFilter,
 } from "../classes/types";
@@ -75,10 +76,14 @@ export class InMemoryClassRepository implements ClassRepository {
     return copy(s);
   }
 
-  async updateSchedule(tenantId: string, id: string, patch: Partial<ScheduleInput>): Promise<ClassSchedule | null> {
+  async updateSchedule(tenantId: string, id: string, patch: SchedulePatch): Promise<ClassSchedule | null> {
     const s = this.schedules.find((x) => x.tenantId === tenantId && x.id === id);
     if (!s) return null;
-    Object.assign(s, defined(patch));
+    for (const [key, value] of Object.entries(patch)) {
+      // Null clears a detail; undefined leaves it alone.
+      if (value === null) delete (s as unknown as Record<string, unknown>)[key];
+      else if (value !== undefined) (s as unknown as Record<string, unknown>)[key] = value;
+    }
     return copy(s);
   }
 

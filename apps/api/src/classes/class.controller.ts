@@ -39,6 +39,8 @@ const ScheduleSchema = z.object({
   endsOn: DateKey.optional(),
   isActive: z.boolean().optional(),
 });
+/** A change to a class time: null clears the coach, an age limit, the level or a date. */
+const SchedulePatchSchema = ScheduleSchema.partial().extend({ resourceId: z.string().min(1).nullable().optional(), minAge: z.number().int().min(0).max(120).nullable().optional(), maxAge: z.number().int().min(0).max(120).nullable().optional(), level: z.string().trim().max(60).nullable().optional(), startsOn: DateKey.nullable().optional(), endsOn: DateKey.nullable().optional() });
 const ParticipantSchema = z.object({ name: z.string().trim().min(2).max(80), birthYear: z.number().int().min(1900).max(2100).optional(), level: z.string().trim().max(60).optional(), notes: z.string().trim().max(300).optional(), isActive: z.boolean().optional() });
 const PlanSchema = z.object({ name: Localized, sessions: z.number().int().min(1).max(1000).nullable(), validDays: z.number().int().min(1).max(730), priceMinor: z.number().int().min(0).max(100_000_000), offeringIds: z.array(z.string().min(1)).max(100).optional(), sortOrder: z.number().int().optional(), isActive: z.boolean().optional() });
 
@@ -63,6 +65,13 @@ export class ClassController {
     return this.classes.timetable(user.tenantId);
   }
 
+  @Patch("policy")
+  async updatePolicy(@CurrentUser() user: AuthUser, @Body() body: unknown) {
+    await this.gate(user, true);
+    const patch = parse(z.object({ requirePass: z.boolean(), cancelCutoffMinutes: z.number().int().min(0).max(7 * 24 * 60), waitlist: z.boolean(), bookAheadDays: z.number().int().min(1).max(90) }).partial(), body);
+    return this.classes.updatePolicy(user.tenantId, patch).catch(rethrow);
+  }
+
   @Post("schedules")
   @HttpCode(201)
   async createSchedule(@CurrentUser() user: AuthUser, @Body() body: unknown) {
@@ -73,7 +82,7 @@ export class ClassController {
   @Patch("schedules/:id")
   async updateSchedule(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
     await this.gate(user, true);
-    return this.classes.updateSchedule(user.tenantId, id, parse(ScheduleSchema.partial(), body)).catch(rethrow);
+    return this.classes.updateSchedule(user.tenantId, id, parse(SchedulePatchSchema, body)).catch(rethrow);
   }
 
   @Get("sessions")

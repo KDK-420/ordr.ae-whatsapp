@@ -147,7 +147,7 @@ function toOffering(row: OfferingRow, includeInactiveOptions = false): Offering 
     id: row.id,
     tenantId: row.tenantId,
     categoryId: row.categoryId ?? undefined,
-    type: row.type === "service" || row.type === "stay" ? row.type : "product",
+    type: row.type === "service" || row.type === "stay" || row.type === "class" ? row.type : "product",
     name: asText(row.name) ?? {},
     description: asText(row.description),
     priceMinor: row.priceMinor,
