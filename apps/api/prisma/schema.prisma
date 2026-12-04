@@ -29,21 +29,21 @@ model Tenant {
 
 /// Merchant staff who sign in to the dashboard. Emails are unique across tenants.
 model User {
-  id           String    @id @default(cuid())
-  tenantId     String
-  email        String    @unique
-  name         String
-  passwordHash String
+  id              String    @id @default(cuid())
+  tenantId        String
+  email           String    @unique
+  name            String
+  passwordHash    String
   /// owner or staff
-  role         String    @default("staff")
+  role            String    @default("staff")
   /// Platform operator: may create tenants and manage the number pool at /admin
-  isPlatformAdmin Boolean @default(false)
-  isActive     Boolean   @default(true)
-  lastLoginAt  DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  isPlatformAdmin Boolean   @default(false)
+  isActive        Boolean   @default(true)
+  lastLoginAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
+  tenant            Tenant             @relation(fields: [tenantId], references: [id])
   pushSubscriptions PushSubscription[]
 
   @@index([tenantId])
@@ -98,26 +98,26 @@ model Customer {
 }
 
 model Conversation {
-  id            String    @id @default(cuid())
-  tenantId      String
-  channelId     String
-  customerId    String
+  id               String    @id @default(cuid())
+  tenantId         String
+  channelId        String
+  customerId       String
   /// bot: automated replies; human: an agent owns the thread; closed: archived
-  status        String    @default("bot")
-  lastInboundAt DateTime?
+  status           String    @default("bot")
+  lastInboundAt    DateTime?
   /// When the thread was last handed to a person (set whenever status becomes human)
   handedOverAt     DateTime?
   /// When a staff member last replied from the inbox
   lastStaffReplyAt DateTime?
   /// While this is in the future an operator is typing in the inbox; the bot holds its reply
   staffTypingUntil DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
-  tenant   Tenant    @relation(fields: [tenantId], references: [id])
-  channel  Channel   @relation(fields: [channelId], references: [id])
-  customer Customer  @relation(fields: [customerId], references: [id])
-  messages Message[]
+  tenant          Tenant           @relation(fields: [tenantId], references: [id])
+  channel         Channel          @relation(fields: [channelId], references: [id])
+  customer        Customer         @relation(fields: [customerId], references: [id])
+  messages        Message[]
   handoffRequests HandoffRequest[]
 
   @@index([tenantId, customerId, status])
@@ -563,7 +563,7 @@ model AgentRun {
 }
 
 model OrderItem {
-  id             String  @id @default(cuid())
+  id             String    @id @default(cuid())
   orderId        String
   offeringId     String?
   variantId      String?
@@ -571,7 +571,7 @@ model OrderItem {
   title          String
   quantity       Int
   unitPriceMinor Int
-  modifiers      Json    @default("[]")
+  modifiers      Json      @default("[]")
   lineTotalMinor Int
   notes          String?
   /// Kitchen: which station prepares the line and how far it is (queued | preparing | ready | served)
@@ -812,4 +812,127 @@ model PurchaseOrder {
   updatedAt  DateTime  @updatedAt
 
   @@index([tenantId, branchId, createdAt])
+}
+
+/// Group classes. Who attends: belongs to the customer who writes on WhatsApp, usually a parent.
+model ClassParticipant {
+  id         String   @id @default(cuid())
+  tenantId   String
+  customerId String
+  name       String
+  birthYear  Int?
+  level      String?
+  notes      String?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([tenantId, customerId])
+}
+
+/// One weekly slot of a class program (an Offering of type "class").
+model ClassSchedule {
+  id              String   @id @default(cuid())
+  tenantId        String
+  offeringId      String
+  /// The coach; their time is blocked for private lessons while the class runs
+  resourceId      String?
+  /// 0 is Sunday, 6 is Saturday
+  weekday         Int
+  /// Local start time, "17:00"
+  startTime       String
+  durationMinutes Int
+  capacity        Int
+  minAge          Int?
+  maxAge          Int?
+  level           String?
+  /// First and last local date the slot runs, inclusive; null is open-ended
+  startsOn        String?
+  endsOn          String?
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([tenantId, weekday])
+}
+
+/// A date on which a weekly slot does not run.
+model ClassException {
+  scheduleId String
+  /// Local date, YYYY-MM-DD
+  date       String
+  tenantId   String
+  note       String?
+  createdAt  DateTime @default(now())
+
+  @@id([scheduleId, date])
+  @@index([tenantId, date])
+}
+
+/// A participant's place in one session.
+model ClassBooking {
+  id             String   @id @default(cuid())
+  tenantId       String
+  scheduleId     String
+  /// Local date of the session, YYYY-MM-DD
+  date           String
+  startAt        DateTime
+  customerId     String
+  participantId  String
+  conversationId String?
+  /// booked | waitlisted | cancelled | attended | no_show
+  status         String
+  passId         String?
+  source         String
+  createdBy      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([tenantId, scheduleId, date])
+  @@index([tenantId, customerId, startAt])
+  @@index([tenantId, startAt])
+}
+
+/// What the academy sells: a number of sessions, or unlimited, within a validity.
+model ClassPlan {
+  id          String   @id @default(cuid())
+  tenantId    String
+  name        Json
+  /// Null is unlimited
+  sessions    Int?
+  validDays   Int
+  priceMinor  Int
+  /// Programs the plan is good for; empty is every class
+  offeringIds Json     @default("[]")
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId, sortOrder])
+}
+
+/// A plan sold to one participant.
+model ClassPass {
+  id             String   @id @default(cuid())
+  tenantId       String
+  customerId     String
+  participantId  String
+  planId         String?
+  name           String
+  sessionsTotal  Int?
+  sessionsUsed   Int      @default(0)
+  /// Local dates, inclusive
+  validFrom      String
+  validUntil     String
+  offeringIds    Json     @default("[]")
+  pricePaidMinor Int      @default(0)
+  /// active | cancelled
+  status         String   @default("active")
+  createdBy      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([tenantId, participantId])
+  @@index([tenantId, customerId])
 }

@@ -48,7 +48,8 @@ export interface ProductVariant {
 }
 
 /** What an offering is: a product (food, goods), a service (salon treatment) or a stay (a room type, priced per night). */
-export type OfferingType = "product" | "service" | "stay";
+/** "class" is a group class program: sold by the seat on a timetable (apps/api/src/classes), never as an appointment. */
+export type OfferingType = "product" | "service" | "stay" | "class";
 
 /** A product (food item), a service (salon treatment) or a room type (resort stay). Same shape, different blueprint. */
 export interface Offering {

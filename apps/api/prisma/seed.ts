@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { demoDataFor } from "../src/actions/demo";
+import type { AcademyDemo } from "../src/actions/demo-academy";
 import type { CoffeeDemo } from "../src/actions/demo-coffee";
 import { hashPassword } from "../src/auth/password";
 
@@ -38,6 +39,24 @@ async function seedSuite(tenantId: string, suite: CoffeeDemo) {
     }
   }
   console.log(`Suite demo: ${suite.branches.length} branch(es), ${suite.stockItems.length} stock items, ${suite.recipeLines.length} recipe lines, ${suite.suppliers.length} suppliers`);
+}
+
+/**
+ * The class side of an academy demo: the weekly timetable, the passes it sells, and the facts the
+ * assistant may share. Safe to run again: rows are upserted and the owner's own settings win.
+ */
+async function seedAcademy(tenantId: string, academy: AcademyDemo) {
+  const current = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+  await prisma.tenant.update({ where: { id: tenantId }, data: { settings: { ...academy.settings, ...((current.settings as Record<string, unknown>) ?? {}) } as Prisma.InputJsonValue } });
+  for (const s of academy.schedules) {
+    const data = { offeringId: s.offeringId, resourceId: s.resourceId ?? null, weekday: s.weekday, startTime: s.startTime, durationMinutes: s.durationMinutes, capacity: s.capacity, minAge: s.minAge ?? null, maxAge: s.maxAge ?? null, level: s.level ?? null, startsOn: s.startsOn ?? null, endsOn: s.endsOn ?? null, isActive: s.isActive };
+    await prisma.classSchedule.upsert({ where: { id: s.id }, update: data, create: { id: s.id, tenantId, ...data } });
+  }
+  for (const p of academy.plans) {
+    const data = { name: p.name, sessions: p.sessions, validDays: p.validDays, priceMinor: p.priceMinor, offeringIds: p.offeringIds as Prisma.InputJsonValue, sortOrder: p.sortOrder, isActive: p.isActive };
+    await prisma.classPlan.upsert({ where: { id: p.id }, update: data, create: { id: p.id, tenantId, ...data } });
+  }
+  console.log(`Academy demo: ${academy.schedules.length} weekly classes, ${academy.plans.length} plans`);
 }
 
 async function main() {
@@ -157,6 +176,7 @@ async function main() {
       create: { id: r.id, tenantId: tenant.id, name: r.name, type: r.type, hours: r.hours as Prisma.InputJsonValue, skills: r.skills as Prisma.InputJsonValue, sortOrder: r.sortOrder, isActive: r.isActive },
     });
   }
+  if (demo.academy) await seedAcademy(tenant.id, demo.academy);
   console.log(
     `Seeded tenant "${tenant.name}" (${tenant.id}, ${blueprintId}) with channel ${phoneNumberId}, ${demo.categories.length} categories, ${demo.offerings.length} offerings, ${demo.resources.length} resources and ${demo.properties.length} properties`,
   );

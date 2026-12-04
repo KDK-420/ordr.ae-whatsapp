@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import {
   addDays,
   type Busy,
@@ -22,6 +22,7 @@ import type { AppConfig } from "../config";
 import type { BlueprintRegistry, BookingHoldRecord, BookingHoldRepository, CatalogRepository, OrderRepository, ResourceRepository } from "../ports";
 import { businessProfile, locationLines } from "../tenant-profile";
 import { TOKENS } from "../tokens";
+import { ClassService } from "../classes/class.service";
 
 /** Pseudo resource id meaning "whoever is free". */
 export const ANY_RESOURCE = "any";
@@ -68,6 +69,8 @@ export interface Slot {
 interface Occupied {
   bookings: Order[];
   holds: BookingHoldRecord[];
+  /** Times resources are teaching a group class. */
+  classes: Array<{ resourceId: string; start: Date; end: Date }>;
 }
 
 export class BookingError extends Error {
@@ -93,6 +96,8 @@ export class SchedulingService {
     @Inject(OrderService) private readonly orderService: OrderService,
     @Inject(TOKENS.BookingHoldRepository) private readonly holds: BookingHoldRepository,
     @Inject(TOKENS.Config) private readonly config: AppConfig,
+    /** Group classes, when the app has them: a coach who is teaching a class is not free for a private lesson. */
+    @Optional() @Inject(ClassService) private readonly classes?: ClassService,
   ) {}
 
   /**
@@ -211,12 +216,13 @@ export class SchedulingService {
   /** Bookable services, in catalog order. */
   async services(tenantId: string): Promise<Offering[]> {
     const all = await this.catalog.listAllOfferings(tenantId);
-    return all.filter((o) => o.isActive);
+    // Group class programs are booked by the seat (ClassService), never as an appointment.
+    return all.filter((o) => o.isActive && o.type !== "class");
   }
 
   async service(tenantId: string, offeringId: string): Promise<Offering> {
     const o = await this.catalog.getOffering(tenantId, offeringId);
-    if (!o || !o.isActive) throw new BookingError("unavailable", "that service is not available");
+    if (!o || !o.isActive || o.type === "class") throw new BookingError("unavailable", "that service is not available");
     return o;
   }
 
@@ -332,11 +338,12 @@ export class SchedulingService {
   /** Bookings in blocking statuses and live holds for every resource of the tenant in [from, to), with a margin for appointments that started earlier. */
   private async occupied(settings: SchedulingSettings, tenantId: string, from: Date, to: Date, now: Date): Promise<Occupied> {
     const margin = 6 * 60 * 60_000;
-    const [bookings, holds] = await Promise.all([
+    const [bookings, holds, classes] = await Promise.all([
       this.orders.listBookings(tenantId, { from: new Date(from.getTime() - margin), to: new Date(to.getTime() + margin), statuses: settings.blocking }),
       this.holds.activeInRange(tenantId, new Date(from.getTime() - margin), new Date(to.getTime() + margin), now),
+      this.classes?.busy(tenantId, new Date(from.getTime() - margin), new Date(to.getTime() + margin)) ?? [],
     ]);
-    return { bookings: bookings.filter((b) => b.resourceId), holds };
+    return { bookings: bookings.filter((b) => b.resourceId), holds, classes };
   }
 
   /** Free slots on one day: working hours minus bookings in blocking statuses minus other customers' live holds. */
@@ -362,6 +369,10 @@ export class SchedulingService {
         if (new Date(h.endAt).getTime() <= dayStart || start.getTime() >= dayEnd) continue;
         // A hold already includes the buffer in its end time; generateSlots adds the buffer again, so take it back out.
         busy.push({ start, end: new Date(new Date(h.endAt).getTime() - settings.bufferMinutes * 60_000) });
+      }
+      for (const c of occupied.classes) {
+        if (c.resourceId !== resource.id || c.end.getTime() <= dayStart || c.start.getTime() >= dayEnd) continue;
+        busy.push({ start: c.start, end: c.end });
       }
       for (const startAt of generateSlots({ date, tz: settings.tz, hours, stepMinutes: settings.slotStepMinutes, durationMinutes: duration, bufferMinutes: settings.bufferMinutes, busy, now, leadMinutes: settings.leadMinutes })) {
         if (!byStart.has(startAt.getTime())) byStart.set(startAt.getTime(), { startAt, resource });

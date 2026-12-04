@@ -70,7 +70,7 @@ describe("platform admin: tenants and the number pool", () => {
     const before = await request(server()).get("/merchant/admin/overview").set("authorization", auth);
     expect(before.status).toBe(200);
     expect(before.body.tenants.map((t: { tenant: { slug: string } }) => t.tenant.slug)).toEqual(["seed"]);
-    expect(before.body.verticals.map((v: { id: string }) => v.id).sort()).toEqual(["resort", "restaurant", "retail", "salon", "sports"]);
+    expect(before.body.verticals.map((v: { id: string }) => v.id).sort()).toEqual(["academy", "resort", "restaurant", "retail", "salon", "sports"]);
 
     const added = await request(server())
       .post("/merchant/admin/numbers")
@@ -125,5 +125,32 @@ describe("platform admin: tenants and the number pool", () => {
     const reset = await request(server()).post(`/merchant/admin/tenants/${created.body.tenant.id}/owners/${created.body.owner.id}/reset-password`).set("authorization", auth);
     expect(reset.body).toMatchObject({ email: "owner@glow.test" });
     await login("owner@glow.test", reset.body.temporaryPassword);
+  });
+  it("creates an academy with its timetable, coaches and passes under fresh ids", async () => {
+    const { auth } = await login(ADMIN.email, ADMIN.password);
+    const created = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Blade Academy", blueprintId: "academy", ownerEmail: "owner@blade.test", ownerName: "Sami" });
+    expect(created.status).toBe(201);
+    expect(created.body.tenant).toMatchObject({ slug: "blade-academy", blueprintId: "academy" });
+    expect(created.body.tenant.settings.facts).toBeTruthy();
+
+    const owner = await login("owner@blade.test", created.body.owner.temporaryPassword);
+    const classes = await request(server()).get("/merchant/classes").set("authorization", owner.auth);
+    expect(classes.status).toBe(200);
+    const { programs, schedules, coaches, plans } = classes.body as { programs: Array<{ id: string; name: { en: string } }>; schedules: Array<{ id: string; offeringId: string; resourceId?: string }>; coaches: Array<{ id: string }>; plans: Array<{ name: { en: string } }> };
+    expect(programs.map((p) => p.name.en)).toEqual(["Kids Foil Beginners", "Junior Épée", "Adult Sabre"]);
+    expect(schedules).toHaveLength(7);
+    // Every class time points at this academy's own program and coach, not at the demo's ids.
+    expect(schedules.every((s) => programs.some((p) => p.id === s.offeringId) && coaches.some((c) => c.id === s.resourceId))).toBe(true);
+    expect(schedules.some((s) => s.id === "cls_kids_mon" || s.offeringId === "cls_kids_foil" || s.resourceId === "res_coach_omar")).toBe(false);
+    expect(plans.map((p) => p.name.en)).toEqual(["10 sessions", "Monthly unlimited", "Term, twice a week"]);
+
+    // A salon has no classes: the same address refuses.
+    const salon = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Glow Salon", blueprintId: "salon", ownerEmail: "owner@glow.test", ownerName: "Lina" });
+    const salonOwner = await login("owner@glow.test", salon.body.owner.temporaryPassword);
+    expect((await request(server()).get("/merchant/classes").set("authorization", salonOwner.auth)).status).toBe(403);
+    // And only an academy is offered the class message template.
+    const defaults = async (a: string) => ((await request(server()).get("/merchant/templates").set("authorization", a)).body.defaults as Array<{ name: string }>).map((d) => d.name);
+    expect(await defaults(owner.auth)).toContain("ordr_class_update");
+    expect(await defaults(salonOwner.auth)).not.toContain("ordr_class_update");
   });
 });

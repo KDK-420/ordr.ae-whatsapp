@@ -1,8 +1,10 @@
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import type { Channel, Tenant } from "@ordr/domain";
 import { type DemoSet, demoDataFor } from "../actions/demo";
+import type { AcademyDemo } from "../actions/demo-academy";
 import type { CoffeeDemo } from "../actions/demo-coffee";
 import { hashPassword } from "../auth/password";
+import type { ClassRepository } from "../classes/types";
 import { temporaryPassword } from "../merchant/users.controller";
 import type { BlueprintRegistry, CatalogRepository, ChannelInput, NumberPoolRepository, PooledNumber, PropertyRepository, ResourceRepository, TenantRepository, UserRecord, UserRepository } from "../ports";
 import { type InventoryRepository, SUITE_MODULES, type SuiteModule, type SuiteRepository, type SwatchId } from "../suite/types";
@@ -64,6 +66,7 @@ export class AdminService {
     @Inject(TOKENS.BlueprintRegistry) private readonly blueprints: BlueprintRegistry,
     @Inject(TOKENS.SuiteRepository) private readonly suite: SuiteRepository,
     @Inject(TOKENS.InventoryRepository) private readonly inventory: InventoryRepository,
+    @Optional() @Inject(TOKENS.ClassRepository) private readonly classes?: ClassRepository,
   ) {}
 
   async listTenants(): Promise<TenantOverview[]> {
@@ -201,10 +204,28 @@ export class AdminService {
         }
       }
     }
+    const resourceIds = new Map<string, string>();
     for (const r of demo.resources) {
-      await this.resources.create(tenant.id, { name: r.name, type: r.type, hours: r.hours, skills: r.skills.map((s) => offeringIds.get(s) ?? s), sortOrder: r.sortOrder, isActive: r.isActive });
+      const created = await this.resources.create(tenant.id, { name: r.name, type: r.type, hours: r.hours, skills: r.skills.map((s) => offeringIds.get(s) ?? s), sortOrder: r.sortOrder, isActive: r.isActive });
+      resourceIds.set(r.id, created.id);
     }
+    if (demo.academy) return this.seedAcademy(tenant, demo.academy, { offeringIds, resourceIds });
     return demo.suite ? this.seedSuite(tenant, demo.suite, { categoryIds, offeringIds, optionIds }, req) : tenant;
+  }
+
+  /** The class side of an academy demo: the weekly timetable, the passes it sells and what the assistant may say. */
+  private async seedAcademy(tenant: Tenant, demo: AcademyDemo, ids: { offeringIds: Map<string, string>; resourceIds: Map<string, string> }): Promise<Tenant> {
+    if (!this.classes) return tenant;
+    for (const s of demo.schedules) {
+      const offeringId = ids.offeringIds.get(s.offeringId);
+      // A slot whose program did not make it across is dropped rather than left pointing nowhere.
+      if (!offeringId) continue;
+      await this.classes.createSchedule(tenant.id, { offeringId, resourceId: s.resourceId ? ids.resourceIds.get(s.resourceId) : undefined, weekday: s.weekday, startTime: s.startTime, durationMinutes: s.durationMinutes, capacity: s.capacity, minAge: s.minAge, maxAge: s.maxAge, level: s.level, startsOn: s.startsOn, endsOn: s.endsOn, isActive: s.isActive });
+    }
+    for (const p of demo.plans) {
+      await this.classes.createPlan(tenant.id, { name: p.name, sessions: p.sessions, validDays: p.validDays, priceMinor: p.priceMinor, offeringIds: p.offeringIds.map((o) => ids.offeringIds.get(o)).filter((o): o is string => !!o), sortOrder: p.sortOrder, isActive: p.isActive });
+    }
+    return (await this.tenants.updateSettings(tenant.id, demo.settings)) ?? tenant;
   }
 
   /**

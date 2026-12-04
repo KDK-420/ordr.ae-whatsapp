@@ -168,7 +168,7 @@ export interface ModifierGroup {
 export interface Offering {
   id: string;
   categoryId?: string | null;
-  type: "product" | "service" | "stay";
+  type: "product" | "service" | "stay" | "class";
   name: LocalizedText;
   description?: LocalizedText | null;
   priceMinor: number;

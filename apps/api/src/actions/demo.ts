@@ -1,4 +1,5 @@
 import type { Category, Offering, Property, Resource } from "@ordr/domain";
+import { type AcademyDemo, demoAcademy } from "./demo-academy";
 import { type CoffeeDemo, demoCoffee } from "./demo-coffee";
 import { demoCatalog } from "./demo-catalog";
 import { demoResortCatalog } from "./demo-resort";
@@ -14,6 +15,8 @@ export interface DemoData {
   properties: Property[];
   /** Restaurant suite demo (branch, stations, stock, recipes, settings); only with the coffee set. */
   suite?: CoffeeDemo;
+  /** Academy demo: the class timetable, the passes on sale and the facts the assistant shares. */
+  academy?: AcademyDemo;
 }
 
 /** Demo sets a restaurant can be seeded with besides the default menu. */
@@ -30,5 +33,9 @@ export function demoDataFor(blueprintId: string, tenantId: string, set?: DemoSet
   if (blueprintId === "retail") return { ...demoRetailCatalog(tenantId), properties: [] };
   if (blueprintId === "resort") return demoResortCatalog(tenantId);
   if (blueprintId === "sports") return { ...demoSportsCatalog(tenantId), properties: [] };
+  if (blueprintId === "academy") {
+    const academy = demoAcademy(tenantId);
+    return { categories: academy.categories, offerings: academy.offerings, resources: academy.resources, properties: [], academy };
+  }
   return { ...demoCatalog(tenantId), resources: [], properties: [] };
 }

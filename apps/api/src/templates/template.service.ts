@@ -1,15 +1,20 @@
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { type OutboundMessage, template as templateMessage } from "@ordr/whatsapp";
 import { normalizeStatus } from "../adapters/templates";
-import type { MessageTemplateRecord, TemplateApi, TemplateRepository, TenantRepository } from "../ports";
+import type { BlueprintRegistry, MessageTemplateRecord, TemplateApi, TemplateRepository, TenantRepository } from "../ports";
 import { TOKENS } from "../tokens";
 
 export const ORDER_STATUS_PURPOSE = "order_status";
 export const BOOKING_REMINDER_PURPOSE = "booking_reminder";
 export const HANDOFF_ALERT_PURPOSE = "handoff_alert";
+/** A change to a class place the customer did not ask for: moved up from the waiting list, or the session was called off. */
+export const CLASS_UPDATE_PURPOSE = "class_update";
 
-/** Templates every tenant needs. Bodies use Meta's positional placeholders. */
-export const DEFAULT_TEMPLATES = [
+/**
+ * Templates tenants need. Bodies use Meta's positional placeholders. One with a `module` is only
+ * for verticals that have that dashboard module, so a restaurant never submits class messages.
+ */
+export const DEFAULT_TEMPLATES: Array<{ purpose: string; name: string; category: string; parameters: string[]; bodies: Record<string, string>; examples: string[]; module?: string }> = [
   {
     purpose: ORDER_STATUS_PURPOSE,
     name: "ordr_order_status",
@@ -43,6 +48,18 @@ export const DEFAULT_TEMPLATES = [
     } as Record<string, string>,
     examples: ["Sara (+971500000000)", "I want to speak to someone", "https://app.ordr.ae/inbox"],
   },
+  {
+    purpose: CLASS_UPDATE_PURPOSE,
+    module: "classes",
+    name: "ordr_class_update",
+    category: "UTILITY",
+    parameters: ["tenant", "className", "when", "message"],
+    bodies: {
+      en: "Update from {{1}} about {{2}} on {{3}}: {{4}}",
+      ar: "تحديث من {{1}} بخصوص {{2}} في {{3}}: {{4}}",
+    } as Record<string, string>,
+    examples: ["Demo Academy", "Kids Foil Beginners", "Mon 7 Dec, 17:00", "this session is cancelled and Adam's place is released."],
+  },
 ];
 
 export class TemplateError extends Error {
@@ -60,7 +77,15 @@ export class TemplateService {
     @Inject(TOKENS.TemplateRepository) private readonly templates: TemplateRepository,
     @Inject(TOKENS.TemplateApi) private readonly api: TemplateApi,
     @Inject(TOKENS.TenantRepository) private readonly tenants: TenantRepository,
+    @Optional() @Inject(TOKENS.BlueprintRegistry) private readonly blueprints?: BlueprintRegistry,
   ) {}
+
+  /** The default templates that apply to this tenant's kind of business. */
+  async defaultsFor(tenantId: string): Promise<typeof DEFAULT_TEMPLATES> {
+    const tenant = await this.tenants.findById(tenantId);
+    const modules = (tenant && this.blueprints?.get(tenant.blueprintId)?.dashboardModules) || [];
+    return DEFAULT_TEMPLATES.filter((d) => !d.module || modules.includes(d.module));
+  }
 
   list(tenantId: string): Promise<MessageTemplateRecord[]> {
     return this.templates.list(tenantId);
@@ -71,7 +96,7 @@ export class TemplateService {
     const ctx = await this.tenants.findContextById(tenantId);
     if (!ctx) throw new TemplateError("tenant has no active WhatsApp channel");
     const out: MessageTemplateRecord[] = [];
-    for (const def of DEFAULT_TEMPLATES) {
+    for (const def of await this.defaultsFor(tenantId)) {
       for (const language of languages) {
         const body = def.bodies[language];
         if (!body) continue;

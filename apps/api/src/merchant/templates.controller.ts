@@ -3,7 +3,7 @@ import { AuthGuard, CurrentUser } from "../auth/auth.guard";
 import type { AuthUser } from "../auth/auth.service";
 import { OrderService } from "../orders/order.service";
 import type { BlueprintRegistry } from "../ports";
-import { DEFAULT_TEMPLATES, TemplateError, TemplateService } from "../templates/template.service";
+import { TemplateError, TemplateService } from "../templates/template.service";
 import { TOKENS } from "../tokens";
 
 @Controller("merchant/templates")
@@ -18,7 +18,7 @@ export class MerchantTemplatesController {
   @Get()
   async list(@CurrentUser() user: AuthUser) {
     const languages = await this.languages(user.tenantId);
-    return { templates: await this.templates.list(user.tenantId), defaults: DEFAULT_TEMPLATES.map((d) => ({ purpose: d.purpose, name: d.name, bodies: d.bodies })), languages };
+    return { templates: await this.templates.list(user.tenantId), defaults: (await this.templates.defaultsFor(user.tenantId)).map((d) => ({ purpose: d.purpose, name: d.name, bodies: d.bodies })), languages };
   }
 
   /** Submits the default templates to Meta for review in each of the tenant's languages. */

@@ -28,7 +28,7 @@ const GroupSchema = z
 
 const OfferingSchema = z.object({
   categoryId: z.string().min(1).nullable().optional(),
-  type: z.enum(["product", "service", "stay"]).optional(),
+  type: z.enum(["product", "service", "stay", "class"]).optional(),
   name: LocalizedText,
   description: OptionalText.optional(),
   priceMinor: Minor,

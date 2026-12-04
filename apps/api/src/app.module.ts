@@ -85,6 +85,12 @@ import { MerchantUsersController } from "./merchant/users.controller";
 import { MerchantOrdersService } from "./merchant/merchant-orders.service";
 import { MerchantOrdersController } from "./merchant/orders.controller";
 import { MerchantTemplatesController } from "./merchant/templates.controller";
+import { InMemoryClassRepository } from "./adapters/memory-classes";
+import { PrismaClassRepository } from "./adapters/prisma-classes";
+import { ClassNotifier } from "./classes/class-notifier";
+import { ClassController } from "./classes/class.controller";
+import { ClassService } from "./classes/class.service";
+import type { ClassRepository } from "./classes/types";
 import { BookingReminderNotifier } from "./orders/booking-reminder";
 import { OrderNotifier } from "./orders/order-notifier";
 import { OrderService } from "./orders/order.service";
@@ -165,6 +171,7 @@ export interface AppOptions {
     handoffRequests: HandoffRequestRepository;
     suite: SuiteRepository;
     inventory: InventoryRepository;
+    classes: ClassRepository;
   }>;
 }
 
@@ -186,7 +193,7 @@ export function seedTenantFromConfig(config: AppConfig): TenantContext {
       blueprintId: config.SEED_BLUEPRINT_ID,
       defaultLanguage: "en",
       timezone: "Asia/Dubai",
-      settings: demoDataFor(config.SEED_BLUEPRINT_ID, "tenant_seed", config.SEED_DEMO).suite?.settings ?? {},
+      settings: ((demo) => demo.suite?.settings ?? demo.academy?.settings ?? {})(demoDataFor(config.SEED_BLUEPRINT_ID, "tenant_seed", config.SEED_DEMO)),
     },
     channel: {
       id: "channel_seed",
@@ -222,6 +229,7 @@ export class AppModule {
       InventoryService,
       StoreService,
       SchedulingService,
+      ClassService,
       StayService,
       CommerceService,
       MemoryService,
@@ -290,6 +298,7 @@ export class AppModule {
       InboundMediaService,
       OrderNotifier,
       BookingReminderNotifier,
+      ClassNotifier,
       HandoffNotifier,
       HandoffPushNotifier,
       {
@@ -326,6 +335,7 @@ export class AppModule {
         { provide: TOKENS.BookingHoldRepository, useValue: holds },
         { provide: TOKENS.SuiteRepository, useValue: overrides.suite ?? new InMemorySuiteRepository(demo.suite?.branches ?? []) },
         { provide: TOKENS.InventoryRepository, useValue: overrides.inventory ?? inventory },
+        { provide: TOKENS.ClassRepository, useValue: overrides.classes ?? new InMemoryClassRepository(demo.academy?.schedules ?? [], demo.academy?.plans ?? []) },
         { provide: TOKENS.PropertyRepository, useValue: overrides.properties ?? new InMemoryPropertyRepository(demo.properties) },
         { provide: TOKENS.StayRepository, useValue: new InMemoryStayRepository(memoryOrders, holds) },
         { provide: TOKENS.MediaRepository, useValue: overrides.media ?? new InMemoryMediaRepository() },
@@ -403,6 +413,9 @@ export class AppModule {
         overrides.inventory
           ? { provide: TOKENS.InventoryRepository, useValue: overrides.inventory }
           : { provide: TOKENS.InventoryRepository, useFactory: (p: PrismaService) => new PrismaInventoryRepository(p), inject: [PrismaService] },
+        overrides.classes
+          ? { provide: TOKENS.ClassRepository, useValue: overrides.classes }
+          : { provide: TOKENS.ClassRepository, useFactory: (p: PrismaService) => new PrismaClassRepository(p), inject: [PrismaService] },
         overrides.handoffRequests
           ? { provide: TOKENS.HandoffRequestRepository, useValue: overrides.handoffRequests }
           : { provide: TOKENS.HandoffRequestRepository, useFactory: (p: PrismaService) => new PrismaHandoffRequestRepository(p), inject: [PrismaService] },
@@ -464,6 +477,7 @@ export class AppModule {
               PosController,
               KdsController,
               InventoryController,
+              ClassController,
               StoreController,
             ]
           : [],

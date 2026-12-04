@@ -36,4 +36,5 @@ export const TOKENS = {
   HandoffRequestRepository: Symbol("HandoffRequestRepository"),
   SuiteRepository: Symbol("SuiteRepository"),
   InventoryRepository: Symbol("InventoryRepository"),
+  ClassRepository: Symbol("ClassRepository"),
 } as const;
