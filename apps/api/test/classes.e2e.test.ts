@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import { FakeSender } from "@ordr/whatsapp";
+import { FakeSender, fixtures, parseWebhook } from "@ordr/whatsapp";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { InMemoryConversationRepository, InMemoryDedupeStore, InMemorySessionStore, InMemoryTenantRepository } from "../src/adapters/memory";
@@ -9,6 +9,7 @@ import { InMemoryEventBus, InMemoryOrderRepository } from "../src/adapters/memor
 import { AppModule, seedTenantFromConfig } from "../src/app.module";
 import { ClassError, ClassService } from "../src/classes/class.service";
 import { loadConfig } from "../src/config";
+import { ConversationService } from "../src/conversation/conversation.service";
 import { SchedulingService } from "../src/scheduling/scheduling.service";
 
 const EMAIL = "owner@academy.test";
@@ -178,5 +179,56 @@ describe("group classes", () => {
     await request(server()).post("/merchant/classes/schedules").set(auth).send({ offeringId: "svc_trial", weekday: 0, startTime: "10:00", durationMinutes: 60, capacity: 5 }).expect(400);
     const made = (await request(server()).post("/merchant/classes/schedules").set(auth).send({ offeringId: "cls_adult_sabre", resourceId: "res_coach_omar", weekday: 0, startTime: "10:00", durationMinutes: 60, capacity: 8, minAge: 18 }).expect(201)).body;
     expect(made).toMatchObject({ weekday: 0, capacity: 8, isActive: true });
+  });
+  it("books a class step by step from the guided menu: class, session, a new participant, then the waiting list for a second child", async () => {
+    await request(server()).patch("/merchant/classes/schedules/cls_kids_mon").set(auth).send({ capacity: 1 }).expect(200);
+    const base = { phoneNumberId: "200000000000000", from: "971500000042", profileName: "Huda" };
+    const service = app.get(ConversationService);
+    const send = async (payload: Parameters<typeof parseWebhook>[0]) => {
+      for (const ev of parseWebhook(payload)) await service.handleEvent(ev);
+      return sender.to(base.from).at(-1)!;
+    };
+    const rows = (m: unknown) => ((m as { interactive: { action: { sections: Array<{ rows: Array<{ id: string; title: string; description?: string }> }> } } }).interactive.action.sections.flatMap((x) => x.rows));
+    const body = (m: unknown) => (m as { interactive?: { body: { text: string } }; text?: { body: string } }).interactive?.body.text ?? (m as { text: { body: string } }).text.body;
+
+    const menu = await send(fixtures.textMessageWebhook("hi", base));
+    expect((menu as { interactive: { action: { buttons: Array<{ reply: { title: string } }> } } }).interactive.action.buttons.map((b) => b.reply.title)).toEqual(["Book a class", "Trial or private", "My bookings"]);
+    const programs = rows(await send(fixtures.buttonReplyWebhook("class", "Book a class", base)));
+    expect(programs[0]).toEqual({ id: "cls_kids_foil", title: "Kids Foil Beginners", description: "AED 90.00 per session · Mon, Wed, Sat · ages 7-11" });
+    const sessions = rows(await send(fixtures.listReplyWebhook("cls_kids_foil", "Kids Foil Beginners", base)));
+    expect(sessions[0]).toEqual({ id: "cls_kids_mon@2026-12-07", title: "Mon 7 Dec, 17:00", description: "Coach Omar · 1 place left · ages 7-11" });
+    // Nobody is on file for this number yet, so the only choice is someone new.
+    const people = rows(await send(fixtures.listReplyWebhook("cls_kids_mon@2026-12-07", "Mon 7 Dec, 17:00", base)));
+    expect(people).toEqual([{ id: "new", title: "Someone new", description: "Add a participant" }]);
+    expect(body(await send(fixtures.listReplyWebhook("new", "Someone new", base)))).toBe("What is the participant's full name?");
+    expect(body(await send(fixtures.textMessageWebhook("Lina Haddad", base)))).toContain("What year were they born?");
+    await send(fixtures.textMessageWebhook("nine", base));
+    expect(sender.to(base.from).slice(-2).map(body).join(" ")).toContain("four digits");
+    const booked = body(await send(fixtures.textMessageWebhook("2017", base)));
+    expect(booked).toBe("Booked! Lina Haddad has a place in Kids Foil Beginners on *Mon 7 Dec, 17:00* with Coach Omar. AED 90.00 for the session, paid at the academy. We will remind you before the class.\n📍 Sports Hall, Level 1, Example Sports Centre, Dubai");
+    expect((await session("cls_kids_mon")).session).toMatchObject({ booked: 1, seatsLeft: 0 });
+
+    // Her brother: the class is now full, the menu offers the waiting list, and Lina is on file.
+    await send(fixtures.textMessageWebhook("classes", base));
+    const again = rows(await send(fixtures.listReplyWebhook("cls_kids_foil", "Kids Foil Beginners", base)));
+    expect(again[0]!.description).toBe("Coach Omar · Full · waiting list open · ages 7-11");
+    expect(rows(await send(fixtures.listReplyWebhook("cls_kids_mon@2026-12-07", "Mon 7 Dec, 17:00", base))).map((r) => [r.title, r.description])).toEqual([["Lina Haddad", "Born 2017"], ["Someone new", "Add a participant"]]);
+    await send(fixtures.listReplyWebhook("new", "Someone new", base));
+    await send(fixtures.textMessageWebhook("Adam Haddad", base));
+    const offer = await send(fixtures.textMessageWebhook("2016", base));
+    expect(body(offer)).toBe("Kids Foil Beginners on Mon 7 Dec, 17:00 is full. Would you like to join the waiting list?");
+    expect(body(await send(fixtures.buttonReplyWebhook("wait", "Join waiting list", base)))).toBe("Adam Haddad is on the waiting list for Kids Foil Beginners on *Mon 7 Dec, 17:00*. We will message you here as soon as a place frees up.");
+    expect((await session("cls_kids_mon")).session).toMatchObject({ booked: 1, waitlisted: 1 });
+
+    // "My bookings" lists both; cancelling Lina's place moves Adam up and tells the parent.
+    const mine = rows(await send(fixtures.textMessageWebhook("bookings", base)));
+    expect(mine.map((r) => r.description)).toEqual(["Lina Haddad · Kids Foil Beginners", "Adam Haddad · Kids Foil Beginners · Waiting list"]);
+    await send(fixtures.listReplyWebhook(mine[0]!.id, mine[0]!.title, base));
+    const before = sender.to(base.from).length;
+    await send(fixtures.buttonReplyWebhook("cancel", "Cancel booking", base));
+    const after = sender.to(base.from).slice(before).map(body);
+    expect(after).toContain("The place on Mon 7 Dec, 17:00 has been cancelled.");
+    expect(after.some((m) => m.includes("Adam Haddad") && m.includes("place"))).toBe(true);
+    expect((await session("cls_kids_mon")).seats.map((x: { participant: { name: string }; booking: { status: string } }) => [x.participant.name, x.booking.status])).toEqual([["Adam Haddad", "booked"]]);
   });
 });

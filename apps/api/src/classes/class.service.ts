@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { addDays, type Customer, type DomainEvent, localDateKey, type Offering, type Resource, zonedToUtc } from "@ordr/domain";
 import type { BlueprintRegistry, CatalogRepository, ConversationRepository, EventBus, OutboxStore, ResourceRepository, TenantRepository } from "../ports";
+import { businessProfile, locationLines } from "../tenant-profile";
 import { TOKENS } from "../tokens";
 import {
   type ClassBooking,
@@ -124,6 +125,12 @@ export class ClassService {
     const blueprint = this.blueprints.get(tenant.blueprintId);
     const settings = { ...((blueprint?.settings ?? {}) as Record<string, unknown>), ...tenant.settings };
     return { tz: tenant.timezone || "Asia/Dubai", policy: classPolicy(settings), currency: typeof settings.currency === "string" ? settings.currency : "AED", defaultLanguage: tenant.defaultLanguage };
+  }
+
+  /** Address and map link to put under a confirmation; empty until the business fills them in. */
+  async location(tenantId: string): Promise<string[]> {
+    const tenant = await this.tenants.findById(tenantId);
+    return tenant ? locationLines(businessProfile(tenant.settings)) : [];
   }
 
   // -- timetable -------------------------------------------------------------

@@ -1,0 +1,246 @@
+{
+  "id": "book_class",
+  "description": "Pick a group class, a session and who it is for, then take a place (or a waiting-list spot).",
+  "entry": "load",
+  "nodes": [
+    {
+      "id": "load",
+      "type": "action",
+      "action": "classes.programs",
+      "saveAs": "class_programs",
+      "next": "pick_class",
+      "onError": "error"
+    },
+    {
+      "id": "pick_class",
+      "type": "question",
+      "var": "class_program",
+      "prompt": {
+        "en": "Which class would you like to join?",
+        "ar": "أي حصة تود الانضمام إليها؟"
+      },
+      "input": {
+        "kind": "list",
+        "button": {
+          "en": "Classes",
+          "ar": "الحصص"
+        },
+        "rowsFrom": "class_programs",
+        "onEmpty": "none"
+      },
+      "next": "load_sessions"
+    },
+    {
+      "id": "load_sessions",
+      "type": "action",
+      "action": "classes.sessions",
+      "params": {
+        "offeringId": "{{class_program.id}}"
+      },
+      "saveAs": "class_sessions",
+      "next": "pick_session",
+      "onError": "error"
+    },
+    {
+      "id": "pick_session",
+      "type": "question",
+      "var": "class_session",
+      "prompt": {
+        "en": "{{class_program.title}}: which session?",
+        "ar": "{{class_program.title}}: أي حصة؟"
+      },
+      "input": {
+        "kind": "list",
+        "button": {
+          "en": "Sessions",
+          "ar": "المواعيد"
+        },
+        "rowsFrom": "class_sessions",
+        "onEmpty": "no_sessions"
+      },
+      "next": "load_people"
+    },
+    {
+      "id": "load_people",
+      "type": "action",
+      "action": "classes.participants",
+      "saveAs": "class_people",
+      "next": "pick_person",
+      "onError": "error"
+    },
+    {
+      "id": "pick_person",
+      "type": "question",
+      "var": "class_person",
+      "prompt": {
+        "en": "Who is the class for?",
+        "ar": "لمن هذه الحصة؟"
+      },
+      "input": {
+        "kind": "list",
+        "button": {
+          "en": "Choose",
+          "ar": "اختر"
+        },
+        "rowsFrom": "class_people"
+      },
+      "next": "is_new"
+    },
+    {
+      "id": "is_new",
+      "type": "branch",
+      "cases": [
+        {
+          "var": "class_person.id",
+          "eq": "new",
+          "next": "ask_name"
+        }
+      ],
+      "default": "book_known"
+    },
+    {
+      "id": "ask_name",
+      "type": "question",
+      "var": "class_new_name",
+      "prompt": {
+        "en": "What is the participant's full name?",
+        "ar": "ما الاسم الكامل للمشارك؟"
+      },
+      "input": {
+        "kind": "text",
+        "minLength": 2,
+        "maxLength": 80
+      },
+      "invalidText": {
+        "en": "Please type the participant's name.",
+        "ar": "يرجى كتابة اسم المشارك."
+      },
+      "next": "ask_year"
+    },
+    {
+      "id": "ask_year",
+      "type": "question",
+      "var": "class_new_year",
+      "prompt": {
+        "en": "What year were they born? For example 2016.",
+        "ar": "في أي سنة وُلد؟ مثال: 2016."
+      },
+      "input": {
+        "kind": "text",
+        "pattern": "^(19|20)[0-9]{2}$"
+      },
+      "invalidText": {
+        "en": "Please type the year as four digits, for example 2016.",
+        "ar": "يرجى كتابة السنة بأربعة أرقام، مثال: 2016."
+      },
+      "next": "book_new"
+    },
+    {
+      "id": "book_known",
+      "type": "action",
+      "action": "classes.book",
+      "params": {
+        "sessionId": "{{class_session.id}}",
+        "participantId": "{{class_person.id}}"
+      },
+      "saveAs": "class_result",
+      "next": "outcome",
+      "onError": "error"
+    },
+    {
+      "id": "book_new",
+      "type": "action",
+      "action": "classes.book",
+      "params": {
+        "sessionId": "{{class_session.id}}",
+        "participantId": "new",
+        "name": "{{class_new_name}}",
+        "birthYear": "{{class_new_year}}"
+      },
+      "saveAs": "class_result",
+      "next": "outcome",
+      "onError": "error"
+    },
+    {
+      "id": "outcome",
+      "type": "branch",
+      "cases": [
+        {
+          "var": "class_result.status",
+          "eq": "full",
+          "next": "offer_wait"
+        }
+      ],
+      "default": "done"
+    },
+    {
+      "id": "offer_wait",
+      "type": "question",
+      "var": "class_wait",
+      "prompt": "{{class_result.text}}",
+      "input": {
+        "kind": "buttons",
+        "options": [
+          {
+            "id": "wait",
+            "title": {
+              "en": "Join waiting list",
+              "ar": "قائمة الانتظار"
+            },
+            "next": "book_wait"
+          },
+          {
+            "id": "other",
+            "title": {
+              "en": "Another session",
+              "ar": "حصة أخرى"
+            },
+            "next": "load_sessions"
+          }
+        ]
+      }
+    },
+    {
+      "id": "book_wait",
+      "type": "action",
+      "action": "classes.book",
+      "params": {
+        "sessionId": "{{class_session.id}}",
+        "participantId": "{{class_result.participantId}}",
+        "waitlist": true
+      },
+      "saveAs": "class_result",
+      "next": "done",
+      "onError": "error"
+    },
+    {
+      "id": "done",
+      "type": "end",
+      "text": "{{class_result.text}}"
+    },
+    {
+      "id": "none",
+      "type": "end",
+      "text": {
+        "en": "There are no group classes to book right now. Send \"agent\" and our team will help.",
+        "ar": "لا توجد حصص جماعية متاحة للحجز حالياً. أرسل \"موظف\" وسيساعدك فريقنا."
+      }
+    },
+    {
+      "id": "no_sessions",
+      "type": "end",
+      "text": {
+        "en": "There are no sessions of this class open for booking right now. Send \"menu\" to pick another class.",
+        "ar": "لا توجد مواعيد متاحة لهذه الحصة حالياً. أرسل \"القائمة\" لاختيار حصة أخرى."
+      }
+    },
+    {
+      "id": "error",
+      "type": "end",
+      "text": {
+        "en": "Sorry, that did not work. Send \"menu\" to try again, or \"agent\" to reach our team.",
+        "ar": "عذراً، لم ينجح ذلك. أرسل \"القائمة\" للمحاولة مجدداً أو \"موظف\" للتواصل مع فريقنا."
+      }
+    }
+  ]
+}

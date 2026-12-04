@@ -1,7 +1,10 @@
-import { getBlueprint, salon } from "@ordr/blueprints";
+import { academy, getBlueprint, salon } from "@ordr/blueprints";
 import { describe, expect, it } from "vitest";
+import { demoAcademy } from "../actions/demo-academy";
 import { demoSalonCatalog } from "../actions/demo-salon";
-import { InMemoryTenantRepository } from "../adapters/memory";
+import { InMemoryClassRepository } from "../adapters/memory-classes";
+import { ClassService } from "../classes/class.service";
+import { InMemoryConversationRepository, InMemoryTenantRepository } from "../adapters/memory";
 import { InMemoryBookingHoldRepository } from "../adapters/memory-commerce";
 import { InMemoryCatalogRepository, InMemoryEventBus, InMemoryOrderRepository, InMemoryOutboxStore, InMemoryResourceRepository } from "../adapters/memory-catalog";
 import { InMemoryCartRepository, InMemoryMemoryRepository, InMemoryPaymentIntentRepository, InMemoryWebhookReceiptRepository } from "../adapters/memory-commerce";
@@ -54,6 +57,31 @@ function setupShop() {
   const knowledge: TenantKnowledge = { tenantName: "Demo Shop", blueprintId: "retail", timezone: "Asia/Dubai", services: [], staff: [], intents: [], facts: [] };
   const input = { tenant: seed.tenant, blueprint: retail, customer: { id: "c9", tenantId: seed.tenant.id, waId: "web:abc", name: "Omar" }, conversationId: "conv9", language: "en", knowledge, channel: "web" as const, memories: [], consent: undefined, recentOrders: [] };
   return { commerce, orders, intents, catalog, deps: { scheduling, commerce }, input, tenantId: seed.tenant.id };
+}
+
+/** A demo fencing academy on Monday 7 Dec 2026, 08:00 in Dubai: lessons with a coach, and group classes with seats. */
+const ACADEMY_NOW = new Date("2026-12-07T04:00:00Z");
+function setupAcademy(settings: Record<string, unknown> = {}) {
+  const config = loadConfig({ META_APP_SECRET: "s", META_VERIFY_TOKEN: "v", STORAGE: "memory", SEED_BLUEPRINT_ID: "academy", SEED_TENANT_NAME: "Demo Academy" });
+  const seed = seedTenantFromConfig(config);
+  seed.tenant.settings = { ...seed.tenant.settings, ...settings };
+  const demo = demoAcademy(seed.tenant.id);
+  const tenants = new InMemoryTenantRepository([seed]);
+  const catalog = new InMemoryCatalogRepository(demo.categories, demo.offerings);
+  const resources = new InMemoryResourceRepository(demo.resources);
+  const orders = new InMemoryOrderRepository();
+  const holds = new InMemoryBookingHoldRepository(orders);
+  orders.holds = holds;
+  const conversations = new InMemoryConversationRepository();
+  const repo = new InMemoryClassRepository(demo.schedules, demo.plans);
+  const classes = new ClassService(repo, tenants, catalog, resources, conversations, { get: getBlueprint }, new InMemoryEventBus(), new InMemoryOutboxStore());
+  classes.now = () => ACADEMY_NOW;
+  const orderService = new OrderService(orders, tenants, { get: getBlueprint }, new InMemoryEventBus(), new InMemoryOutboxStore());
+  const scheduling = new SchedulingService(catalog, resources, orders, { get: getBlueprint }, orderService, holds, config, classes);
+  scheduling.now = () => ACADEMY_NOW;
+  const knowledge: TenantKnowledge = { tenantName: "Demo Academy", blueprintId: "academy", timezone: "Asia/Dubai", services: [], staff: [], intents: [], facts: [] };
+  const input = { tenant: seed.tenant, blueprint: academy, customer: { id: "parent1", tenantId: seed.tenant.id, waId: "971500000007", name: "Huda" }, conversationId: "conv7", language: "en", knowledge, channel: "whatsapp" as const, memories: [], consent: undefined, recentOrders: [] };
+  return { classes, repo, scheduling, deps: { scheduling, classes }, input, tenantId: seed.tenant.id };
 }
 
 type Turn = { tool?: { name: string; input: Record<string, unknown> }; text?: string; stop?: string };
@@ -345,5 +373,111 @@ describe("AnthropicAgent", () => {
     const failing: typeof fetch = async () => new Response(JSON.stringify({ type: "error", error: { type: "overloaded_error", message: "busy" } }), { status: 529 });
     const agent = new AnthropicAgent(h.deps, { apiKey: "k", model: "claude-opus-5-5", fetch: failing });
     await expect(agent.reply({ ...h.input, text: "hi", history: [] })).rejects.toBeTruthy();
+  });
+  it("books a child into a group class, offers the waiting list when it is full, and cancels", async () => {
+    const h = setupAcademy();
+    const agent = (script: Turn[]) => {
+      const api = fakeApi(script);
+      return { api, agent: new AnthropicAgent(h.deps, { apiKey: "k", model: "claude-opus-5-5", fetch: api.fetchImpl }) };
+    };
+
+    const first = agent([
+      { tool: { name: "list_classes", input: {} } },
+      { tool: { name: "my_participants", input: {} } },
+      { tool: { name: "add_participant", input: { name: "Lina", birth_year: 2017 } } },
+      { tool: { name: "class_sessions", input: { class_id: "cls_kids_foil" } } },
+      { text: "Kids Foil has places today at 17:00 and Wednesday at 17:00. Which suits Lina?" },
+    ]);
+    const reply = await first.agent.reply({ ...h.input, text: "I want to enrol my daughter Lina, she is 9", history: [] });
+    expect(reply.text).toContain("Kids Foil");
+    const tools = (first.api.requests[0]!.tools as Array<{ name: string }>).map((t) => t.name);
+    // An academy takes both kinds of booking: lessons with a coach and places in a class.
+    expect(tools).toEqual(expect.arrayContaining(["list_services", "hold_slot", "list_classes", "class_sessions", "my_participants", "add_participant", "book_class", "my_class_bookings", "cancel_class_booking", "hand_over_to_human"]));
+    const system = JSON.stringify(first.api.requests[0]!.system);
+    expect(system).toContain("two kinds of booking");
+    expect(system).toContain("Cancelling less than 2 hours before a class");
+    const [list, nobody, saved, sessions] = first.api.toolResults();
+    expect(list).toContain("cls_kids_foil: Kids Foil Beginners - AED 90.00 per session, 60 min");
+    expect(list).toContain("weekly: Mon 17:00, ages 7-11, Beginner, Coach Omar");
+    expect(list).toContain("- 10 sessions: AED 800.00, 10 sessions, valid 90 days");
+    expect(list).toContain("A pass is not required");
+    expect(nobody).toContain("Nobody yet");
+    expect(saved).toMatch(/^Saved Lina \(participant_id \S+, born 2017\)\.$/);
+    expect(sessions!.split("\n")[0]).toBe("cls_kids_mon@2026-12-07: Kids Foil Beginners, Mon 7 Dec, 17:00 with Coach Omar - 12 of 12 places left (ages 7-11, Beginner)");
+    const lina = (await h.classes.participantsOf(h.tenantId, "parent1"))[0]!;
+
+    // The class fills up before Huda answers; one place is left for the first of two children.
+    await h.repo.updateSchedule(h.tenantId, "cls_kids_mon", { capacity: 1 });
+    const second = agent([
+      { tool: { name: "book_class", input: { session_id: "cls_kids_mon@2026-12-07", participant_id: lina.id } } },
+      { tool: { name: "add_participant", input: { name: "Adam", birth_year: 2016 } } },
+      { text: "(continue)" },
+    ]);
+    await second.agent.reply({ ...h.input, text: "today please, and her brother Adam too, born 2016", history: [] });
+    const [booked] = second.api.toolResults();
+    expect(booked).toContain("Booked: a place in Kids Foil Beginners, Mon 7 Dec, 17:00 with Coach Omar.");
+    expect(booked).toContain("No pass used: AED 90.00 for the session, paid at the venue.");
+    const adam = (await h.classes.participantsOf(h.tenantId, "parent1")).find((p) => p.name === "Adam")!;
+
+    const third = agent([
+      { tool: { name: "book_class", input: { session_id: "cls_kids_mon@2026-12-07", participant_id: adam.id } } },
+      { tool: { name: "book_class", input: { session_id: "cls_kids_mon@2026-12-07", participant_id: adam.id, join_waitlist: true } } },
+      { tool: { name: "book_class", input: { session_id: "cls_adult_mon@2026-12-07", participant_id: adam.id } } },
+      { tool: { name: "book_class", input: { session_id: "nonsense", participant_id: adam.id } } },
+      { tool: { name: "my_class_bookings", input: {} } },
+      { text: "Adam is on the waiting list." },
+    ]);
+    const waiting = await third.agent.reply({ ...h.input, text: "yes add him to the waiting list", history: [] });
+    const [full, waitlisted, tooYoung, badId, mine] = third.api.toolResults();
+    expect(full).toContain("That session is full. Offer the waiting list");
+    expect(waitlisted).toContain("On the waiting list for Kids Foil Beginners, Mon 7 Dec, 17:00 with Coach Omar (1 waiting)");
+    expect(tooYoung).toBe("Not possible: this class is for ages 18 and up.");
+    expect(badId).toContain("not a session id");
+    expect(mine!.split("\n")).toHaveLength(2);
+    expect(mine).toContain("Lina, Kids Foil Beginners, Mon 7 Dec, 17:00 with Coach Omar - booked");
+    expect(mine).toContain("Adam, Kids Foil Beginners, Mon 7 Dec, 17:00 with Coach Omar - on the waiting list");
+    expect(waiting.trace?.tools.map((t) => [t.name, t.ok])).toEqual([["book_class", true], ["book_class", true], ["book_class", false], ["book_class", true], ["my_class_bookings", true]]);
+
+    // Lina cancels in good time: Adam moves up by himself.
+    const linaSeat = (await h.classes.upcomingFor(h.tenantId, "parent1")).find((r) => r.participant?.name === "Lina")!.booking;
+    const fourth = agent([{ tool: { name: "cancel_class_booking", input: { booking_id: linaSeat.id } } }, { text: "Done." }]);
+    await fourth.agent.reply({ ...h.input, text: "Lina cannot come today, cancel hers", history: [] });
+    expect(fourth.api.toolResults()[0]).toBe("Cancelled the place on Mon 7 Dec, 17:00.");
+    expect((await h.classes.upcomingFor(h.tenantId, "parent1")).map((r) => [r.participant?.name, r.booking.status])).toEqual([["Adam", "booked"]]);
+    // Another customer cannot touch this family's place or book for their child.
+    const stranger = agent([{ tool: { name: "cancel_class_booking", input: { booking_id: (await h.classes.upcomingFor(h.tenantId, "parent1"))[0]!.booking.id } } }, { tool: { name: "book_class", input: { session_id: "cls_kids_wed@2026-12-09", participant_id: adam.id } } }, { text: "Sorry." }]);
+    await stranger.agent.reply({ ...h.input, customer: { ...h.input.customer, id: "someone_else" }, text: "cancel it", history: [] });
+    expect(stranger.api.toolResults()).toEqual(["Not possible: class booking not found.", "Not possible: participant not found."]);
+  });
+
+  it("explains that a pass is needed, takes a session from it, and warns before a late cancellation", async () => {
+    const h = setupAcademy({ classes: { requirePass: true, cancelCutoffMinutes: 600 } });
+    const lina = await h.classes.addParticipant(h.tenantId, "parent1", { name: "Lina", birthYear: 2017 });
+    const run = async (script: Turn[]) => {
+      const api = fakeApi(script);
+      await new AnthropicAgent(h.deps, { apiKey: "k", model: "claude-opus-5-5", fetch: api.fetchImpl }).reply({ ...h.input, text: "book Lina today", history: [] });
+      return api;
+    };
+    const refused = await run([{ tool: { name: "book_class", input: { session_id: "cls_kids_mon@2026-12-07", participant_id: lina.id } } }, { text: "A pass is needed." }]);
+    expect(refused.toolResults()[0]).toContain("no pass with a session left");
+    const system = JSON.stringify(refused.requests[0]!.system);
+    expect(system).toContain("Without a pass with a session left, a class cannot be booked here.");
+    expect(system).toContain("Cancelling less than 10 hours before a class");
+
+    await h.classes.issuePass(h.tenantId, { participantId: lina.id, planId: "plan_10" }, "user:owner");
+    const ok = await run([
+      { tool: { name: "my_participants", input: {} } },
+      { tool: { name: "book_class", input: { session_id: "cls_kids_mon@2026-12-07", participant_id: lina.id } } },
+      { text: "Booked." },
+    ]);
+    const [people, booked] = ok.toolResults();
+    expect(people).toMatch(/Lina, born 2017 - pass "10 sessions": 10 session\(s\) left until 2027-03-0\d/);
+    expect(booked).toContain('One session taken from the pass "10 sessions"; 9 left.');
+
+    // 17:00 is nine hours away and the cut-off is ten: the place is given up, the session stays spent.
+    const seat = (await h.classes.upcomingFor(h.tenantId, "parent1"))[0]!.booking;
+    const late = await run([{ tool: { name: "cancel_class_booking", input: { booking_id: seat.id } } }, { text: "Cancelled." }]);
+    expect(late.toolResults()[0]).toBe("Cancelled the place on Mon 7 Dec, 17:00. It was inside the cancellation cut-off, so the session was not returned.");
+    expect((await h.classes.participantsOf(h.tenantId, "parent1"))[0]!.passes[0]!.sessionsLeft).toBe(9);
   });
 });

@@ -68,6 +68,18 @@
     },
     {
       "keywords": [
+        "classes",
+        "class",
+        "timetable",
+        "schedule",
+        "حصص",
+        "الحصص",
+        "جدول"
+      ],
+      "flow": "book_class"
+    },
+    {
+      "keywords": [
         "photos",
         "pictures",
         "catalog",

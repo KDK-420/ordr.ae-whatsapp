@@ -15,10 +15,18 @@
         "kind": "buttons",
         "options": [
           {
+            "id": "class",
+            "title": {
+              "en": "Book a class",
+              "ar": "احجز حصة جماعية"
+            },
+            "next": "go_class"
+          },
+          {
             "id": "book",
             "title": {
-              "en": "Book a lesson",
-              "ar": "احجز حصة"
+              "en": "Trial or private",
+              "ar": "تجريبية أو خاصة"
             },
             "next": "go_book"
           },
@@ -29,14 +37,6 @@
               "ar": "حجوزاتي"
             },
             "next": "go_bookings"
-          },
-          {
-            "id": "talk_to_us",
-            "title": {
-              "en": "Classes and prices",
-              "ar": "الحصص والأسعار"
-            },
-            "next": "go_talk"
           }
         ]
       },
@@ -47,6 +47,11 @@
       "maxRetries": 2
     },
     {
+      "id": "go_class",
+      "type": "goto_flow",
+      "flow": "book_class"
+    },
+    {
       "id": "go_book",
       "type": "goto_flow",
       "flow": "book_service"
@@ -55,11 +60,6 @@
       "id": "go_bookings",
       "type": "goto_flow",
       "flow": "my_bookings"
-    },
-    {
-      "id": "go_talk",
-      "type": "goto_flow",
-      "flow": "talk_to_us"
     }
   ]
 }

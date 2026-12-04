@@ -9,11 +9,13 @@ describe("academy blueprint", () => {
     expect(academy.orderStates.states).not.toContain("requested");
     expect(academy.dashboardModules).toEqual(expect.arrayContaining(["calendar", "resources", "classes"]));
     expect(academy.settings).toMatchObject({ bufferMinutes: 0, maxAdvanceDays: 30, conversationStyle: "natural" });
-    expect(academy.flows.map((f) => f.id).sort()).toEqual(["book_service", "language", "main_menu", "my_bookings", "photos", "talk_to_us"]);
+    expect(academy.flows.map((f) => f.id).sort()).toEqual(["book_class", "book_service", "language", "main_menu", "my_bookings", "photos", "talk_to_us"]);
   });
 
-  it("offers a lesson, the customer's bookings and a person in the guided menu", () => {
+  it("offers a group class, a lesson with a coach and the customer's bookings in the guided menu", () => {
     const welcome = academy.flows.find((f) => f.id === "main_menu")!.nodes.find((n) => n.id === "welcome") as { input: { options: Array<{ id: string; title: { en: string } }> } };
-    expect(welcome.input.options.map((o) => o.title.en)).toEqual(["Book a lesson", "My bookings", "Classes and prices"]);
+    expect(welcome.input.options.map((o) => o.title.en)).toEqual(["Book a class", "Trial or private", "My bookings"]);
+    // WhatsApp cuts button titles at 20 characters.
+    for (const o of welcome.input.options) for (const title of Object.values(o.title)) expect(title.length).toBeLessThanOrEqual(20);
   });
 });

@@ -5,6 +5,8 @@ import { Logger } from "@nestjs/common";
 import { addDays, formatMoney, localDateKey, localized, zonedToUtc } from "@ordr/domain";
 import { z } from "zod";
 import { statusLabel } from "../actions/copy";
+import { ClassError, type ClassService, type SessionView } from "../classes/class.service";
+import { type ClassPolicy, parseSessionKey } from "../classes/types";
 import { CommerceError, type CommerceService } from "../commerce/commerce.service";
 import { MemoryError, type MemoryService } from "../memory/memory.service";
 import { formatDay, formatTime, formatWhen } from "../scheduling/format";
@@ -34,7 +36,12 @@ export interface AgentDeps {
   properties?: PropertyRepository;
   /** Night-based stays for resort tenants. */
   stays?: StayService;
+  /** Group classes with seats, for verticals that have the "classes" module. */
+  classes?: ClassService;
 }
+
+/** Whether this business runs group classes next to its other bookings. */
+const hasClasses = (input: AgentInput) => input.blueprint.dashboardModules.includes("classes");
 
 const LANGUAGE_NAMES: Record<string, string> = { en: "English", ar: "Arabic" };
 const MAX_ITERATIONS = 10;
@@ -74,6 +81,8 @@ export class AnthropicAgent implements ConversationAgent {
     else if (input.blueprint.offeringType === "stay" && this.deps.stays) tools.push(...stayTools(ctx, this.deps.stays));
     else if (this.deps.commerce && input.blueprint.id !== "restaurant") tools.push(...commerceTools(ctx, this.deps.commerce));
     else tools.push(orderingMenuTool(ctx));
+    const classesOn = hasClasses(input) && this.deps.classes !== undefined;
+    if (classesOn) tools.push(...classTools(ctx, this.deps.classes!));
     if (this.deps.memory && input.consent !== undefined) tools.push(...memoryTools(ctx, this.deps.memory));
     if (this.deps.catalog) tools.push(photosTool(ctx, this.deps.catalog, this.deps.properties));
     tools.push(handoffTool(ctx));
@@ -81,7 +90,8 @@ export class AnthropicAgent implements ConversationAgent {
     const messages = toMessages(input.history, input.text, input.attachments ?? []);
     // The same clock the booking tools use, so "today" in the prompt and in the slots agree (and tests can pin it).
     const now = this.deps.scheduling?.now() ?? this.deps.stays?.now() ?? new Date();
-    const system = systemPrompt(input, tz, now, this.deps.memory !== undefined && input.consent !== undefined);
+    const classPolicyLine = classesOn ? await this.deps.classes!.timetable(input.tenant.id).then((t) => t.policy).catch(() => undefined) : undefined;
+    const system = systemPrompt(input, tz, now, this.deps.memory !== undefined && input.consent !== undefined, classPolicyLine);
     let inputTokens = 0;
     let outputTokens = 0;
     try {
@@ -148,7 +158,7 @@ function traced<I>(ctx: ToolContext, name: string, run: (args: I) => Promise<str
 }
 
 function errorText(err: unknown): string {
-  if (err instanceof BookingError || err instanceof CommerceError || err instanceof MemoryError || err instanceof StayError) return `Not possible: ${err.message}.`;
+  if (err instanceof BookingError || err instanceof CommerceError || err instanceof MemoryError || err instanceof StayError || err instanceof ClassError) return `Not possible: ${err.message}.`;
   return `Error: ${err instanceof Error ? err.message : String(err)}`;
 }
 
@@ -268,6 +278,129 @@ function bookingTools(ctx: ToolContext, scheduling: SchedulingService): Tool[] {
       }),
     }),
   ];
+}
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const ages = (s: { minAge?: number; maxAge?: number }) => (s.minAge !== undefined && s.maxAge !== undefined ? `ages ${s.minAge}-${s.maxAge}` : s.minAge !== undefined ? `ages ${s.minAge}+` : s.maxAge !== undefined ? `ages up to ${s.maxAge}` : "");
+
+/**
+ * Group classes: a seat in a session of the weekly timetable, booked for a named participant
+ * (the customer or their child). The session id is the timetable slot and the date together.
+ */
+function classTools(ctx: ToolContext, classes: ClassService): Tool[] {
+  const { tz } = ctx;
+  const lang = ctx.input.language;
+  const tenantId = ctx.input.tenant.id;
+  const customerId = ctx.input.customer.id;
+  const conversationId = ctx.input.conversationId;
+  const source = ctx.input.channel === "web" ? "web" : "whatsapp";
+  const sessionLine = (s: SessionView) => `${localized(s.program.name, lang)}, ${formatWhen(new Date(s.startAt), tz, lang)}${s.coach ? ` with ${localized(s.coach.name, lang)}` : ""}`;
+  return [
+    betaZodTool({
+      name: "list_classes",
+      description: "The group classes this business runs: each class with its id, price per session, weekly days and times, age group and level, plus the passes on sale and the booking rules. Call before describing classes, prices or passes.",
+      inputSchema: z.object({}),
+      run: traced(ctx, "list_classes", async () => {
+        const t = await classes.timetable(tenantId);
+        const coach = new Map(t.coaches.map((c) => [c.id, localized(c.name, lang)]));
+        const programs = t.programs.filter((p) => p.isActive);
+        if (programs.length === 0) return "No group classes are set up yet.";
+        const lines = programs.map((p) => {
+          const slots = t.schedules.filter((s) => s.isActive && s.offeringId === p.id).sort((a, b) => a.weekday - b.weekday || a.startTime.localeCompare(b.startTime));
+          const when = slots.map((s) => [`${WEEKDAYS[s.weekday]} ${s.startTime}`, ages(s), s.level, s.resourceId ? coach.get(s.resourceId) : undefined].filter(Boolean).join(", "));
+          return `${p.id}: ${localized(p.name, lang)} - ${formatMoney(p.priceMinor, p.currency)} per session${p.durationMinutes ? `, ${p.durationMinutes} min` : ""}${p.description ? ` (${localized(p.description, lang)})` : ""}${p.imageUrl ? " [photo]" : ""}\n${when.length ? when.map((w) => `  weekly: ${w}`).join("\n") : "  no weekly times yet"}`;
+        });
+        const plans = t.plans.filter((p) => p.isActive).map((p) => {
+          const names = p.offeringIds.map((id) => programs.find((x) => x.id === id)).filter((x) => x !== undefined).map((x) => localized(x.name, lang));
+          return `- ${localized(p.name, lang)}: ${formatMoney(p.priceMinor, t.currency)}, ${p.sessions === null ? "unlimited sessions" : `${p.sessions} sessions`}, valid ${p.validDays} days${names.length ? `, only for ${names.join(", ")}` : ""}`;
+        });
+        const rules = `Rules: places open ${t.policy.bookAheadDays} days ahead. ${t.policy.requirePass ? "A pass with a session left is needed to book." : "A pass is not required; without one the session price is paid at the venue."} Cancelling less than ${cutoff(t.policy.cancelCutoffMinutes)} before the class does not give the session back.${t.policy.waitlist ? " Full classes have a waiting list." : ""}`;
+        return [...lines, plans.length ? `Passes (bought from the team, not in this chat):\n${plans.join("\n")}` : "", rules].filter(Boolean).join("\n");
+      }),
+    }),
+    betaZodTool({
+      name: "class_sessions",
+      description: "Upcoming sessions that can still be booked, with their session ids and how many places are left. Always call this before offering or booking a session.",
+      inputSchema: z.object({ class_id: z.string().optional().describe("Class id from list_classes; leave out for every class"), date: DATE.optional().describe("Only sessions on this date") }),
+      run: traced(ctx, "class_sessions", async ({ class_id, date }) => {
+        const all = await classes.bookable(tenantId, { offeringId: class_id });
+        const rows = (date ? all.filter((s) => s.date === date) : all).slice(0, 14);
+        if (rows.length === 0) return date ? `No bookable sessions on ${date}. Call again without a date to see what is coming up.` : "No sessions can be booked right now.";
+        return rows.map((s) => `${s.key}: ${sessionLine(s)} - ${s.seatsLeft > 0 ? `${s.seatsLeft} of ${s.capacity} places left` : `FULL${s.waitlisted ? `, ${s.waitlisted} waiting` : ""}`}${ages(s) ? ` (${ages(s)}${s.level ? `, ${s.level}` : ""})` : s.level ? ` (${s.level})` : ""}`).join("\n");
+      }),
+    }),
+    betaZodTool({
+      name: "my_participants",
+      description: "The people this customer books classes for (themselves, their children), with ids, birth years and what is left on their passes. Call before booking a class.",
+      inputSchema: z.object({}),
+      run: traced(ctx, "my_participants", async () => {
+        const people = await classes.participantsOf(tenantId, customerId);
+        if (people.length === 0) return "Nobody yet. Ask who the class is for (name and birth year) and add them with add_participant.";
+        return people
+          .map((p) => {
+            const live = p.passes.filter((x) => x.usable);
+            const pass = live.length ? live.map((x) => `pass "${x.name}": ${x.sessionsLeft === null ? "unlimited" : `${x.sessionsLeft} session(s) left`} until ${x.validUntil}`).join("; ") : "no pass with sessions left";
+            return `${p.id}: ${p.name}${p.birthYear ? `, born ${p.birthYear}` : ", birth year not given"}${p.level ? `, ${p.level}` : ""} - ${pass}`;
+          })
+          .join("\n");
+      }),
+    }),
+    betaZodTool({
+      name: "add_participant",
+      description: "Adds a person the customer books classes for, or fills in the birth year of one already there. Only with a name the customer gave; never guess a birth year.",
+      inputSchema: z.object({ name: z.string().min(2).max(80).describe("The participant's name as the customer wrote it"), birth_year: z.number().int().min(1900).max(2100).optional().describe("Four-digit year of birth, when the customer gave it or an age to work it out from") }),
+      run: traced(ctx, "add_participant", async ({ name, birth_year }) => {
+        const p = await classes.addParticipant(tenantId, customerId, { name, birthYear: birth_year });
+        return `Saved ${p.name} (participant_id ${p.id}${p.birthYear ? `, born ${p.birthYear}` : ""}).`;
+      }),
+    }),
+    betaZodTool({
+      name: "book_class",
+      description: "Books a place in one session (id from class_sessions) for one participant (id from my_participants), only after the customer agreed to the restated participant, class, day and time. Set join_waitlist only when the session is full and the customer agreed to wait.",
+      inputSchema: z.object({ session_id: z.string(), participant_id: z.string(), join_waitlist: z.boolean().default(false) }),
+      run: traced(ctx, "book_class", async ({ session_id, participant_id, join_waitlist }) => {
+        const key = parseSessionKey(session_id);
+        if (!key) return "That is not a session id. Take one from class_sessions.";
+        try {
+          const { booking, session, pass } = await classes.book({ tenantId, scheduleId: key.scheduleId, date: key.date, participantId: participant_id, customerId, conversationId, source, joinWaitlist: join_waitlist });
+          if (booking.status === "waitlisted") return `On the waiting list for ${sessionLine(session)} (${session.waitlisted} waiting). They are moved up and told here automatically if a place frees up; nothing is charged while waiting.`;
+          const where = locationLines(ctx.input.knowledge.profile ?? {});
+          const paid = pass ? `One session taken from the pass "${pass.name}"; ${pass.sessionsLeft === null ? "it is unlimited" : `${pass.sessionsLeft} left`}.` : `No pass used: ${formatMoney(session.program.priceMinor, session.program.currency)} for the session, paid at the venue.`;
+          return `Booked: a place in ${sessionLine(session)}. ${paid} A reminder is sent before the class.${where.length ? ` Tell the customer where to come: ${where.join(" ")}` : ""}`;
+        } catch (err) {
+          if (err instanceof ClassError && err.code === "full") return join_waitlist ? "The class is full and has no waiting list. Offer another session from class_sessions." : "That session is full. Offer the waiting list (book_class again with join_waitlist true once they agree) or another session from class_sessions.";
+          if (err instanceof ClassError && err.code === "needs_pass") return "Not possible: this participant has no pass with a session left, and this business only takes class bookings on a pass. Passes are bought from the team: share the pass prices from list_classes and offer to pass the request to the team with hand_over_to_human.";
+          throw err;
+        }
+      }),
+    }),
+    betaZodTool({
+      name: "my_class_bookings",
+      description: "This customer's upcoming class places and waiting-list spots with their ids, for 'when is the class', or cancelling one.",
+      inputSchema: z.object({}),
+      run: traced(ctx, "my_class_bookings", async () => {
+        const rows = await classes.upcomingFor(tenantId, customerId);
+        if (rows.length === 0) return "No upcoming class bookings.";
+        return rows.map((r) => `${r.booking.id}: ${r.participant?.name ?? "participant"}, ${r.session ? sessionLine(r.session) : formatWhen(new Date(r.booking.startAt), tz, lang)} - ${r.booking.status === "waitlisted" ? "on the waiting list" : "booked"}${r.session?.cancelled ? " (session cancelled by the academy)" : ""}`).join("\n");
+      }),
+    }),
+    betaZodTool({
+      name: "cancel_class_booking",
+      description: "Gives up one class place or waiting-list spot (id from my_class_bookings) after the customer confirmed. If the class is closer than the cancellation cut-off, tell them first that the session will not be returned to their pass.",
+      inputSchema: z.object({ booking_id: z.string() }),
+      run: traced(ctx, "cancel_class_booking", async ({ booking_id }) => {
+        const { booking, sessionReturned, late } = await classes.cancel({ tenantId, bookingId: booking_id, customerId });
+        return `Cancelled the place on ${formatWhen(new Date(booking.startAt), tz, lang)}.${sessionReturned ? " The session went back onto their pass." : late ? " It was inside the cancellation cut-off, so the session was not returned." : ""}`;
+      }),
+    }),
+  ];
+}
+
+/** "2 hours", "90 minutes", "1 day". */
+function cutoff(minutes: number): string {
+  if (minutes % 1440 === 0 && minutes > 0) return `${minutes / 1440} day${minutes === 1440 ? "" : "s"}`;
+  if (minutes % 60 === 0 && minutes > 0) return `${minutes / 60} hour${minutes === 60 ? "" : "s"}`;
+  return `${minutes} minutes`;
 }
 
 function stayTools(ctx: ToolContext, stays: StayService): Tool[] {
@@ -570,7 +703,7 @@ function handoffTool(ctx: ToolContext): Tool {
   });
 }
 
-function systemPrompt(input: AgentInput, tz: string, now: Date, memoryOn: boolean): string {
+function systemPrompt(input: AgentInput, tz: string, now: Date, memoryOn: boolean, classPolicy?: ClassPolicy): string {
   const k = input.knowledge;
   const today = localDateKey(now, tz);
   const calendar = Array.from({ length: 8 }, (_, i) => addDays(today, i)).map((d, i) => `${d} = ${formatDay(d, tz, "en")}${i === 0 ? " (today)" : i === 1 ? " (tomorrow)" : ""}`);
@@ -603,6 +736,7 @@ function systemPrompt(input: AgentInput, tz: string, now: Date, memoryOn: boolea
         : court
           ? "- Hold the court as soon as they pick a time, restate sport, duration, court, date, time and price in one line and ask for a yes. Once they agree, confirm immediately; do not ask twice. A court is confirmed the moment you book it: never say the venue still has to confirm."
           : "- Hold the time as soon as they pick it, restate service, staff, date and time in one line and ask for a yes. Once they agree, confirm immediately; do not ask twice.",
+    ...(classPolicy ? classRules(classPolicy) : []),
     "- After any booking or order, repeat the confirmation from the tool (number, time or total). Never promise what the tool did not confirm.",
     "- Items marked [photo] have a picture. When the customer asks to see something, asks for the catalog, menu or pictures, or you recommend one or two such items, call send_photos with their ids; the pictures follow your message by themselves, so keep the text to one line.",
     "",
@@ -637,6 +771,17 @@ function systemPrompt(input: AgentInput, tz: string, now: Date, memoryOn: boolea
   if (profile.length) lines.push("", "Business details you may share (give the address with the map link when asked where you are; the phone when asked how to call):", ...profile);
   if (k.facts.length) lines.push("", "Business facts you may share:", ...k.facts.map((f) => `- ${f}`));
   return lines.filter((l) => l !== "").join("\n");
+}
+
+/** How to handle group classes, for a business that runs them next to one-to-one bookings. */
+function classRules(policy: ClassPolicy): string[] {
+  return [
+    "- This business has two kinds of booking. A trial or a private lesson is one-to-one with a coach at a time the customer picks: use list_services, available_times, hold_slot and confirm_booking. A group class has fixed weekly times and limited places: use list_classes, class_sessions and book_class. Work out which one they mean; when it is unclear, ask once. For someone new, suggest the trial first.",
+    "- A class place is booked for a named participant, often the customer's child. Call my_participants first. If the person is not listed, ask for their name and year of birth (classes have age groups) and save them with add_participant. Never guess an age, and do not ask again for someone already listed.",
+    "- Offer two or three coming sessions that fit the participant's age, each on its own line with the day, time and places left. Restate participant, class, day and time in one line and ask for a yes; once they agree, book at once. When a session is full, offer the next one or the waiting list, and add them to the waiting list only after they agree.",
+    `- You cannot sell a pass or take payment. Share pass prices from list_classes when asked; to buy one, pass the request to the team with hand_over_to_human.${policy.requirePass ? " Without a pass with a session left, a class cannot be booked here." : ""}`,
+    `- Cancelling less than ${cutoff(policy.cancelCutoffMinutes)} before a class does not return the session to the pass. Say so before cancelling that late, and cancel only after they still agree.`,
+  ];
 }
 
 /** Thread history as turns, oldest first, ending with the new customer message (with its images, if any). */

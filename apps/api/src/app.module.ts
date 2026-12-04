@@ -250,8 +250,8 @@ export class AppModule {
         ? { provide: TOKENS.ActionRegistry, useValue: overrides.actions }
         : {
             provide: TOKENS.ActionRegistry,
-            useFactory: (catalog: CatalogRepository, orders: OrderService, scheduling: SchedulingService) => createActionRegistry({ catalog, orders, scheduling }),
-            inject: [TOKENS.CatalogRepository, OrderService, SchedulingService],
+            useFactory: (catalog: CatalogRepository, orders: OrderService, scheduling: SchedulingService, classes: ClassService) => createActionRegistry({ catalog, orders, scheduling, classes }),
+            inject: [TOKENS.CatalogRepository, OrderService, SchedulingService, ClassService],
           },
       { provide: TOKENS.MessageSender, useValue: sender },
       InboundQueue,
@@ -278,12 +278,12 @@ export class AppModule {
       },
       {
         provide: TOKENS.Agent,
-        useFactory: (scheduling: SchedulingService, commerce: CommerceService, memory: MemoryService, catalog: CatalogRepository, properties: PropertyRepository, stays: StayService): ConversationAgent => {
+        useFactory: (scheduling: SchedulingService, commerce: CommerceService, memory: MemoryService, catalog: CatalogRepository, properties: PropertyRepository, stays: StayService, classes: ClassService): ConversationAgent => {
           if (overrides.agent) return overrides.agent;
           if (!config.ANTHROPIC_API_KEY) return new NoopAgent();
-          return new AnthropicAgent({ scheduling, commerce, memory, catalog, properties, stays }, { apiKey: config.ANTHROPIC_API_KEY, model: config.ANTHROPIC_MODEL });
+          return new AnthropicAgent({ scheduling, commerce, memory, catalog, properties, stays, classes }, { apiKey: config.ANTHROPIC_API_KEY, model: config.ANTHROPIC_MODEL });
         },
-        inject: [SchedulingService, CommerceService, MemoryService, TOKENS.CatalogRepository, TOKENS.PropertyRepository, StayService],
+        inject: [SchedulingService, CommerceService, MemoryService, TOKENS.CatalogRepository, TOKENS.PropertyRepository, StayService, ClassService],
       },
       {
         provide: TOKENS.Transcriber,
