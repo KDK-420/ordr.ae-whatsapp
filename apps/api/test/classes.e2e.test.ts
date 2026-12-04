@@ -98,6 +98,31 @@ describe("group classes", () => {
     expect((await session("cls_kids_mon")).session).toMatchObject({ booked: 3, waitlisted: 1, seatsLeft: 0 });
   });
 
+  it("pausing a class time releases its booked places and gives the session back; moving it is refused while places are booked", async () => {
+    const adam = await addChild("Adam", "0501110001", 2017);
+    // Adam's parent wrote an hour ago, so a plain message may be sent.
+    const parent = await conversations.upsertCustomer(TENANT, "971501110001", "Sara");
+    const thread = await conversations.getOrCreateOpenConversation(TENANT, parent.id, (await tenants.findContextById(TENANT))!.channel.id);
+    await conversations.touchInbound(thread.id, new Date(Date.now() - 60 * 60_000));
+    const pass = (await post("/merchant/classes/passes", { participantId: adam.id, name: "10 sessions", sessions: 10, validDays: 90 }).expect(201)).body;
+    const seat = (await post("/merchant/classes/bookings", { scheduleId: "cls_kids_mon", date: MONDAY, participantId: adam.id }).expect(201)).body;
+    expect(seat.pass).toMatchObject({ id: pass.id, sessionsLeft: 9 });
+
+    // Another day or hour would leave Adam's parent with the old time.
+    const refused = (await request(server()).patch("/merchant/classes/schedules/cls_kids_mon").set(auth).send({ startTime: "18:00" }).expect(409)).body;
+    expect(refused.message).toMatch(/^1 upcoming place is booked on this class time\./);
+    // Details that do not move the class are fine.
+    await request(server()).patch("/merchant/classes/schedules/cls_kids_mon").set(auth).send({ level: "Improvers", startTime: "17:00" }).expect(200);
+
+    await request(server()).patch("/merchant/classes/schedules/cls_kids_mon").set(auth).send({ isActive: false }).expect(200);
+    const people = (await request(server()).get("/merchant/classes/participants").set(auth).expect(200)).body.participants as Array<{ id: string; passes: Array<{ sessionsLeft: number }> }>;
+    expect(people.find((p) => p.id === adam.id)!.passes[0]!.sessionsLeft).toBe(10);
+    expect(sender.sent.map((m) => [m.target.to, m.message.type === "text" ? m.message.text.body : m.message.type])).toEqual([["971501110001", "Kids Foil Beginners on Mon 7 Dec, 17:00 is cancelled, so Adam's place is released."]]);
+    // Nothing is left behind once the time is switched back on.
+    await request(server()).patch("/merchant/classes/schedules/cls_kids_mon").set(auth).send({ isActive: true }).expect(200);
+    expect((await session("cls_kids_mon")).session).toMatchObject({ booked: 0, waitlisted: 0 });
+  });
+
   it("fills a class, puts the next child on the waiting list, and moves them up when a place frees", async () => {
     await request(server()).patch("/merchant/classes/schedules/cls_kids_mon").set(auth).send({ capacity: 2 }).expect(200);
     const [adam, lina, yusuf] = [await addChild("Adam", "0501110001", 2017), await addChild("Lina", "0501110002", 2018), await addChild("Yusuf", "0501110003", 2016)];

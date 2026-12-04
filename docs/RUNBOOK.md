@@ -77,8 +77,12 @@ session of a weekly timetable, with limited places.
   (a parent with two children has two). Code: `apps/api/src/classes`.
 - **Capacity.** `takeSeat` locks the schedule row (`SELECT ... FOR UPDATE`), counts the seats on
   that date and inserts "booked" or "waitlisted" in one transaction. A partial unique index stops
-  the same participant holding two live places in one session. When a place frees, the longest
-  waiting participant moves up and gets a WhatsApp message.
+  the same participant holding two live places in one session. When a place frees, or staff give
+  the class more places, the longest waiting participant moves up and gets a WhatsApp message.
+- **Changing a class time.** Pausing a time, or narrowing its dates, releases the upcoming places
+  on the sessions that no longer run: the families are told and the sessions go back on their
+  passes. Moving a time to another day or hour is refused while upcoming places are booked on it
+  (add the new time and pause the old one). Making a class smaller never removes anyone.
 - **Passes.** Staff record a sale on the participant (Classes › Participants). Payment is taken
   outside the system. Booking takes one session from a usable pass; cancelling before the cut-off
   gives it back; cancelling later, or not turning up, does not. Staff cancelling a whole session

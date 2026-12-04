@@ -168,9 +168,26 @@ export class ClassService {
     // Check the slot as it will be: nulls in the patch clear a detail.
     const merged = Object.fromEntries(Object.entries({ ...current, ...patch }).filter(([, v]) => v !== null && v !== undefined)) as unknown as ScheduleInput;
     await this.checkSchedule(tenantId, merged);
+    const live = await this.repo.listBookings(tenantId, { scheduleId: id, statuses: ["booked", "waitlisted"], from: this.now() });
+    // Moving a class to another day or hour would leave booked families with the old time and old reminders.
+    const moved = (patch.weekday !== undefined && patch.weekday !== current.weekday) || (patch.startTime !== undefined && patch.startTime !== current.startTime);
+    if (moved && live.length > 0) {
+      throw new ClassError("not_allowed", `${live.length} upcoming ${live.length === 1 ? "place is" : "places are"} booked on this class time. Add the new time as a separate class time and pause this one: the people booked are told and get their session back.`);
+    }
     const updated = (await this.repo.updateSchedule(tenantId, id, patch))!;
+    // Paused, or its dates no longer cover a booked session: those places are released and the families told.
+    const orphaned = live.filter((b) => !runsOn(updated, b.date));
+    for (const b of orphaned) await this.release(b);
+    if (orphaned.length > 0) this.logger.log(`class time ${id} changed; ${orphaned.length} upcoming place(s) released`);
     if (updated.capacity > current.capacity) await this.fillFreedSeats(tenantId, updated);
     return updated;
+  }
+
+  /** Frees a place because the session will not run: the session goes back on the pass and the family is told. */
+  private async release(b: ClassBooking, note?: string): Promise<void> {
+    if (b.passId) await this.repo.usePass(b.tenantId, b.passId, -1);
+    await this.repo.updateBooking(b.tenantId, b.id, { status: "cancelled", passId: undefined });
+    await this.bus.publish(this.event(randomUUID(), CLASS_CANCELLED_EVENT, b, { startAt: b.startAt, note, wasWaitlisted: b.status === "waitlisted" }));
   }
 
   /** A bigger class has room for the people who were waiting: they move up, first come first, in every session still to come. */
@@ -423,11 +440,7 @@ export class ClassService {
     if (!schedule || !DATE.test(date) || !runsOn(schedule, date)) throw new ClassError("not_found", "there is no such class on that date");
     await this.repo.addException(tenantId, scheduleId, date, note?.trim() || undefined);
     const seats = await this.repo.listBookings(tenantId, { scheduleId, date, statuses: ["booked", "waitlisted"] });
-    for (const b of seats) {
-      if (b.passId) await this.repo.usePass(tenantId, b.passId, -1);
-      await this.repo.updateBooking(tenantId, b.id, { status: "cancelled", passId: undefined });
-      await this.bus.publish(this.event(randomUUID(), CLASS_CANCELLED_EVENT, b, { startAt: b.startAt, note: note?.trim() || undefined, wasWaitlisted: b.status === "waitlisted" }));
-    }
+    for (const b of seats) await this.release(b, note?.trim() || undefined);
     this.logger.log(`class session ${sessionKey(scheduleId, date)} cancelled; ${seats.length} place(s) released`);
     return { affected: seats.length };
   }

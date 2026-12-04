@@ -241,7 +241,7 @@ function TimeForm({ program, slot, timetable, onClose, onSaved }: { program: Off
           <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
           Running: customers can book this time
         </label>
-        {slot && !isActive ? <p className="text-xs text-amber-700">Pausing hides the coming sessions. People already booked are not told: cancel their sessions from This week first if any are booked.</p> : null}
+        {slot && !isActive ? <p className="text-xs text-amber-700">Pausing hides the coming sessions. Anyone already booked or waiting is told on WhatsApp that their session is cancelled, and gets the session back on their pass.</p> : null}
         {error ? <p className="text-sm text-red-600">{error}</p> : null}
         <div className="flex gap-2">
           <button type="submit" disabled={busy} className={primaryBtn}>
