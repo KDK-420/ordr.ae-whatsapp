@@ -168,7 +168,20 @@ export class ClassService {
     // Check the slot as it will be: nulls in the patch clear a detail.
     const merged = Object.fromEntries(Object.entries({ ...current, ...patch }).filter(([, v]) => v !== null && v !== undefined)) as unknown as ScheduleInput;
     await this.checkSchedule(tenantId, merged);
-    return (await this.repo.updateSchedule(tenantId, id, patch))!;
+    const updated = (await this.repo.updateSchedule(tenantId, id, patch))!;
+    if (updated.capacity > current.capacity) await this.fillFreedSeats(tenantId, updated);
+    return updated;
+  }
+
+  /** A bigger class has room for the people who were waiting: they move up, first come first, in every session still to come. */
+  private async fillFreedSeats(tenantId: string, schedule: ClassSchedule): Promise<void> {
+    const ctx = await this.context(tenantId);
+    const waiting = await this.repo.listBookings(tenantId, { scheduleId: schedule.id, statuses: ["waitlisted"], from: this.now() });
+    for (const date of [...new Set(waiting.map((b) => b.date))].sort()) {
+      while (await this.promote(tenantId, schedule.id, date, ctx)) {
+        // promote() stops by itself once the session is full or nobody is waiting
+      }
+    }
   }
 
   private async checkSchedule(tenantId: string, s: ScheduleInput): Promise<void> {
@@ -394,6 +407,8 @@ export class ClassService {
   private async promote(tenantId: string, scheduleId: string, date: string, ctx: Context): Promise<ClassBooking | null> {
     const schedule = await this.repo.getSchedule(tenantId, scheduleId);
     if (!schedule) return null;
+    // Nobody is moved into a class that has already begun: they would be told too late to come.
+    if (zonedToUtc(date, schedule.startTime, ctx.tz) <= this.now()) return null;
     const next = await this.repo.promoteNext(tenantId, scheduleId, date, schedule.capacity);
     if (!next) return null;
     const pass = usablePass(await this.repo.listPasses(tenantId, { participantId: next.participantId }), next.participantId, schedule.offeringId, date);

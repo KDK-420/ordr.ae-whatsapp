@@ -81,6 +81,23 @@ describe("group classes", () => {
     expect((await request(server()).get("/merchant/classes").set(auth)).body.policy.cancelCutoffMinutes).toBe(240);
   });
 
+  it("moves the waiting list up, first come first, when the class is made bigger", async () => {
+    await request(server()).patch("/merchant/classes/schedules/cls_kids_mon").set(auth).send({ capacity: 1 }).expect(200);
+    const [adam, lina, yusuf, sara] = [await addChild("Adam", "0501110001", 2017), await addChild("Lina", "0501110002", 2018), await addChild("Yusuf", "0501110003", 2016), await addChild("Sara", "0501110004", 2017)];
+    await post("/merchant/classes/bookings", { scheduleId: "cls_kids_mon", date: MONDAY, participantId: adam.id }).expect(201);
+    for (const child of [lina, yusuf, sara]) await post("/merchant/classes/bookings", { scheduleId: "cls_kids_mon", date: MONDAY, participantId: child.id, joinWaitlist: true }).expect(201);
+    expect((await session("cls_kids_mon")).session).toMatchObject({ booked: 1, waitlisted: 3 });
+
+    // Two more places: Lina and Yusuf, who asked first, get them. Sara keeps waiting.
+    await request(server()).patch("/merchant/classes/schedules/cls_kids_mon").set(auth).send({ capacity: 3 }).expect(200);
+    const roster = await session("cls_kids_mon");
+    expect(roster.session).toMatchObject({ booked: 3, waitlisted: 1, seatsLeft: 0 });
+    expect(roster.seats.map((s: { participant: { name: string }; booking: { status: string } }) => [s.participant.name, s.booking.status])).toEqual([["Adam", "booked"], ["Lina", "booked"], ["Yusuf", "booked"], ["Sara", "waitlisted"]]);
+    // A smaller class never throws anyone out.
+    await request(server()).patch("/merchant/classes/schedules/cls_kids_mon").set(auth).send({ capacity: 2 }).expect(200);
+    expect((await session("cls_kids_mon")).session).toMatchObject({ booked: 3, waitlisted: 1, seatsLeft: 0 });
+  });
+
   it("fills a class, puts the next child on the waiting list, and moves them up when a place frees", async () => {
     await request(server()).patch("/merchant/classes/schedules/cls_kids_mon").set(auth).send({ capacity: 2 }).expect(200);
     const [adam, lina, yusuf] = [await addChild("Adam", "0501110001", 2017), await addChild("Lina", "0501110002", 2018), await addChild("Yusuf", "0501110003", 2016)];

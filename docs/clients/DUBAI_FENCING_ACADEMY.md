@@ -15,7 +15,7 @@ Built, tested and pushed on `claude/academy-classes`:
 |---|---|
 | Academy business type | Trial sessions and private lessons booked with a coach and confirmed on the spot. Pick "Academy classes and lessons" in Admin › New merchant; a demo fencing academy comes with it. |
 | Group classes | A weekly timetable per class with places, coach, age group and level. Customers book one session at a time for a named participant (their child or themselves). |
-| Waiting list | A full class offers the waiting list. When a place frees, the first person waiting gets it and a WhatsApp message. |
+| Waiting list | A full class offers the waiting list. When a place frees, or staff make the class bigger, the first person waiting gets it and a WhatsApp message. |
 | Passes | Packs of sessions and unlimited passes. Staff record the sale; booking takes a session, cancelling in time gives it back. |
 | Attendance | Each session lists its participants with the parent's number and pass. Staff tick who came. |
 | Messages | Reminders a day and two hours before. Cancelling a session tells everyone booked, with the reason. |
