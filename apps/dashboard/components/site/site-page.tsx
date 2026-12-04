@@ -6,6 +6,8 @@ export interface SiteItem {
   description?: string;
   price: string;
   durationMinutes?: number;
+  /** Group classes: the weekly days and times. */
+  schedule?: string;
   imageUrl?: string;
   propertyId?: string;
   maxGuests?: number;
@@ -45,6 +47,14 @@ const VERTICALS: Record<string, { accent: string; soft: string; offer: Words; ct
     cta: { en: "Book your stay", ar: "احجز إقامتك" },
     headline: { en: "Your stay, arranged in one chat.", ar: "إقامتك في محادثة واحدة." },
     greeting: { en: "Hi, I'd like to book a stay", ar: "مرحباً، أود حجز إقامة" },
+  },
+  academy: {
+    accent: "#1e3a5f",
+    soft: "#e8eef5",
+    offer: { en: "Classes and lessons", ar: "الحصص والدروس" },
+    cta: { en: "Book a class", ar: "احجز حصة" },
+    headline: { en: "Your first class is one message away.", ar: "حصتك الأولى على بعد رسالة." },
+    greeting: { en: "Hi, I'd like to book a class", ar: "مرحباً، أود حجز حصة" },
   },
   salon: {
     accent: "#a8456b",
@@ -281,6 +291,7 @@ function Items({ items, say, stay = false }: { items: SiteItem[]; say: (w: Words
               {stay ? say(LABELS.perNight) : null}
               {stay && i.maxGuests ? ` · ${say(LABELS.sleeps)} ${i.maxGuests}` : null}
               {!stay && i.durationMinutes ? `${i.durationMinutes} ${say(LABELS.min)}` : null}
+              {i.schedule ? `${!stay && i.durationMinutes ? " · " : ""}${i.schedule}` : null}
             </p>
           </div>
         </li>

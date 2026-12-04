@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { demoAcademy } from "../actions/demo-academy";
 import { demoSportsCatalog } from "../actions/demo-sports";
 import { InMemoryTenantRepository } from "../adapters/memory";
 import { InMemoryCatalogRepository } from "../adapters/memory-catalog";
+import { InMemoryClassRepository } from "../adapters/memory-classes";
 import { InMemoryPropertyRepository } from "../adapters/memory-stays";
 import { seedTenantFromConfig } from "../app.module";
 import { loadConfig } from "../config";
@@ -69,5 +71,24 @@ describe("customer sites", () => {
     const service = setup({ settings: published });
     expect(await service.publicSite("../admin")).toBeNull();
     expect(await service.publicSite("-bad")).toBeNull();
+  });
+  it("shows an academy's classes with their weekly times, and a free trial as free", async () => {
+    const config = loadConfig({ META_APP_SECRET: "s", META_VERIFY_TOKEN: "v", STORAGE: "memory", SEED_BLUEPRINT_ID: "academy", SEED_TENANT_NAME: "Blade Academy" });
+    const seed = seedTenantFromConfig(config);
+    seed.tenant.slug = "blade";
+    seed.tenant.settings = { site: { published: true } };
+    const demo = demoAcademy(seed.tenant.id);
+    const site = new SiteService(config, new InMemoryTenantRepository([seed]), new InMemoryCatalogRepository(demo.categories, demo.offerings), new InMemoryPropertyRepository(), new InMemoryClassRepository(demo.schedules, demo.plans));
+
+    const page = (await site.publicSite("blade"))!;
+    expect(page.vertical).toBe("academy");
+    const items = page.categories.flatMap((c) => c.items);
+    expect(items.find((i) => i.name === "Trial session")).toMatchObject({ price: "Free", durationMinutes: 45 });
+    expect(items.find((i) => i.name === "Trial session")!.schedule).toBeUndefined();
+    expect(items.find((i) => i.name === "Kids Foil Beginners")).toMatchObject({ price: "AED 90.00", schedule: "Mon 17:00 · Wed 17:00 · Sat 10:00 · ages 7-11" });
+    expect(items.find((i) => i.name === "Adult Sabre")!.schedule).toBe("Mon 19:30 · Wed 19:30 · ages 18+");
+    const arabic = (await site.publicSite("blade", "ar"))!.categories.flatMap((c) => c.items);
+    expect(arabic.find((i) => i.price === "مجاناً")).toBeTruthy();
+    expect(arabic.find((i) => i.schedule?.startsWith("الاثنين 19:30"))).toBeTruthy();
   });
 });

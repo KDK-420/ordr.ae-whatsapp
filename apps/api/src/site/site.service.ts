@@ -1,9 +1,10 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { formatMoney, localized, type Offering, type Tenant } from "@ordr/domain";
 import type { AppConfig } from "../config";
 import type { CatalogRepository, PropertyRepository, TenantRepository } from "../ports";
 import { type BusinessProfile, businessProfile } from "../tenant-profile";
 import { tenantModules } from "../suite/types";
+import type { ClassRepository } from "../classes/types";
 import { TOKENS } from "../tokens";
 
 /** What a merchant sets in Settings › Website. Stored in `tenant.settings.site`. */
@@ -21,6 +22,8 @@ export interface SiteItem {
   description?: string;
   price: string;
   durationMinutes?: number;
+  /** Group classes: the weekly days and times, e.g. "Mon 17:00 · Wed 17:00 · ages 7-11". */
+  schedule?: string;
   imageUrl?: string;
   /** Stays only: the property this room type belongs to, and how many it sleeps. */
   propertyId?: string;
@@ -64,6 +67,7 @@ export interface PublicSite {
   properties: SiteProperty[];
 }
 
+const WEEKDAY_NAMES: Record<string, string[]> = { en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], ar: ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"] };
 const SUBDOMAIN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const SITE_LANGUAGES = ["en", "ar"];
 
@@ -83,6 +87,7 @@ export class SiteService {
     @Inject(TOKENS.TenantRepository) private readonly tenants: TenantRepository,
     @Inject(TOKENS.CatalogRepository) private readonly catalog: CatalogRepository,
     @Inject(TOKENS.PropertyRepository) private readonly properties: PropertyRepository,
+    @Optional() @Inject(TOKENS.ClassRepository) private readonly classes?: ClassRepository,
   ) {}
 
   /** The tenant behind a slug, only when its page is published. */
@@ -116,12 +121,25 @@ export class SiteService {
       this.tenants.findContextById(tenant.id),
     ]);
 
+    // Group classes show when they run: a visitor's first question is "which days?".
+    const slots = this.classes && offerings.some((o) => o.type === "class") ? await this.classes.listSchedules(tenant.id) : [];
+    const days = WEEKDAY_NAMES[language] ?? WEEKDAY_NAMES.en!;
+    const scheduleOf = (o: Offering): string | undefined => {
+      const mine = slots.filter((x) => x.offeringId === o.id).sort((a, b) => ((a.weekday + 6) % 7) - ((b.weekday + 6) % 7) || a.startTime.localeCompare(b.startTime));
+      if (mine.length === 0) return undefined;
+      const first = mine[0]!;
+      const ages = first.minAge !== undefined && first.maxAge !== undefined ? `${first.minAge}-${first.maxAge}` : first.minAge !== undefined ? `${first.minAge}+` : first.maxAge !== undefined ? `≤${first.maxAge}` : "";
+      return [...mine.map((x) => `${days[x.weekday]} ${x.startTime}`), ages ? `${language === "ar" ? "الأعمار" : "ages"} ${ages}` : ""].filter(Boolean).join(" · ");
+    };
+
     const item = (o: Offering): SiteItem => ({
       id: o.id,
       name: localized(o.name, language),
       description: o.description ? localized(o.description, language) : undefined,
-      price: formatMoney(o.priceMinor, o.currency),
+      // A free trial reads better as "Free" than as a price of zero.
+      price: o.priceMinor === 0 ? (language === "ar" ? "مجاناً" : "Free") : formatMoney(o.priceMinor, o.currency),
       durationMinutes: o.durationMinutes,
+      schedule: o.type === "class" ? scheduleOf(o) : undefined,
       imageUrl: o.imageUrl,
       propertyId: o.propertyId,
       maxGuests: o.maxGuests,

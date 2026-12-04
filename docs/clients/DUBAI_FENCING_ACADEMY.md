@@ -1,9 +1,51 @@
 # Dubai Fencing Academy: onboarding plan
 
-Status: plan for review, 2026-12-04. Nothing is set up or built yet.
+Status: 2026-12-04. The plan below was approved and steps 1 and 2 are **built** on the branch
+`claude/academy-classes` (not merged, not deployed). Nothing is set up for the client yet. See
+section 0 for what exists and what is still open.
 
 The academy wants our WhatsApp booking product. This plan says what we know about them, what
 the product can do for an academy today, what it cannot, and how to get them live.
+
+## 0. Build status
+
+Built, tested and pushed on `claude/academy-classes`:
+
+| Part | What it does |
+|---|---|
+| Academy business type | Trial sessions and private lessons booked with a coach and confirmed on the spot. Pick "Academy classes and lessons" in Admin › New merchant; a demo fencing academy comes with it. |
+| Group classes | A weekly timetable per class with places, coach, age group and level. Customers book one session at a time for a named participant (their child or themselves). |
+| Waiting list | A full class offers the waiting list. When a place frees, the first person waiting gets it and a WhatsApp message. |
+| Passes | Packs of sessions and unlimited passes. Staff record the sale; booking takes a session, cancelling in time gives it back. |
+| Attendance | Each session lists its participants with the parent's number and pass. Staff tick who came. |
+| Messages | Reminders a day and two hours before. Cancelling a session tells everyone booked, with the reason. |
+| WhatsApp | The assistant books classes in conversation. The menu does the same step by step: class, session, who it is for. |
+| Staff screens | Classes: This week, Timetable, Participants, Passes and rules. The Calendar shows a coach's classes next to their private lessons. |
+| Public page | Lists classes with their weekly times and prices, with a button that opens the WhatsApp chat. |
+
+Changed from the plan: steps 1 and 2 were built together, so the academy does not need the
+interim "request a class, staff confirm by hand" stage. Step 3 (paying online) is still open.
+
+Still open before the client goes live:
+
+1. Merge and deploy. The database change is additive (new tables only).
+2. Everything in section 4 from task 1 onwards: the discovery call, the number, Meta
+   verification, their real programs and prices.
+3. Submit the class message template to Meta for approval (Settings › WhatsApp templates). Until
+   it is approved, "a place freed up" and "session cancelled" only reach customers who wrote in
+   the last 24 hours.
+4. A live test of the assistant with a real model. Here it was tested with scripted model
+   answers, which proves the tools and rules but not how well it converses.
+5. Have a native speaker read the Arabic menu texts.
+
+Not built, in the order I would do them:
+
+1. **Term enrolment.** Today each session is booked on its own. Academies usually sell a term
+   ("every Monday and Wednesday until March"). Needs their answer to question 6.
+2. **Paying for a pass online.** Blocked on the payment gateway decision.
+3. **Closing several dates at once** (Eid, school holidays). Today staff cancel session by session.
+4. **Reports**: attendance per class and per child, passes sold, no-shows, trial to member.
+5. **Pass running low** message to the parent ("one session left").
 
 ## 1. What we know
 

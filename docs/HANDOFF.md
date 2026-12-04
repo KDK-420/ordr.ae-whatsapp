@@ -7,6 +7,17 @@ note says where the build is and what to do next.
 
 ### Changelog
 
+- 2026-12-04: **academy vertical and group classes** (branch `claude/academy-classes`, not
+  merged, not deployed). A sixth business type, `academy`: trials and private lessons on the
+  booking engine, plus group classes with a weekly timetable, places per session, a waiting list
+  that promotes by itself, participants under a parent's number, passes, attendance, reminders
+  and "session cancelled" messages. Customers book through the assistant (seven new tools) or the
+  guided menu. Staff get a Classes section in the dashboard, and the Calendar shows a coach's
+  classes. Settings cards and team wording now follow the business type, so a coffee shop is no
+  longer offered "Resorts". Migration `20261204090000_group_classes` is additive. Operations
+  notes: `docs/RUNBOOK.md` under "Academies and group classes"; the first client and what is
+  still open: `docs/clients/DUBAI_FENCING_ACADEMY.md` section 0.
+
 - 2026-11-16: **restaurant suite, first build** (branch `claude/restaurant-suite`, not merged,
   not deployed). Restaurants become a modular suite: Online store, Point of sale, Kitchen
   display, Inventory, with WhatsApp as one more module. The operator switches modules and picks

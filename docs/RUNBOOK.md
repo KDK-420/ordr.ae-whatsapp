@@ -63,6 +63,46 @@ switches the wording ("on Padel Court 1", "Any free court"). Seed the demo venue
 `SEED_BLUEPRINT_ID=sports` or pick it in Admin › New merchant. Not built: peak and off-peak
 prices (one price per offering), recurring bookings, player counts, deposits and split payments.
 
+## Academies and group classes (blueprint `academy`)
+
+An academy takes two kinds of booking. A **trial or private lesson** is an appointment with a
+coach on the salon's booking engine, confirmed on the spot. A **group class** is a place in one
+session of a weekly timetable, with limited places.
+
+- **Where things live.** A class is a catalog offering of type `class` (name, price of one
+  session). Its weekly times are `ClassSchedule` rows (weekday, start, length, places, coach, age
+  group, level). A session is a schedule plus a local date, written `scheduleId@YYYY-MM-DD`; it has
+  no row of its own. A place is a `ClassBooking`, not an order, so class places do not appear
+  under Orders. The people who attend are `ClassParticipant` rows under the WhatsApp customer
+  (a parent with two children has two). Code: `apps/api/src/classes`.
+- **Capacity.** `takeSeat` locks the schedule row (`SELECT ... FOR UPDATE`), counts the seats on
+  that date and inserts "booked" or "waitlisted" in one transaction. A partial unique index stops
+  the same participant holding two live places in one session. When a place frees, the longest
+  waiting participant moves up and gets a WhatsApp message.
+- **Passes.** Staff record a sale on the participant (Classes › Participants). Payment is taken
+  outside the system. Booking takes one session from a usable pass; cancelling before the cut-off
+  gives it back; cancelling later, or not turning up, does not. Staff cancelling a whole session
+  gives everyone's session back.
+- **Rules** (`tenant.settings.classes`, edited under Classes › Passes and rules): `requirePass`
+  (default off: without a pass the session is paid at the venue), `cancelCutoffMinutes` (120),
+  `waitlist` (on), `bookAheadDays` (14). Customers are held to the age group and the booking
+  window; staff can waive both and can add a walk-in after the class has started.
+- **Messages.** Reminders one day and two hours before a class (`settings.reminderMinutes`),
+  "a place freed up" and "this session is cancelled". Inside the 24 hour window they are plain
+  text; outside it they need the approved templates `ordr_booking_reminder` and
+  `ordr_class_update`. Submit them once under Settings › WhatsApp templates. `ordr_class_update`
+  is only offered to businesses with the classes module.
+- **Coach time.** A coach who is teaching a class is not offered for a private lesson at that
+  time, and the class shows on their Calendar column.
+- **Customers book** in conversation (assistant tools `list_classes`, `class_sessions`,
+  `my_participants`, `add_participant`, `book_class`, `my_class_bookings`,
+  `cancel_class_booking`) or step by step from the menu (`book_class` flow; keyword "classes").
+- **Try it.** `SEED_BLUEPRINT_ID=academy` seeds a demo fencing academy, or pick "Academy classes
+  and lessons" in Admin › New merchant. Staff screens are under **Classes** in the dashboard.
+- **Not built:** paying for a pass online, enrolling for a whole term in one step (each session
+  is booked on its own), closing several dates at once, attendance and revenue reports, and a
+  public timetable page.
+
 ## Customer pages (`<tenant slug>.ordr.ae`)
 
 Every tenant can have a public page built from its catalog, properties and business details.
