@@ -2,6 +2,7 @@
 
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { waFormat } from "@/lib/wa-format";
+import { demoExamples } from "@/lib/vertical";
 import {
   createDemoCustomer,
   type DemoCustomer,
@@ -9,6 +10,7 @@ import {
   type DemoThread,
   getDemoThread,
   listDemoCustomers,
+  me,
   type MessageView,
   resetDemoCustomer,
   sendDemoMessage,
@@ -57,6 +59,12 @@ export function DemoSimulator() {
   const [newName, setNewName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [examples, setExamples] = useState(() => demoExamples(null));
+  useEffect(() => {
+    me()
+      .then((s) => setExamples(demoExamples(s.tenant?.blueprintId)))
+      .catch(() => undefined);
+  }, []);
 
   const refreshList = useCallback(async () => {
     try {
@@ -172,7 +180,12 @@ export function DemoSimulator() {
         <div className="rounded-lg border border-dashed border-slate-300 p-3 text-xs text-slate-500">
           <p className="font-medium text-slate-700">Try</p>
           <ul className="mt-1 list-disc space-y-0.5 pl-4">
-            <li>Natural style (Settings › Conversation): just talk, e.g. “can I get a haircut tomorrow afternoon?”, “what do you charge for colour?”, “cancel my booking”</li>
+            <li>Natural style (Settings › Conversation): just talk, e.g. {examples.en}</li>
+            {examples.ar ? (
+              <li dir="rtl" lang="ar" className="list-none text-right">
+                {examples.ar}
+              </li>
+            ) : null}
             <li>Guided style: “hi” shows the menu; tap the buttons and list rows</li>
             <li>“I want to talk to someone” hands the chat to a human; reply from the Inbox and it shows up here</li>
           </ul>
