@@ -1,5 +1,6 @@
 /** Locale for dates, set by the language switch: Arabic day and month names, Western digits (as UAE business documents use). */
 let LOCALE = "en-GB";
+export const formatLocale = (): string => LOCALE;
 export const setFormatLocale = (lang: "en" | "ar"): void => {
   LOCALE = lang === "ar" ? "ar-AE-u-nu-latn" : "en-GB";
 };
@@ -72,7 +73,7 @@ export function when(iso: string, timeZone: string): string {
 }
 
 export function timeOf(iso: string, timeZone: string): string {
-  return new Intl.DateTimeFormat(LOCALE, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(new Date(iso));
+  return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(new Date(iso));
 }
 
 export const label = (map: Record<string, string>, key: string): string => map[key] ?? key.replace(/_/g, " ");
