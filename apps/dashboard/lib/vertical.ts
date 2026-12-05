@@ -80,3 +80,13 @@ export function offeringKinds(blueprintId: string | undefined, current?: Offerin
   if (!current || kinds.some((k) => k.value === current)) return kinds;
   return [...kinds, ALL_KINDS.find((k) => k.value === current)!];
 }
+
+/** Example things a customer might type to the bot, shown on the Demo page: they follow the kind of business. */
+const SALON_EXAMPLES = "“can I get a haircut tomorrow afternoon?”, “what do you charge for colour?”, “cancel my booking”";
+const DEMO_EXAMPLES: Record<string, string> = {
+  academy:
+    "“can I book a trial session this Saturday morning?”, “how much is a 60-minute private lesson?”, “cancel my booking for Monday”; " +
+    "in Arabic: “هل يمكنني حجز حصة تجريبية صباح يوم السبت؟”, “كم تبلغ تكلفة الدرس الخاص لمدة ستين دقيقة؟”, “أود إلغاء حجزي ليوم الاثنين”",
+};
+
+export const demoExamples = (blueprintId?: string | null): string => DEMO_EXAMPLES[blueprintId ?? ""] ?? SALON_EXAMPLES;
