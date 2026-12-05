@@ -159,7 +159,7 @@ export function Calendar() {
 
       {loaded && resources.length === 0 ? (
         <p className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-500">
-          {emptyHint}
+          {t(emptyHint)}
         </p>
       ) : null}
 

@@ -2,6 +2,7 @@
 
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { waFormat } from "@/lib/wa-format";
+import { useT } from "@/lib/i18n";
 import { demoExamples } from "@/lib/vertical";
 import {
   createDemoCustomer,
@@ -53,6 +54,7 @@ interface InPayload {
 }
 
 export function DemoSimulator() {
+  const t = useT();
   const [customers, setCustomers] = useState<DemoCustomer[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [thread, setThread] = useState<DemoThread | null>(null);
@@ -72,17 +74,17 @@ export function DemoSimulator() {
       setCustomers(customers);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load demo customers");
+      setError(err instanceof Error ? err.message : t("Could not load demo customers"));
     }
-  }, []);
+  }, [t]);
 
   const refreshThread = useCallback(async (waId: string) => {
     try {
       setThread(await getDemoThread(waId));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load the conversation");
+      setError(err instanceof Error ? err.message : t("Could not load the conversation"));
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void refreshList();
@@ -107,7 +109,7 @@ export function DemoSimulator() {
       await refreshList();
       setSelected(c.waId);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create the customer");
+      setError(err instanceof Error ? err.message : t("Could not create the customer"));
     } finally {
       setBusy(false);
     }
@@ -121,7 +123,7 @@ export function DemoSimulator() {
       setThread(await sendDemoMessage(selected, input));
       void refreshList();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not send");
+      setError(err instanceof Error ? err.message : t("Could not send"));
     } finally {
       setBusy(false);
     }
@@ -133,7 +135,7 @@ export function DemoSimulator() {
     try {
       setThread(await resetDemoCustomer(selected));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not restart");
+      setError(err instanceof Error ? err.message : t("Could not restart"));
     } finally {
       setBusy(false);
     }
@@ -143,24 +145,24 @@ export function DemoSimulator() {
     <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 md:grid-cols-[280px_1fr]">
       <aside className="space-y-4">
         <div>
-          <h1 className="text-lg font-semibold">Demo</h1>
+          <h1 className="text-lg font-semibold">{t("Demo")}</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Chat with the bot as a customer would on WhatsApp. Demo customers never reach Meta; everything else (bookings, orders, inbox) is real.
+            {t("Chat with the bot as a customer would on WhatsApp. Demo customers never reach Meta; everything else (bookings, orders, inbox) is real.")}
           </p>
         </div>
         <form onSubmit={create} className="flex gap-2">
           <input
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
-            placeholder="New customer name"
+            placeholder={t("New customer name")}
             className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand"
           />
           <button type="submit" disabled={busy || !newName.trim()} className="rounded-md bg-brand px-3 py-2 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50">
-            Add
+            {t("Add")}
           </button>
         </form>
         <ul className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white">
-          {customers.length === 0 ? <li className="px-3 py-4 text-sm text-slate-400">No demo customers yet. Add one to start.</li> : null}
+          {customers.length === 0 ? <li className="px-3 py-4 text-sm text-slate-400">{t("No demo customers yet. Add one to start.")}</li> : null}
           {customers.map((c) => (
             <li key={c.waId}>
               <button
@@ -178,29 +180,30 @@ export function DemoSimulator() {
           ))}
         </ul>
         <div className="rounded-lg border border-dashed border-slate-300 p-3 text-xs text-slate-500">
-          <p className="font-medium text-slate-700">Try</p>
+          <p className="font-medium text-slate-700">{t("Try")}</p>
           <ul className="mt-1 list-disc space-y-0.5 ps-4">
-            <li>Natural style (Settings › Conversation): just talk, e.g. {examples.en}</li>
+            <li>{t("Natural style (Settings › Conversation): just talk, e.g.")} {examples.en}</li>
             {examples.ar ? (
               <li dir="rtl" lang="ar" className="list-none text-end">
                 {examples.ar}
               </li>
             ) : null}
-            <li>Guided style: “hi” shows the menu; tap the buttons and list rows</li>
-            <li>“I want to talk to someone” hands the chat to a human; reply from the Inbox and it shows up here</li>
+            <li>{t("Guided style: “hi” shows the menu; tap the buttons and list rows")}</li>
+            <li>{t("“I want to talk to someone” hands the chat to a human; reply from the Inbox and it shows up here")}</li>
           </ul>
         </div>
         {error ? <p className="text-xs text-red-600">{error}</p> : null}
       </aside>
 
       <section className="flex justify-center">
-        {thread ? <Phone thread={thread} busy={busy} onSend={send} onRestart={restart} /> : <div className="pt-20 text-sm text-slate-400">Pick or add a customer</div>}
+        {thread ? <Phone thread={thread} busy={busy} onSend={send} onRestart={restart} /> : <div className="pt-20 text-sm text-slate-400">{t("Pick or add a customer")}</div>}
       </section>
     </div>
   );
 }
 
 function Phone({ thread, busy, onSend, onRestart }: { thread: DemoThread; busy: boolean; onSend: (input: DemoInput) => Promise<void>; onRestart: () => Promise<void> }) {
+  const t = useT();
   const [draft, setDraft] = useState("");
   const [sheet, setSheet] = useState<Interactive | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
@@ -227,15 +230,15 @@ function Phone({ thread, busy, onSend, onRestart }: { thread: DemoThread; busy: 
         <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-sm font-semibold">{initials(thread.customer.name)}</span>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold">{thread.customer.name}</div>
-          <div className="text-[11px] text-white/80">{busy ? "typing…" : human ? "agent has taken over" : "online"}</div>
+          <div className="text-[11px] text-white/80">{busy ? t("typing…") : human ? t("agent has taken over") : t("online")}</div>
         </div>
-        <button type="button" onClick={onRestart} disabled={busy} title="Forget the current flow and start over" className="rounded-md bg-white/15 px-2 py-1 text-[11px] font-medium hover:bg-white/25 disabled:opacity-50">
-          Restart
+        <button type="button" onClick={onRestart} disabled={busy} title={t("Forget the current flow and start over")} className="rounded-md bg-white/15 px-2 py-1 text-[11px] font-medium hover:bg-white/25 disabled:opacity-50">
+          {t("Restart")}
         </button>
       </header>
 
       <div className="flex-1 space-y-1.5 overflow-y-auto px-3 py-3">
-        {thread.messages.length === 0 ? <p className="py-10 text-center text-xs text-slate-500">Say hi to start.</p> : null}
+        {thread.messages.length === 0 ? <p className="py-10 text-center text-xs text-slate-500">{t("Say hi to start.")}</p> : null}
         {thread.messages.map((m) =>
           m.direction === "in" ? (
             <CustomerBubble key={m.id} message={m} />
@@ -250,12 +253,12 @@ function Phone({ thread, busy, onSend, onRestart }: { thread: DemoThread; busy: 
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Type a message"
+          placeholder={t("Type a message")}
           dir="auto"
           disabled={busy}
           className="min-w-0 flex-1 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm outline-none focus:border-brand disabled:opacity-60"
         />
-        <button type="submit" disabled={busy || !draft.trim()} className="flex h-9 w-9 items-center justify-center rounded-full bg-[#128c7e] text-white disabled:opacity-50" aria-label="Send">
+        <button type="submit" disabled={busy || !draft.trim()} className="flex h-9 w-9 items-center justify-center rounded-full bg-[#128c7e] text-white disabled:opacity-50" aria-label={t("Send")}>
           ➤
         </button>
       </form>
@@ -264,8 +267,8 @@ function Phone({ thread, busy, onSend, onRestart }: { thread: DemoThread; busy: 
         <div className="absolute inset-0 flex flex-col justify-end bg-black/40" onClick={() => setSheet(null)} onKeyDown={(e) => e.key === "Escape" && setSheet(null)} role="presentation">
           <div className="max-h-[75%] overflow-y-auto rounded-t-2xl bg-white" onClick={(e) => e.stopPropagation()} onKeyDown={() => undefined} role="presentation">
             <div className="sticky top-0 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 text-sm font-semibold">
-              <span>{sheet.action.button ?? "Options"}</span>
-              <button type="button" onClick={() => setSheet(null)} className="text-slate-400" aria-label="Close">
+              <span>{sheet.action.button ?? t("Options")}</span>
+              <button type="button" onClick={() => setSheet(null)} className="text-slate-400" aria-label={t("Close")}>
                 ✕
               </button>
             </div>
@@ -302,12 +305,13 @@ function Phone({ thread, busy, onSend, onRestart }: { thread: DemoThread; busy: 
 }
 
 function CustomerBubble({ message }: { message: MessageView }) {
+  const t = useT();
   const p = message.payload as InPayload;
-  const body = p.kind === "text" ? p.text : p.kind === "location" ? `📍 ${p.name ?? "Location"}${p.address ? `, ${p.address}` : ""}` : p.title || message.preview;
+  const body = p.kind === "text" ? p.text : p.kind === "location" ? `📍 ${p.name ?? t("Location")}${p.address ? `, ${p.address}` : ""}` : p.title || message.preview;
   return (
     <div className="flex justify-end">
       <div dir="auto" className="max-w-[80%] whitespace-pre-wrap rounded-lg rounded-tr-none bg-[#dcf8c6] px-3 py-1.5 text-sm text-slate-900 shadow-sm">
-        {p.kind === "button" || p.kind === "list" ? <span className="me-1 text-[10px] uppercase text-slate-500">{p.kind === "button" ? "tapped" : "picked"}</span> : null}
+        {p.kind === "button" || p.kind === "list" ? <span className="me-1 text-[10px] uppercase text-slate-500">{p.kind === "button" ? t("tapped") : t("picked")}</span> : null}
         {body}
         <Time at={message.createdAt} />
       </div>
@@ -316,15 +320,16 @@ function CustomerBubble({ message }: { message: MessageView }) {
 }
 
 function BotBubble({ message, active, onSend, onOpenList }: { message: MessageView; active: boolean; onSend: (i: DemoInput) => Promise<void>; onOpenList: (i: Interactive) => void }) {
+  const t = useT();
   const p = message.payload as OutPayload;
   const i = p.interactive;
-  const body = p.type === "text" ? p.text?.body : i ? i.body.text : p.type === "template" ? templateText(p) : (p.image?.caption ?? "Image");
+  const body = p.type === "text" ? p.text?.body : i ? i.body.text : p.type === "template" ? templateText(p, t) : (p.image?.caption ?? t("Image"));
   return (
     <div className="flex justify-start">
       <div className="max-w-[85%] space-y-1">
         <div dir="auto" className="whitespace-pre-wrap rounded-lg rounded-tl-none bg-white px-3 py-1.5 text-sm text-slate-900 shadow-sm">
           {i?.header ? <div className="mb-0.5 font-semibold">{i.header.text}</div> : null}
-          {p.type === "template" ? <div className="mb-0.5 text-[10px] uppercase text-slate-400">template · {p.template?.name}</div> : null}
+          {p.type === "template" ? <div className="mb-0.5 text-[10px] uppercase text-slate-400">{t("template")} · {p.template?.name}</div> : null}
           {typeof body === "string" ? waFormat(body, message.id) : body}
           {i?.footer ? <div className="mt-0.5 text-xs text-slate-500">{i.footer.text}</div> : null}
           <Time at={message.createdAt} />
@@ -346,12 +351,12 @@ function BotBubble({ message, active, onSend, onOpenList }: { message: MessageVi
         ) : null}
         {i?.type === "list" ? (
           <button type="button" disabled={!active} onClick={() => onOpenList(i)} className="block w-full rounded-lg bg-white py-1.5 text-center text-sm font-medium text-[#00a5f4] shadow-sm hover:bg-slate-50 disabled:opacity-50">
-            ☰ {i.action.button ?? "Choose"}
+            ☰ {i.action.button ?? t("Choose")}
           </button>
         ) : null}
         {i?.type === "location_request_message" ? (
           <button type="button" disabled={!active} onClick={() => onSend({ kind: "location", ...DEMO_LOCATION })} className="block w-full rounded-lg bg-white py-1.5 text-center text-sm font-medium text-[#00a5f4] shadow-sm hover:bg-slate-50 disabled:opacity-50">
-            📍 Send location
+            📍 {t("Send location")}
           </button>
         ) : null}
       </div>
@@ -363,9 +368,9 @@ function Time({ at }: { at: string }) {
   return <span className="ms-2 align-bottom text-[10px] text-slate-400">{new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>;
 }
 
-function templateText(p: OutPayload): string {
+function templateText(p: OutPayload, t: (en: string, vars?: Record<string, string | number>) => string): string {
   const params = (p.template?.components ?? []).flatMap((c) => c.parameters ?? []).map((x) => x.text).filter(Boolean);
-  return params.length ? params.join(" · ") : `Template ${p.template?.name ?? ""}`;
+  return params.length ? params.join(" · ") : `${t("Template")} ${p.template?.name ?? ""}`;
 }
 
 function initials(name: string): string {

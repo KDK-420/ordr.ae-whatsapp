@@ -3,17 +3,20 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { ApiError, createResource, getCatalog, type LocalizedText, listResources, me, type Offering, type Resource, type ResourceInput, updateResource, WEEKDAYS, type Weekday, type WeeklyHours } from "@/lib/api";
 import { localized } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { teamWords } from "@/lib/vertical";
 
 const DAY_LABEL: Record<Weekday, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
+const TYPE_LABEL: Record<string, string> = { staff: "Staff", room: "Room", asset: "Chair / asset" };
 const inputCls = "w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand";
 
-function summarizeHours(hours: WeeklyHours): string {
-  const parts = WEEKDAYS.filter((d) => (hours[d] ?? []).length).map((d) => `${DAY_LABEL[d]} ${(hours[d] ?? []).map((r) => `${r.start}–${r.end}`).join(", ")}`);
-  return parts.length ? parts.join(" · ") : "No hours set";
+function summarizeHours(hours: WeeklyHours, t: (en: string) => string): string {
+  const parts = WEEKDAYS.filter((d) => (hours[d] ?? []).length).map((d) => `${t(DAY_LABEL[d])} ${(hours[d] ?? []).map((r) => `${r.start}–${r.end}`).join(", ")}`);
+  return parts.length ? parts.join(" · ") : t("No hours set");
 }
 
 export default function TeamPage() {
+  const t = useT();
   const [resources, setResources] = useState<Resource[]>([]);
   const [services, setServices] = useState<Offering[]>([]);
   const [editing, setEditing] = useState<Resource | "new" | null>(null);
@@ -28,7 +31,7 @@ export default function TeamPage() {
       setServices(c.offerings.filter((o) => o.type === "service"));
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load the team");
+      setError(err instanceof Error ? err.message : t("Could not load the team"));
     }
   }, []);
 
@@ -45,7 +48,7 @@ export default function TeamPage() {
       setResources((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
     } catch (err) {
       if (err instanceof ApiError && err.status === 403) setForbidden(true);
-      else setError(err instanceof Error ? err.message : "Update failed");
+      else setError(err instanceof Error ? err.message : t("Update failed"));
     }
   }
 
@@ -53,32 +56,32 @@ export default function TeamPage() {
     <div className="max-w-4xl">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold">{words.title}</h1>
-          <p className="mt-2 text-sm text-slate-600">{words.intro}</p>
+          <h1 className="text-xl font-semibold">{t(words.title)}</h1>
+          <p className="mt-2 text-sm text-slate-600">{t(words.intro)}</p>
         </div>
         <button type="button" onClick={() => setEditing("new")} className="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark">
-          Add
+          {t("Add")}
         </button>
       </div>
-      {forbidden ? <p className="mt-3 text-sm text-amber-700">Only owners can change the team.</p> : null}
+      {forbidden ? <p className="mt-3 text-sm text-amber-700">{t("Only owners can change the team.")}</p> : null}
       {error ? <p className="mt-3 text-sm text-red-600">{error}</p> : null}
 
       <div className="mt-6 overflow-hidden rounded-lg border border-slate-200 bg-white">
         <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+          <thead className="bg-slate-50 text-start text-xs uppercase tracking-wide text-slate-500">
             <tr>
-              <th className="px-4 py-2">Name</th>
-              <th className="px-4 py-2">Type</th>
-              <th className="px-4 py-2">Hours</th>
-              <th className="px-4 py-2">Services</th>
-              <th className="px-4 py-2">Active</th>
+              <th className="px-4 py-2">{t("Name")}</th>
+              <th className="px-4 py-2">{t("Type")}</th>
+              <th className="px-4 py-2">{t("Hours")}</th>
+              <th className="px-4 py-2">{t("Services")}</th>
+              <th className="px-4 py-2">{t("Active")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {resources.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
-                  {words.empty}
+                  {t(words.empty)}
                 </td>
               </tr>
             ) : null}
@@ -87,18 +90,18 @@ export default function TeamPage() {
                 <td className="px-4 py-3 font-medium">
                   {localized(r.name)}
                   {r.name.ar ? (
-                    <span className="ml-2 text-xs text-slate-400" dir="rtl">
+                    <span className="ms-2 text-xs text-slate-400" dir="rtl">
                       {r.name.ar}
                     </span>
                   ) : null}
                 </td>
-                <td className="px-4 py-3 capitalize">{r.type}</td>
-                <td className="px-4 py-3 text-xs text-slate-500">{summarizeHours(r.hours)}</td>
+                <td className="px-4 py-3">{t(TYPE_LABEL[r.type] ?? r.type)}</td>
+                <td className="px-4 py-3 text-xs text-slate-500">{summarizeHours(r.hours, t)}</td>
                 <td className="px-4 py-3 text-xs text-slate-500">
-                  {r.skills.length ? r.skills.map((id) => localized(services.find((s) => s.id === id)?.name ?? { en: id })).join(", ") : "All services"}
+                  {r.skills.length ? r.skills.map((id) => localized(services.find((s) => s.id === id)?.name ?? { en: id })).join(", ") : t("All services")}
                 </td>
                 <td className="px-4 py-3" onClick={(e) => e.stopPropagation()} onKeyDown={() => undefined}>
-                  <input type="checkbox" checked={r.isActive} onChange={() => void toggle(r)} aria-label="Active" />
+                  <input type="checkbox" checked={r.isActive} onChange={() => void toggle(r)} aria-label={t("Active")} />
                 </td>
               </tr>
             ))}
@@ -108,7 +111,7 @@ export default function TeamPage() {
 
       {editing ? (
         <ResourceDrawer
-          newTitle={words.newOne}
+          newTitle={t(words.newOne)}
           item={editing === "new" ? null : editing}
           services={services}
           onClose={() => setEditing(null)}
@@ -124,6 +127,7 @@ export default function TeamPage() {
 }
 
 function ResourceDrawer({ item, services, newTitle, onClose, onSaved, onForbidden }: { item: Resource | null; services: Offering[]; newTitle: string; onClose: () => void; onSaved: () => Promise<void>; onForbidden: () => void }) {
+  const t = useT();
   const [name, setName] = useState<LocalizedText>(item?.name ?? {});
   const [type, setType] = useState<Resource["type"]>(item?.type ?? "staff");
   const [hours, setHours] = useState<WeeklyHours>(item?.hours ?? {});
@@ -155,7 +159,7 @@ function ResourceDrawer({ item, services, newTitle, onClose, onSaved, onForbidde
       if (err instanceof ApiError && err.status === 403) {
         onForbidden();
         onClose();
-      } else setError(err instanceof Error ? err.message : "Could not save");
+      } else setError(err instanceof Error ? err.message : t("Could not save"));
     } finally {
       setBusy(false);
     }
@@ -165,43 +169,43 @@ function ResourceDrawer({ item, services, newTitle, onClose, onSaved, onForbidde
     <div className="fixed inset-0 z-20 flex justify-end bg-slate-900/30" onClick={onClose} onKeyDown={(e) => e.key === "Escape" && onClose()} role="presentation">
       <div className="h-full w-full max-w-lg overflow-y-auto bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()} onKeyDown={() => undefined} role="presentation">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{item ? "Edit" : newTitle}</h2>
-          <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-700" aria-label="Close">
+          <h2 className="text-lg font-semibold">{item ? t("Edit") : newTitle}</h2>
+          <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-700" aria-label={t("Close")}>
             ✕
           </button>
         </div>
         <form onSubmit={submit} className="space-y-5">
           <div className="grid grid-cols-2 gap-2">
             <label className="block text-sm font-medium">
-              Name (English)
+              {t("Name (English)")}
               <input required value={name.en ?? ""} onChange={(e) => setName({ ...name, en: e.target.value })} className={`${inputCls} mt-1`} />
             </label>
             <label className="block text-sm font-medium">
-              Name (Arabic)
+              {t("Name (Arabic)")}
               <input dir="rtl" value={name.ar ?? ""} onChange={(e) => setName({ ...name, ar: e.target.value })} className={`${inputCls} mt-1`} />
             </label>
           </div>
           <div className="grid grid-cols-3 gap-3">
             <label className="block text-sm font-medium">
-              Type
+              {t("Type")}
               <select value={type} onChange={(e) => setType(e.target.value as Resource["type"])} className={`${inputCls} mt-1`}>
-                <option value="staff">Staff</option>
-                <option value="room">Room</option>
-                <option value="asset">Chair / asset</option>
+                <option value="staff">{t("Staff")}</option>
+                <option value="room">{t("Room")}</option>
+                <option value="asset">{t("Chair / asset")}</option>
               </select>
             </label>
             <label className="block text-sm font-medium">
-              Order
+              {t("Order")}
               <input type="number" min={0} value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} className={`${inputCls} mt-1`} />
             </label>
             <label className="flex items-end gap-2 pb-2 text-sm">
-              <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} /> Bookable
+              <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} /> {t("Bookable")}
             </label>
           </div>
 
           <fieldset>
-            <legend className="text-sm font-medium">Weekly hours</legend>
-            <p className="text-xs text-slate-500">Untick a day to close it. "Anyone available" picks the first person in order who is free.</p>
+            <legend className="text-sm font-medium">{t("Weekly hours")}</legend>
+            <p className="text-xs text-slate-500">{t("Untick a day to close it. \"Anyone available\" picks the first person in order who is free.")}</p>
             <div className="mt-2 space-y-1.5">
               {WEEKDAYS.map((d) => {
                 const ranges = hours[d] ?? [];
@@ -211,10 +215,10 @@ function ResourceDrawer({ item, services, newTitle, onClose, onSaved, onForbidde
                   <div key={d} className="flex items-center gap-2 text-sm">
                     <label className="flex w-16 items-center gap-2">
                       <input type="checkbox" checked={open} onChange={(e) => setDay(d, e.target.checked ? [{ start: "10:00", end: "20:00" }] : null)} />
-                      {DAY_LABEL[d]}
+                      {t(DAY_LABEL[d])}
                     </label>
                     <input type="time" disabled={!open} value={first.start} onChange={(e) => setDay(d, [{ ...first, start: e.target.value }])} className="rounded-md border border-slate-300 px-2 py-1 text-sm disabled:opacity-40" />
-                    <span className="text-slate-400">to</span>
+                    <span className="text-slate-400">{t("to")}</span>
                     <input type="time" disabled={!open} value={first.end} onChange={(e) => setDay(d, [{ ...first, end: e.target.value }])} className="rounded-md border border-slate-300 px-2 py-1 text-sm disabled:opacity-40" />
                   </div>
                 );
@@ -223,23 +227,23 @@ function ResourceDrawer({ item, services, newTitle, onClose, onSaved, onForbidde
           </fieldset>
 
           <fieldset>
-            <legend className="text-sm font-medium">Services</legend>
-            <p className="text-xs text-slate-500">Leave everything unticked to offer every service.</p>
+            <legend className="text-sm font-medium">{t("Services")}</legend>
+            <p className="text-xs text-slate-500">{t("Leave everything unticked to offer every service.")}</p>
             <div className="mt-2 grid grid-cols-2 gap-1.5">
               {services.map((s) => (
                 <label key={s.id} className="flex items-center gap-2 text-sm">
                   <input type="checkbox" checked={skills.includes(s.id)} onChange={(e) => setSkills((prev) => (e.target.checked ? [...prev, s.id] : prev.filter((x) => x !== s.id)))} />
                   {localized(s.name)}
-                  {s.durationMinutes ? <span className="text-xs text-slate-400">{s.durationMinutes} min</span> : null}
+                  {s.durationMinutes ? <span className="text-xs text-slate-400">{t("{n} min", { n: s.durationMinutes })}</span> : null}
                 </label>
               ))}
-              {services.length === 0 ? <p className="text-xs text-slate-400">No services in the catalog yet.</p> : null}
+              {services.length === 0 ? <p className="text-xs text-slate-400">{t("No services in the catalog yet.")}</p> : null}
             </div>
           </fieldset>
 
           {error ? <p className="text-sm text-red-600">{error}</p> : null}
           <button type="submit" disabled={busy} className="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50">
-            {busy ? "Saving…" : "Save"}
+            {busy ? t("Saving…") : t("Save")}
           </button>
         </form>
       </div>

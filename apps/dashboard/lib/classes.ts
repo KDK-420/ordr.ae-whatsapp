@@ -1,5 +1,10 @@
 /** Client for the Classes screens: the weekly timetable, sessions, participants and passes. */
 import { call, type LocalizedText, type Offering, type Resource } from "./api";
+import { formatLocale } from "./format";
+
+/** Translator passed in by the screens (see lib/i18n.tsx); the default leaves the English text as it is. */
+type Translate = (en: string, vars?: Record<string, string | number>) => string;
+const plain: Translate = (en, vars) => en.replace(/\{(\w+)\}/g, (_, k) => String(vars?.[k] ?? ""));
 
 export interface ClassSchedule {
   id: string;
@@ -146,11 +151,11 @@ export const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"
 /** Weeks start on Monday on these screens. */
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
-export const ageLabel = (s: { minAge?: number; maxAge?: number }): string =>
-  s.minAge !== undefined && s.maxAge !== undefined ? `Ages ${s.minAge} to ${s.maxAge}` : s.minAge !== undefined ? `Ages ${s.minAge}+` : s.maxAge !== undefined ? `Up to age ${s.maxAge}` : "";
+export const ageLabel = (s: { minAge?: number; maxAge?: number }, t: Translate = plain): string =>
+  s.minAge !== undefined && s.maxAge !== undefined ? t("Ages {min} to {max}", { min: s.minAge, max: s.maxAge }) : s.minAge !== undefined ? t("Ages {min}+", { min: s.minAge }) : s.maxAge !== undefined ? t("Up to age {max}", { max: s.maxAge }) : "";
 
 /** "7 left of 10, until 1 Mar" or "Unlimited, until 31 Dec". */
-export function passLabel(p: ClassPass): string {
-  const until = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${p.validUntil}T12:00:00Z`));
-  return `${p.sessionsLeft === null ? "Unlimited" : `${p.sessionsLeft} left of ${p.sessionsTotal}`}, until ${until}`;
+export function passLabel(p: ClassPass, t: Translate = plain): string {
+  const until = new Intl.DateTimeFormat(formatLocale(), { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${p.validUntil}T12:00:00Z`));
+  return t("{left}, until {date}", { left: p.sessionsLeft === null ? t("Unlimited") : t("{left} left of {total}", { left: p.sessionsLeft, total: p.sessionsTotal ?? 0 }), date: until });
 }

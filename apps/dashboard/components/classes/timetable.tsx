@@ -4,12 +4,14 @@ import { type FormEvent, useState } from "react";
 import { createOffering, type Offering, updateOffering } from "@/lib/api";
 import { ageLabel, type ClassSchedule, createSchedule, DAY_NAMES, type Timetable, updateSchedule, WEEK_ORDER } from "@/lib/classes";
 import { localized, money } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { Drawer, Empty, errorText, Field, fromMinor, inputCls, primaryBtn, quietBtn, toMinor } from "./ui";
 
 type Editing = { kind: "class"; program: Offering | null } | { kind: "time"; program: Offering; slot: ClassSchedule | null };
 
 /** The weekly timetable: each class with its price, and the days and times it runs. Owners edit; staff read. */
 export function TimetableEditor({ timetable, owner, onChanged }: { timetable: Timetable; owner: boolean; onChanged: () => Promise<void> }) {
+  const t = useT();
   const [editing, setEditing] = useState<Editing | null>(null);
   const coachName = (id?: string) => (id ? localized(timetable.coaches.find((c) => c.id === id)?.name) : "");
   const done = async () => {
@@ -20,14 +22,14 @@ export function TimetableEditor({ timetable, owner, onChanged }: { timetable: Ti
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-2xl text-sm text-slate-600">Each class runs every week at the times below. Customers see these on WhatsApp and book a place in one session at a time.</p>
+        <p className="max-w-2xl text-sm text-slate-600">{t("Each class runs every week at the times below. Customers see these on WhatsApp and book a place in one session at a time.")}</p>
         {owner ? (
           <button type="button" onClick={() => setEditing({ kind: "class", program: null })} className={primaryBtn}>
-            New class
+            {t("New class")}
           </button>
         ) : null}
       </div>
-      {timetable.programs.length === 0 ? <Empty>No classes yet. {owner ? "Start with New class: its name and the price of one session." : "An owner can add them here."}</Empty> : null}
+      {timetable.programs.length === 0 ? <Empty>{t("No classes yet.")} {owner ? t("Start with New class: its name and the price of one session.") : t("An owner can add them here.")}</Empty> : null}
       {timetable.programs.map((p) => {
         const slots = timetable.schedules.filter((s) => s.offeringId === p.id).sort((a, b) => WEEK_ORDER.indexOf(a.weekday) - WEEK_ORDER.indexOf(b.weekday) || a.startTime.localeCompare(b.startTime));
         return (
@@ -36,41 +38,41 @@ export function TimetableEditor({ timetable, owner, onChanged }: { timetable: Ti
               <div className="min-w-0">
                 <h2 className="font-semibold">
                   {localized(p.name)}
-                  {p.isActive ? null : <span className="ms-2 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">Hidden</span>}
+                  {p.isActive ? null : <span className="ms-2 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">{t("Hidden")}</span>}
                 </h2>
                 <p className="text-sm text-slate-500">
-                  {money(p.priceMinor, p.currency)} per session{p.description ? ` · ${localized(p.description)}` : ""}
+                  {t("{amount} per session", { amount: money(p.priceMinor, p.currency) })}{p.description ? ` · ${localized(p.description)}` : ""}
                 </p>
               </div>
               {owner ? (
                 <div className="flex gap-2">
                   <button type="button" onClick={() => setEditing({ kind: "class", program: p })} className={quietBtn}>
-                    Edit class
+                    {t("Edit class")}
                   </button>
                   <button type="button" onClick={() => setEditing({ kind: "time", program: p, slot: null })} className={quietBtn}>
-                    Add a time
+                    {t("Add a time")}
                   </button>
                 </div>
               ) : null}
             </div>
             {slots.length === 0 ? (
-              <p className="px-4 py-4 text-sm text-slate-500">No weekly times yet, so customers cannot book this class.</p>
+              <p className="px-4 py-4 text-sm text-slate-500">{t("No weekly times yet, so customers cannot book this class.")}</p>
             ) : (
               <ul className="divide-y divide-slate-100">
                 {slots.map((s) => (
                   <li key={s.id} className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5 text-sm ${s.isActive ? "" : "text-slate-400"}`}>
                     <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-                      <span className="w-24 font-medium">{DAY_NAMES[s.weekday]}</span>
+                      <span className="w-24 font-medium">{t(DAY_NAMES[s.weekday]!)}</span>
                       <span className="tabular-nums">
-                        {s.startTime}, {s.durationMinutes} min
+                        {s.startTime}, {t("{n} min", { n: s.durationMinutes })}
                       </span>
-                      <span className="text-slate-500">{[`${s.capacity} places`, ageLabel(s), s.level, coachName(s.resourceId)].filter(Boolean).join(" · ")}</span>
-                      {s.isActive ? null : <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">Paused</span>}
-                      {s.endsOn ? <span className="text-xs text-slate-400">until {s.endsOn}</span> : null}
+                      <span className="text-slate-500">{[t("{n} places", { n: s.capacity }), ageLabel(s, t), s.level, coachName(s.resourceId)].filter(Boolean).join(" · ")}</span>
+                      {s.isActive ? null : <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">{t("Paused")}</span>}
+                      {s.endsOn ? <span className="text-xs text-slate-400">{t("until {date}", { date: s.endsOn })}</span> : null}
                     </div>
                     {owner ? (
                       <button type="button" onClick={() => setEditing({ kind: "time", program: p, slot: s })} className="text-sm text-slate-600 underline-offset-2 hover:underline">
-                        Edit
+                        {t("Edit")}
                       </button>
                     ) : null}
                   </li>
@@ -87,6 +89,7 @@ export function TimetableEditor({ timetable, owner, onChanged }: { timetable: Ti
 }
 
 function ClassForm({ program, currency, onClose, onSaved }: { program: Offering | null; currency: string; onClose: () => void; onSaved: () => Promise<void> }) {
+  const t = useT();
   const [en, setEn] = useState(program?.name.en ?? "");
   const [ar, setAr] = useState(program?.name.ar ?? "");
   const [about, setAbout] = useState(program?.description?.en ?? "");
@@ -108,46 +111,46 @@ function ClassForm({ program, currency, onClose, onSaved }: { program: Offering 
       else await createOffering({ ...fields, type: "class" });
       await onSaved();
     } catch (err) {
-      setError(errorText(err, "Could not save the class"));
+      setError(errorText(err, t("Could not save the class")));
       setBusy(false);
     }
   }
 
   return (
-    <Drawer title={program ? "Edit class" : "New class"} subtitle="What customers see when they ask about your classes" onClose={onClose}>
+    <Drawer title={program ? t("Edit class") : t("New class")} subtitle={t("What customers see when they ask about your classes")} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
-        <Field label="Name">
+        <Field label={t("Name")}>
           <input required minLength={2} maxLength={80} value={en} onChange={(e) => setEn(e.target.value)} placeholder="Kids Foil Beginners" className={inputCls} />
         </Field>
-        <Field label="Name in Arabic" hint="Shown to customers who write in Arabic. Leave empty to use the English name.">
+        <Field label={t("Name in Arabic")} hint={t("Shown to customers who write in Arabic. Leave empty to use the English name.")}>
           <input dir="rtl" maxLength={80} value={ar} onChange={(e) => setAr(e.target.value)} className={inputCls} />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label={`Price of one session (${currency})`} hint="Paid at the academy when there is no pass.">
+          <Field label={t("Price of one session ({currency})", { currency })} hint={t("Paid at the academy when there is no pass.")}>
             <input required type="number" min={0} step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} className={inputCls} />
           </Field>
-          <Field label="Usual length (min)" hint="Each weekly time can differ.">
+          <Field label={t("Usual length (min)")} hint={t("Each weekly time can differ.")}>
             <input required type="number" min={10} max={480} step={5} value={duration} onChange={(e) => setDuration(e.target.value)} className={inputCls} />
           </Field>
         </div>
-        <Field label="Short description">
-          <textarea rows={2} maxLength={300} value={about} onChange={(e) => setAbout(e.target.value)} placeholder="Footwork, games and first bouts for children new to fencing." className={inputCls} />
+        <Field label={t("Short description")}>
+          <textarea rows={2} maxLength={300} value={about} onChange={(e) => setAbout(e.target.value)} placeholder={t("Footwork, games and first bouts for children new to fencing.")} className={inputCls} />
         </Field>
-        <Field label="Description in Arabic">
+        <Field label={t("Description in Arabic")}>
           <textarea dir="rtl" rows={2} maxLength={300} value={aboutAr} onChange={(e) => setAboutAr(e.target.value)} className={inputCls} />
         </Field>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
-          Customers can see and book this class
+          {t("Customers can see and book this class")}
         </label>
-        {program && !isActive ? <p className="text-xs text-amber-700">A hidden class still runs for the people already booked, and staff can still add people. To stop a class and tell the families, pause its times instead.</p> : null}
+        {program && !isActive ? <p className="text-xs text-amber-700">{t("A hidden class still runs for the people already booked, and staff can still add people. To stop a class and tell the families, pause its times instead.")}</p> : null}
         {error ? <p className="text-sm text-red-600">{error}</p> : null}
         <div className="flex gap-2">
           <button type="submit" disabled={busy} className={primaryBtn}>
-            {busy ? "Saving…" : "Save"}
+            {busy ? t("Saving…") : t("Save")}
           </button>
           <button type="button" onClick={onClose} className={quietBtn}>
-            Cancel
+            {t("Cancel")}
           </button>
         </div>
       </form>
@@ -156,6 +159,7 @@ function ClassForm({ program, currency, onClose, onSaved }: { program: Offering 
 }
 
 function TimeForm({ program, slot, timetable, onClose, onSaved }: { program: Offering; slot: ClassSchedule | null; timetable: Timetable; onClose: () => void; onSaved: () => Promise<void> }) {
+  const t = useT();
   const [weekday, setWeekday] = useState(String(slot?.weekday ?? 1));
   const [startTime, setStartTime] = useState(slot?.startTime ?? "17:00");
   const [duration, setDuration] = useState(String(slot?.durationMinutes ?? program.durationMinutes ?? 60));
@@ -183,37 +187,37 @@ function TimeForm({ program, slot, timetable, onClose, onSaved }: { program: Off
       }
       await onSaved();
     } catch (err) {
-      setError(errorText(err, "Could not save this time"));
+      setError(errorText(err, t("Could not save this time")));
       setBusy(false);
     }
   }
 
   return (
-    <Drawer title={slot ? "Edit weekly time" : "Add a weekly time"} subtitle={localized(program.name)} onClose={onClose}>
+    <Drawer title={slot ? t("Edit weekly time") : t("Add a weekly time")} subtitle={localized(program.name)} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Day">
+          <Field label={t("Day")}>
             <select value={weekday} onChange={(e) => setWeekday(e.target.value)} className={inputCls}>
               {WEEK_ORDER.map((d) => (
                 <option key={d} value={d}>
-                  {DAY_NAMES[d]}
+                  {t(DAY_NAMES[d]!)}
                 </option>
               ))}
             </select>
           </Field>
-          <Field label="Starts at">
+          <Field label={t("Starts at")}>
             <input required type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className={inputCls} />
           </Field>
-          <Field label="Length (min)">
+          <Field label={t("Length (min)")}>
             <input required type="number" min={10} max={480} step={5} value={duration} onChange={(e) => setDuration(e.target.value)} className={inputCls} />
           </Field>
-          <Field label="Places">
+          <Field label={t("Places")}>
             <input required type="number" min={1} max={500} value={capacity} onChange={(e) => setCapacity(e.target.value)} className={inputCls} />
           </Field>
         </div>
-        <Field label="Coach" hint="While the class runs, this coach is not offered for private lessons.">
+        <Field label={t("Coach")} hint={t("While the class runs, this coach is not offered for private lessons.")}>
           <select value={coach} onChange={(e) => setCoach(e.target.value)} className={inputCls}>
-            <option value="">No coach set</option>
+            <option value="">{t("No coach set")}</option>
             {timetable.coaches
               .filter((c) => c.isActive || c.id === coach)
               .map((c) => (
@@ -224,32 +228,32 @@ function TimeForm({ program, slot, timetable, onClose, onSaved }: { program: Off
           </select>
         </Field>
         <div className="grid grid-cols-3 gap-3">
-          <Field label="Youngest age">
-            <input type="number" min={0} max={120} value={minAge} onChange={(e) => setMinAge(e.target.value)} placeholder="Any" className={inputCls} />
+          <Field label={t("Youngest age")}>
+            <input type="number" min={0} max={120} value={minAge} onChange={(e) => setMinAge(e.target.value)} placeholder={t("Any")} className={inputCls} />
           </Field>
-          <Field label="Oldest age">
-            <input type="number" min={0} max={120} value={maxAge} onChange={(e) => setMaxAge(e.target.value)} placeholder="Any" className={inputCls} />
+          <Field label={t("Oldest age")}>
+            <input type="number" min={0} max={120} value={maxAge} onChange={(e) => setMaxAge(e.target.value)} placeholder={t("Any")} className={inputCls} />
           </Field>
-          <Field label="Level">
-            <input maxLength={60} value={level} onChange={(e) => setLevel(e.target.value)} placeholder="Beginner" className={inputCls} />
+          <Field label={t("Level")}>
+            <input maxLength={60} value={level} onChange={(e) => setLevel(e.target.value)} placeholder={t("Beginner")} className={inputCls} />
           </Field>
         </div>
-        <p className="-mt-2 text-xs text-slate-500">Customers booking on WhatsApp are held to the age group. Staff can add anyone.</p>
-        <Field label="Last date" hint="Leave empty for a class that runs every week with no end.">
+        <p className="-mt-2 text-xs text-slate-500">{t("Customers booking on WhatsApp are held to the age group. Staff can add anyone.")}</p>
+        <Field label={t("Last date")} hint={t("Leave empty for a class that runs every week with no end.")}>
           <input type="date" value={endsOn} onChange={(e) => setEndsOn(e.target.value)} className={inputCls} />
         </Field>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
-          Running: customers can book this time
+          {t("Running: customers can book this time")}
         </label>
-        {slot && !isActive ? <p className="text-xs text-amber-700">Pausing hides the coming sessions. Anyone already booked or waiting is told on WhatsApp that their session is cancelled, and gets the session back on their pass.</p> : null}
+        {slot && !isActive ? <p className="text-xs text-amber-700">{t("Pausing hides the coming sessions. Anyone already booked or waiting is told on WhatsApp that their session is cancelled, and gets the session back on their pass.")}</p> : null}
         {error ? <p className="text-sm text-red-600">{error}</p> : null}
         <div className="flex gap-2">
           <button type="submit" disabled={busy} className={primaryBtn}>
-            {busy ? "Saving…" : "Save"}
+            {busy ? t("Saving…") : t("Save")}
           </button>
           <button type="button" onClick={onClose} className={quietBtn}>
-            Cancel
+            {t("Cancel")}
           </button>
         </div>
       </form>

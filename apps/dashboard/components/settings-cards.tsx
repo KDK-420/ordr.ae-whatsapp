@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PushToggle } from "@/components/push-toggle";
 import { me, type Me } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import { teamWords } from "@/lib/vertical";
 
 /** `module` shows a card only to businesses whose type has that part of the dashboard. */
@@ -23,6 +24,7 @@ function sections(tenant: Me["tenant"]): Array<{ href: string; title: string; bo
 
 /** The Settings front page. Cards follow the kind of business, so a coffee shop is not offered resorts. */
 export function SettingsCards() {
+  const t = useT();
   const [session, setSession] = useState<Me | null>(null);
   useEffect(() => {
     me()
@@ -34,15 +36,15 @@ export function SettingsCards() {
   const shown = sections(session?.tenant ?? null).filter((s) => !s.module || modules.includes(s.module));
   return (
     <div>
-      <h1 className="mb-4 text-xl font-semibold">Settings</h1>
+      <h1 className="mb-4 text-xl font-semibold">{t("Settings")}</h1>
       <div className="mb-4 max-w-2xl">
         <PushToggle />
       </div>
       <div className="grid gap-4 md:grid-cols-3">
         {shown.map((s) => (
           <Link key={s.href} href={s.href} className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm transition hover:border-slate-300">
-            <h2 className="font-semibold">{s.title}</h2>
-            <p className="mt-2 text-sm text-slate-600">{s.body}</p>
+            <h2 className="font-semibold">{t(s.title)}</h2>
+            <p className="mt-2 text-sm text-slate-600">{t(s.body)}</p>
           </Link>
         ))}
       </div>
