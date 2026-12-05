@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, listOrders, type OrderView, type StateMachine, transitionOrder } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import { age, dayOf, DESTRUCTIVE_EVENTS, EVENT_LABEL, FULFILLMENT_LABEL, label, money, STATUS_LABEL } from "@/lib/format";
 
 /** "Thu 24 Dec → Sun 27 Dec · 3 nights · 2 guests · Palm Lagoon" for a stay, in the tenant's zone. */
-function stayLine(order: OrderView, tz = "Asia/Dubai"): string | null {
+function stayLine(order: OrderView, t: (en: string, v?: Record<string, string | number>) => string, tz = "Asia/Dubai"): string | null {
   if (order.kind !== "stay" || !order.scheduledAt || !order.checkOutAt) return null;
   const nights = Math.max(1, Math.round((Date.parse(order.checkOutAt) - Date.parse(order.scheduledAt)) / 86_400_000));
-  return [`${dayOf(order.scheduledAt, tz)} → ${dayOf(order.checkOutAt, tz)}`, `${nights} night${nights === 1 ? "" : "s"}`, order.guests ? `${order.guests} guest${order.guests === 1 ? "" : "s"}` : null, order.propertyName ?? null].filter(Boolean).join(" · ");
+  return [`${dayOf(order.scheduledAt, tz)} → ${dayOf(order.checkOutAt, tz)}`, t(nights === 1 ? "{n} night" : "{n} nights", { n: nights }), order.guests ? t(order.guests === 1 ? "{n} guest" : "{n} guests", { n: order.guests }) : null, order.propertyName ?? null].filter(Boolean).join(" · ");
 }
 
 const POLL_MS = 8000;
@@ -42,6 +43,7 @@ function columnsFor(states: StateMachine | null): Column[] {
 }
 
 export function OrdersBoard() {
+  const t = useT();
   const [orders, setOrders] = useState<OrderView[]>([]);
   const [states, setStates] = useState<StateMachine | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -57,7 +59,7 @@ export function OrdersBoard() {
       setStates(data.states);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load orders");
+      setError(err instanceof Error ? err.message : t("Could not load orders"));
     } finally {
       setLoaded(true);
     }
@@ -74,14 +76,14 @@ export function OrdersBoard() {
   }, [refresh]);
 
   async function apply(order: OrderView, event: string) {
-    if (DESTRUCTIVE_EVENTS.has(event) && !window.confirm(`${label(EVENT_LABEL, event)} order #${order.number}?`)) return;
+    if (DESTRUCTIVE_EVENTS.has(event) && !window.confirm(t("{action} order #{n}?", { action: t(label(EVENT_LABEL, event)), n: order.number }))) return;
     setBusy(`${order.id}:${event}`);
     try {
       const updated = await transitionOrder(order.id, event);
       setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) await refresh();
-      else setError(err instanceof Error ? err.message : "Action failed");
+      else setError(err instanceof Error ? err.message : t("Action failed"));
     } finally {
       setBusy(null);
     }
@@ -101,9 +103,9 @@ export function OrdersBoard() {
   return (
     <div>
       <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Orders</h1>
+        <h1 className="text-xl font-semibold">{t("Orders")}</h1>
         <div className="text-sm text-slate-500">
-          {error ? <span className="text-red-600">{error}</span> : loaded ? `Refreshes every ${POLL_MS / 1000}s` : "Loading…"}
+          {error ? <span className="text-red-600">{error}</span> : loaded ? t("Refreshes every {n}s", { n: POLL_MS / 1000 }) : t("Loading…")}
         </div>
       </div>
 
@@ -111,11 +113,11 @@ export function OrdersBoard() {
         {columns.map((col) => (
           <section key={col.key} className="rounded-lg bg-slate-100 p-3">
             <h2 className="mb-3 flex items-center justify-between text-sm font-semibold text-slate-700">
-              {col.title}
+              {t(col.title)}
               <span className="rounded-full bg-white px-2 py-0.5 text-xs text-slate-500">{col.orders.length}</span>
             </h2>
             <div className="space-y-3">
-              {col.orders.length === 0 ? <p className="py-6 text-center text-xs text-slate-400">Nothing here</p> : null}
+              {col.orders.length === 0 ? <p className="py-6 text-center text-xs text-slate-400">{t("Nothing here")}</p> : null}
               {col.orders.map((o) => (
                 <OrderCard key={o.id} order={o} busy={busy} onAction={apply} onOpen={() => setSelected(o.id)} />
               ))}
@@ -130,6 +132,7 @@ export function OrdersBoard() {
 }
 
 function ActionButtons({ order, busy, onAction, size = "sm" }: { order: OrderView; busy: string | null; onAction: (o: OrderView, e: string) => void; size?: "sm" | "md" }) {
+  const t = useT();
   if (order.allowedEvents.length === 0) return null;
   const pad = size === "sm" ? "px-2.5 py-1 text-xs" : "px-4 py-2 text-sm";
   return (
@@ -152,7 +155,7 @@ function ActionButtons({ order, busy, onAction, size = "sm" }: { order: OrderVie
                 : `rounded-md bg-brand font-semibold text-white hover:bg-brand-dark disabled:opacity-50 ${pad}`
             }
           >
-            {isBusy ? "…" : label(EVENT_LABEL, event)}
+            {isBusy ? "…" : t(label(EVENT_LABEL, event))}
           </button>
         );
       })}
@@ -161,6 +164,7 @@ function ActionButtons({ order, busy, onAction, size = "sm" }: { order: OrderVie
 }
 
 function OrderCard({ order, busy, onAction, onOpen }: { order: OrderView; busy: string | null; onAction: (o: OrderView, e: string) => void; onOpen: () => void }) {
+  const t = useT();
   const summary = order.items.map((i) => `${i.quantity}× ${i.title}`).join(", ");
   return (
     <article
@@ -169,17 +173,17 @@ function OrderCard({ order, busy, onAction, onOpen }: { order: OrderView; busy: 
     >
       <div className="flex items-baseline justify-between">
         <span className="font-semibold">#{order.number}</span>
-        <span className="text-xs text-slate-500">{age(order.createdAt)}</span>
+        <span className="text-xs text-slate-500">{age(order.createdAt, Date.now(), t)}</span>
       </div>
-      <div className="mt-1 text-sm">{order.customer?.name || order.customer?.waId || "Customer"}</div>
+      <div className="mt-1 text-sm">{order.customer?.name || order.customer?.waId || t("Customer")}</div>
       <div className="mt-1 line-clamp-2 text-xs text-slate-600">{summary}</div>
-      {stayLine(order) ? <div className="mt-1 text-xs font-medium text-slate-700">{stayLine(order)}</div> : null}
+      {stayLine(order, t) ? <div className="mt-1 text-xs font-medium text-slate-700">{stayLine(order, t)}</div> : null}
       <div className="mt-2 flex items-center justify-between text-xs">
-        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">{label(FULFILLMENT_LABEL, order.fulfillmentType)}</span>
+        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">{t(label(FULFILLMENT_LABEL, order.fulfillmentType))}</span>
         <span className="font-medium">{money(order.totalMinor, order.currency)}</span>
       </div>
       {order.isTerminal ? (
-        <div className="mt-2 text-xs text-slate-500">{label(STATUS_LABEL, order.status)}</div>
+        <div className="mt-2 text-xs text-slate-500">{t(label(STATUS_LABEL, order.status))}</div>
       ) : (
         <div className="mt-3">
           <ActionButtons order={order} busy={busy} onAction={onAction} />
@@ -190,6 +194,7 @@ function OrderCard({ order, busy, onAction, onOpen }: { order: OrderView; busy: 
 }
 
 function OrderDetail({ order, states, busy, onAction, onClose }: { order: OrderView; states: StateMachine | null; busy: string | null; onAction: (o: OrderView, e: string) => void; onClose: () => void }) {
+  const t = useT();
   const loc = order.deliveryLocation;
   const mapLink = loc ? `https://maps.google.com/?q=${loc.latitude},${loc.longitude}` : null;
   const waLink = order.customer?.waId ? `https://wa.me/${order.customer.waId}` : null;
@@ -199,20 +204,20 @@ function OrderDetail({ order, states, busy, onAction, onClose }: { order: OrderV
       <aside className="h-full w-full max-w-md overflow-y-auto bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between">
           <div>
-            <h2 className="text-lg font-semibold">Order #{order.number}</h2>
+            <h2 className="text-lg font-semibold">{t("Order #{n}", { n: order.number })}</h2>
             <p className="text-sm text-slate-500">
-              {label(STATUS_LABEL, order.status)} · {label(FULFILLMENT_LABEL, order.fulfillmentType)} · {age(order.createdAt)} ago
+              {t(label(STATUS_LABEL, order.status))} · {t(label(FULFILLMENT_LABEL, order.fulfillmentType))} · {t("{age} ago", { age: age(order.createdAt, Date.now(), t) })}
             </p>
           </div>
-          <button type="button" onClick={onClose} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
+          <button type="button" onClick={onClose} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label={t("Close")}>
             ✕
           </button>
         </div>
 
         <section className="mt-6">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Customer</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("Customer")}</h3>
           <p className="mt-1 text-sm">
-            {order.customer?.name || "Unknown name"}
+            {order.customer?.name || t("Unknown name")}
             {order.customer?.waId ? (
               <>
                 {" · "}
@@ -224,15 +229,15 @@ function OrderDetail({ order, states, busy, onAction, onClose }: { order: OrderV
           </p>
         </section>
 
-        {stayLine(order) ? (
+        {stayLine(order, t) ? (
           <section className="mt-6">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Stay</h3>
-            <p className="mt-1 text-sm">{stayLine(order)}</p>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("Stay")}</h3>
+            <p className="mt-1 text-sm">{stayLine(order, t)}</p>
           </section>
         ) : null}
 
         <section className="mt-6">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Items</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("Items")}</h3>
           <ul className="mt-2 divide-y divide-slate-100 text-sm">
             {order.items.map((item, idx) => (
               <li key={idx} className="flex justify-between py-2">
@@ -241,24 +246,24 @@ function OrderDetail({ order, states, busy, onAction, onClose }: { order: OrderV
                     {item.quantity}× {item.title}
                   </div>
                   {item.modifiers.length ? <div className="text-xs text-slate-500">{item.modifiers.map((m) => m.title).join(", ")}</div> : null}
-                  {item.notes ? <div className="text-xs text-slate-500">Note: {item.notes}</div> : null}
+                  {item.notes ? <div className="text-xs text-slate-500">{t("Note: {note}", { note: item.notes })}</div> : null}
                 </div>
                 <div className="whitespace-nowrap">{money(item.lineTotalMinor, order.currency)}</div>
               </li>
             ))}
           </ul>
           <dl className="mt-3 space-y-1 text-sm">
-            <Row k="Subtotal" v={money(order.subtotalMinor, order.currency)} />
-            {order.deliveryFeeMinor ? <Row k="Delivery" v={money(order.deliveryFeeMinor, order.currency)} /> : null}
-            {order.vatMinor ? <Row k="VAT" v={money(order.vatMinor, order.currency)} /> : null}
-            <Row k="Total" v={money(order.totalMinor, order.currency)} strong />
-            <Row k="Payment" v={`${order.paymentMethod ?? "cash"} · ${order.paymentStatus}`} />
+            <Row k={t("Subtotal")} v={money(order.subtotalMinor, order.currency)} />
+            {order.deliveryFeeMinor ? <Row k={t("Delivery")} v={money(order.deliveryFeeMinor, order.currency)} /> : null}
+            {order.vatMinor ? <Row k={t("VAT")} v={money(order.vatMinor, order.currency)} /> : null}
+            <Row k={t("Total")} v={money(order.totalMinor, order.currency)} strong />
+            <Row k={t("Payment")} v={`${t(order.paymentMethod ?? "cash")} · ${t(label(STATUS_LABEL, order.paymentStatus))}`} />
           </dl>
         </section>
 
         {loc || order.notes ? (
           <section className="mt-6">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{order.kind === "stay" ? "Guest notes" : "Delivery"}</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t(order.kind === "stay" ? "Guest notes" : "Delivery")}</h3>
             {loc ? (
               <p className="mt-1 text-sm">
                 {loc.address || loc.name || `${loc.latitude.toFixed(5)}, ${loc.longitude.toFixed(5)}`}
@@ -266,19 +271,19 @@ function OrderDetail({ order, states, busy, onAction, onClose }: { order: OrderV
                   <>
                     {" · "}
                     <a href={mapLink} target="_blank" rel="noreferrer" className="text-brand underline">
-                      Open map
+                      {t("Open map")}
                     </a>
                   </>
                 ) : null}
               </p>
             ) : null}
-            {loc?.notes || order.notes ? <p className="mt-1 text-sm text-slate-600">Note: {loc?.notes || order.notes}</p> : null}
+            {loc?.notes || order.notes ? <p className="mt-1 text-sm text-slate-600">{t("Note: {note}", { note: loc?.notes || order.notes || "" })}</p> : null}
           </section>
         ) : null}
 
         <section className="mt-8">
           <ActionButtons order={order} busy={busy} onAction={onAction} size="md" />
-          {order.isTerminal ? <p className="text-sm text-slate-500">This order is {label(STATUS_LABEL, order.status).toLowerCase()}.</p> : null}
+          {order.isTerminal ? <p className="text-sm text-slate-500">{t("This order is {status}.", { status: t(label(STATUS_LABEL, order.status)).toLowerCase() })}</p> : null}
         </section>
       </aside>
     </div>

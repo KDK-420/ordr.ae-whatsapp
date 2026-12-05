@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, listBookings, me, type OrderView, type Resource, type StateMachine, transitionOrder } from "@/lib/api";
 import { listSessions, type SessionView } from "@/lib/classes";
+import { useT } from "@/lib/i18n";
 import { teamWords } from "@/lib/vertical";
-import { DESTRUCTIVE_EVENTS, EVENT_LABEL, label, localized, money, STATUS_LABEL, timeOf } from "@/lib/format";
+import { DESTRUCTIVE_EVENTS, EVENT_LABEL, formatLocale, label, localized, money, STATUS_LABEL, timeOf } from "@/lib/format";
 
 const POLL_MS = 15000;
 /** Hours shown on the day grid; bookings outside still render, clamped to the edge. */
@@ -51,6 +52,7 @@ function shiftDay(key: string, days: number): string {
 }
 
 export function Calendar() {
+  const t = useT();
   const [timeZone, setTimeZone] = useState<string>("Asia/Dubai");
   const [day, setDay] = useState<string | null>(null);
   const [bookings, setBookings] = useState<OrderView[]>([]);
@@ -89,7 +91,7 @@ export function Calendar() {
       if (hasClasses) setSessions((await listSessions(day, day).catch(() => ({ sessions: [] }))).sessions.filter((x) => !x.cancelled));
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load bookings");
+      setError(err instanceof Error ? err.message : t("Could not load bookings"));
     } finally {
       setLoaded(true);
     }
@@ -108,7 +110,7 @@ export function Calendar() {
       const updated = await transitionOrder(order.id, event);
       setBookings((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not update the booking");
+      setError(err instanceof ApiError ? err.message : t("Could not update the booking"));
     } finally {
       setBusy(null);
     }
@@ -128,23 +130,23 @@ export function Calendar() {
   const gridHeight = (DAY_END - DAY_START) * 60 * PX_PER_MIN;
   const current = selected ? bookings.find((b) => b.id === selected) ?? null : null;
   const today = dateKey(new Date(), timeZone);
-  const title = day ? new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`)) : "";
+  const title = day ? new Intl.DateTimeFormat(formatLocale(), { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`)) : "";
 
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <h1 className="text-xl font-semibold">Calendar</h1>
+          <h1 className="text-xl font-semibold">{t("Calendar")}</h1>
           <span className="text-sm text-slate-500">{timeZone}</span>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => day && setDay(shiftDay(day, -1))} className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:border-slate-400" aria-label="Previous day">
+          <button type="button" onClick={() => day && setDay(shiftDay(day, -1))} className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:border-slate-400" aria-label={t("Previous day")}>
             ‹
           </button>
           <button type="button" onClick={() => setDay(today)} className={`rounded-md border px-3 py-1.5 text-sm ${day === today ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 hover:border-slate-400"}`}>
-            Today
+            {t("Today")}
           </button>
-          <button type="button" onClick={() => day && setDay(shiftDay(day, 1))} className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:border-slate-400" aria-label="Next day">
+          <button type="button" onClick={() => day && setDay(shiftDay(day, 1))} className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:border-slate-400" aria-label={t("Next day")}>
             ›
           </button>
           <input type="date" value={day ?? ""} onChange={(e) => e.target.value && setDay(e.target.value)} className="rounded-md border border-slate-300 px-2 py-1.5 text-sm" />
@@ -152,31 +154,31 @@ export function Calendar() {
       </div>
       <div className="mb-3 flex items-center justify-between text-sm">
         <span className="font-medium">{title}</span>
-        <span className="text-slate-500">{error ? <span className="text-red-600">{error}</span> : loaded ? `${bookings.length} booking${bookings.length === 1 ? "" : "s"}${hasClasses ? ` · ${places} class place${places === 1 ? "" : "s"}` : ""}` : "Loading…"}</span>
+        <span className="text-slate-500">{error ? <span className="text-red-600">{error}</span> : loaded ? [t(bookings.length === 1 ? "{n} booking" : "{n} bookings", { n: bookings.length }), hasClasses ? t(places === 1 ? "{n} class place" : "{n} class places", { n: places }) : null].filter(Boolean).join(" · ") : t("Loading…")}</span>
       </div>
 
       {loaded && resources.length === 0 ? (
         <p className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-500">
-          {emptyHint}
+          {t(emptyHint)}
         </p>
       ) : null}
 
       <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <div className="flex min-w-max">
-          <div className="sticky left-0 z-10 w-14 shrink-0 border-r border-slate-200 bg-white">
+        <div className="flex w-full min-w-max">
+          <div className="sticky start-0 z-10 w-14 shrink-0 border-e border-slate-200 bg-white">
             <div className="h-10 border-b border-slate-200" />
             <div className="relative" style={{ height: gridHeight }}>
               {hours.map((h) => (
-                <div key={h} className="absolute right-2 -translate-y-1/2 text-[11px] text-slate-400" style={{ top: (h - DAY_START) * 60 * PX_PER_MIN }}>
+                <div key={h} className="absolute end-2 -translate-y-1/2 text-[11px] text-slate-400" style={{ top: (h - DAY_START) * 60 * PX_PER_MIN }}>
                   {String(h).padStart(2, "0")}:00
                 </div>
               ))}
             </div>
           </div>
           {columns.map((col) => (
-            <div key={col.resource?.id ?? "unassigned"} className="w-56 shrink-0 border-r border-slate-100 last:border-r-0">
+            <div key={col.resource?.id ?? "unassigned"} className="w-56 min-w-56 flex-1 border-e border-slate-100 last:border-e-0">
               <div className={`flex h-10 items-center justify-between border-b border-slate-200 px-3 text-sm font-medium ${col.resource && !col.resource.isActive ? "text-slate-400" : ""}`}>
-                <span className="truncate">{col.resource ? localized(col.resource.name) : "Unassigned"}</span>
+                <span className="truncate">{col.resource ? localized(col.resource.name) : t("Unassigned")}</span>
                 <span className="text-xs font-normal text-slate-400">{col.bookings.length}</span>
               </div>
               <div className="relative" style={{ height: gridHeight }}>
@@ -193,15 +195,15 @@ export function Calendar() {
                       <Link
                         key={x.key}
                         href={`/classes?session=${encodeURIComponent(x.key)}`}
-                        title="Group class: open the list of participants"
-                        className="absolute inset-x-1 overflow-hidden rounded-md border border-dashed border-violet-300 bg-violet-50 px-2 py-1 text-left text-xs text-violet-900"
+                        title={t("Group class: open the list of participants")}
+                        className="absolute inset-x-1 overflow-hidden rounded-md border border-dashed border-violet-300 bg-violet-50 px-2 py-1 text-start text-xs text-violet-900"
                         style={{ top: Math.max(0, (startMin - DAY_START * 60) * PX_PER_MIN), height: Math.max(22, minutes * PX_PER_MIN - 2) }}
                       >
                         <div className="truncate font-medium">
                           {timeOf(x.startAt, timeZone)} {localized(x.program.name)}
                         </div>
                         <div className="truncate">
-                          Class · {x.booked} of {x.capacity} booked{x.waitlisted ? ` · ${x.waitlisted} waiting` : ""}
+                          {t("Class · {booked} of {capacity} booked", { booked: x.booked, capacity: x.capacity })}{x.waitlisted ? ` · ${t("{n} waiting", { n: x.waitlisted })}` : ""}
                         </div>
                       </Link>
                     );
@@ -215,13 +217,13 @@ export function Calendar() {
                       key={b.id}
                       type="button"
                       onClick={() => setSelected(b.id)}
-                      className={`absolute inset-x-1 overflow-hidden rounded-md border px-2 py-1 text-left text-xs shadow-sm ${STATUS_STYLE[b.status] ?? "border-slate-300 bg-white"} ${selected === b.id ? "ring-2 ring-slate-900" : ""}`}
+                      className={`absolute inset-x-1 overflow-hidden rounded-md border px-2 py-1 text-start text-xs shadow-sm ${STATUS_STYLE[b.status] ?? "border-slate-300 bg-white"} ${selected === b.id ? "ring-2 ring-slate-900" : ""}`}
                       style={{ top, height }}
                     >
                       <div className="truncate font-medium">
-                        {b.scheduledAt ? timeOf(b.scheduledAt, timeZone) : ""} {b.items[0]?.title ?? "Booking"}
+                        {b.scheduledAt ? timeOf(b.scheduledAt, timeZone) : ""} {b.items[0]?.title ?? t("Booking")}
                       </div>
-                      <div className="truncate">{b.customer?.name ?? (b.customer?.waId ? `+${b.customer.waId}` : "Customer")}</div>
+                      <div className="truncate">{b.customer?.name ?? (b.customer?.waId ? `+${b.customer.waId}` : t("Customer"))}</div>
                     </button>
                   );
                 })}
@@ -257,7 +259,7 @@ function OffHours({ resource, day }: { resource: Resource; day: string | null })
   return (
     <>
       {gaps.map(([s, e]) => (
-        <div key={s} className="absolute inset-x-0 bg-slate-50" style={{ top: (s - DAY_START * 60) * PX_PER_MIN, height: (e - s) * PX_PER_MIN }} />
+        <div key={s} className="absolute inset-x-0 bg-slate-100" style={{ top: (s - DAY_START * 60) * PX_PER_MIN, height: (e - s) * PX_PER_MIN }} />
       ))}
     </>
   );
@@ -281,6 +283,7 @@ function BookingDetail({
   onClose: () => void;
 }) {
   void states;
+  const t = useT();
   const resource = resources.find((r) => r.id === booking.resourceId);
   const end = booking.scheduledAt && booking.durationMinutes ? new Date(new Date(booking.scheduledAt).getTime() + booking.durationMinutes * 60_000).toISOString() : null;
   return (
@@ -288,29 +291,29 @@ function BookingDetail({
       <div className="h-full w-full max-w-md overflow-y-auto bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()} onKeyDown={() => undefined} role="presentation">
         <div className="flex items-start justify-between">
           <div>
-            <h2 className="text-lg font-semibold">Booking #{booking.number}</h2>
-            <p className="text-sm text-slate-500">{label(STATUS_LABEL, booking.status)}</p>
+            <h2 className="text-lg font-semibold">{t("Booking #{n}", { n: booking.number })}</h2>
+            <p className="text-sm text-slate-500">{t(label(STATUS_LABEL, booking.status))}</p>
           </div>
-          <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-700" aria-label="Close">
+          <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-700" aria-label={t("Close")}>
             ✕
           </button>
         </div>
         <dl className="mt-4 space-y-2 text-sm">
           <div className="flex justify-between gap-4">
-            <dt className="text-slate-500">When</dt>
-            <dd className="text-right">
-              {booking.scheduledAt ? `${new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone }).format(new Date(booking.scheduledAt))}, ${timeOf(booking.scheduledAt, timeZone)}` : "–"}
+            <dt className="text-slate-500">{t("When")}</dt>
+            <dd className="text-end">
+              {booking.scheduledAt ? `${new Intl.DateTimeFormat(formatLocale(), { weekday: "short", day: "numeric", month: "short", timeZone }).format(new Date(booking.scheduledAt))}, ${timeOf(booking.scheduledAt, timeZone)}` : "–"}
               {end ? ` – ${timeOf(end, timeZone)}` : ""}
             </dd>
           </div>
           <div className="flex justify-between gap-4">
-            <dt className="text-slate-500">With</dt>
-            <dd>{resource ? localized(resource.name) : "Unassigned"}</dd>
+            <dt className="text-slate-500">{t("With")}</dt>
+            <dd>{resource ? localized(resource.name) : t("Unassigned")}</dd>
           </div>
           <div className="flex justify-between gap-4">
-            <dt className="text-slate-500">Customer</dt>
-            <dd className="text-right">
-              {booking.customer?.name ?? "Customer"}
+            <dt className="text-slate-500">{t("Customer")}</dt>
+            <dd className="text-end">
+              {booking.customer?.name ?? t("Customer")}
               {booking.customer?.waId ? (
                 <a href={`https://wa.me/${booking.customer.waId}`} target="_blank" rel="noreferrer" className="block text-xs text-slate-500 underline">
                   +{booking.customer.waId}
@@ -320,7 +323,7 @@ function BookingDetail({
           </div>
           <div className="flex justify-between gap-4">
             <dt className="text-slate-500">Service</dt>
-            <dd className="text-right">
+            <dd className="text-end">
               {booking.items.map((i) => (
                 <div key={i.title}>
                   {i.title} · {money(i.lineTotalMinor, booking.currency)}
@@ -329,7 +332,7 @@ function BookingDetail({
             </dd>
           </div>
           <div className="flex justify-between gap-4 border-t border-slate-100 pt-2 font-medium">
-            <dt>Total</dt>
+            <dt>{t("Total")}</dt>
             <dd>{money(booking.totalMinor, booking.currency)}</dd>
           </div>
         </dl>
@@ -347,12 +350,12 @@ function BookingDetail({
                     : "rounded-md bg-brand px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
                 }
               >
-                {label(EVENT_LABEL, e)}
+                {t(label(EVENT_LABEL, e))}
               </button>
             ))}
           </div>
         ) : (
-          <p className="mt-6 text-sm text-slate-500">This booking is {label(STATUS_LABEL, booking.status).toLowerCase()}; nothing more to do.</p>
+          <p className="mt-6 text-sm text-slate-500">{t("This booking is {status}; nothing more to do.", { status: t(label(STATUS_LABEL, booking.status)).toLowerCase() })}</p>
         )}
       </div>
     </div>

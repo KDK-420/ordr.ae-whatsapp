@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { localized, money, timeOf } from "@/lib/format";
+import { formatLocale, localized, money, timeOf } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { ageLabel, bookSeat, cancelSeat, cancelSession, getRoster, listParticipants, listSessions, markAttendance, type ParticipantView, passLabel, type RosterSeat, type SessionView, type Timetable } from "@/lib/classes";
 import { dangerBtn, Drawer, Empty, errorText, inputCls, primaryBtn, quietBtn } from "./ui";
 
@@ -15,7 +16,7 @@ const shift = (key: string, days: number): string => {
 };
 /** The Monday on or before a date. */
 const mondayOf = (key: string): string => shift(key, -((new Date(`${key}T12:00:00Z`).getUTCDay() + 6) % 7));
-const dayTitle = (key: string, opts: Intl.DateTimeFormatOptions): string => new Intl.DateTimeFormat("en-GB", { ...opts, timeZone: "UTC" }).format(new Date(`${key}T12:00:00Z`));
+const dayTitle = (key: string, opts: Intl.DateTimeFormatOptions): string => new Intl.DateTimeFormat(formatLocale(), { ...opts, timeZone: "UTC" }).format(new Date(`${key}T12:00:00Z`));
 
 /** The session named in the page address, when the page was opened from a class on the Calendar. */
 function sessionFromLink(): { scheduleId: string; date: string } | null {
@@ -26,6 +27,7 @@ function sessionFromLink(): { scheduleId: string; date: string } | null {
 
 /** One week of sessions, a column per day; a session opens its list of participants. */
 export function Week({ timetable }: { timetable: Timetable }) {
+  const t = useT();
   const tz = timetable.timezone;
   const today = dateKey(new Date(), tz);
   // The Calendar links here with "?session=<weekly time>@<date>": start on that week with its list of participants open.
@@ -45,7 +47,7 @@ export function Week({ timetable }: { timetable: Timetable }) {
       setSessions(loaded);
       setError(null);
     } catch (err) {
-      if (mine === latest.current) setError(errorText(err, "Could not load the sessions"));
+      if (mine === latest.current) setError(errorText(err, t("Could not load the sessions")));
     }
   }, [start]);
 
@@ -64,24 +66,24 @@ export function Week({ timetable }: { timetable: Timetable }) {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="text-sm">
           <span className="font-medium">
-            {dayTitle(start, { day: "numeric", month: "short" })} to {dayTitle(shift(start, 6), { day: "numeric", month: "short", year: "numeric" })}
+            {t("{from} to {to}", { from: dayTitle(start, { day: "numeric", month: "short" }), to: dayTitle(shift(start, 6), { day: "numeric", month: "short", year: "numeric" }) })}
           </span>
-          <span className="ml-2 text-slate-500">{error ? <span className="text-red-600">{error}</span> : sessions ? `${sessions.length} session${sessions.length === 1 ? "" : "s"}, ${total} place${total === 1 ? "" : "s"} booked` : "Loading…"}</span>
+          <span className="ms-2 text-slate-500">{error ? <span className="text-red-600">{error}</span> : sessions ? t("{a}, {b}", { a: t(sessions.length === 1 ? "{n} session" : "{n} sessions", { n: sessions.length }), b: t(total === 1 ? "{n} place booked" : "{n} places booked", { n: total }) }) : t("Loading…")}</span>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => setStart(shift(start, -7))} className={quietBtn} aria-label="Previous week">
+          <button type="button" onClick={() => setStart(shift(start, -7))} className={quietBtn} aria-label={t("Previous week")}>
             ‹
           </button>
           <button type="button" onClick={() => setStart(thisWeek)} className={start === thisWeek ? primaryBtn : quietBtn}>
-            This week
+            {t("This week")}
           </button>
-          <button type="button" onClick={() => setStart(shift(start, 7))} className={quietBtn} aria-label="Next week">
+          <button type="button" onClick={() => setStart(shift(start, 7))} className={quietBtn} aria-label={t("Next week")}>
             ›
           </button>
         </div>
       </div>
 
-      {sessions && sessions.length === 0 && timetable.schedules.length === 0 ? <Empty>No classes on the timetable yet. Add your classes and their weekly times under Timetable.</Empty> : null}
+      {sessions && sessions.length === 0 && timetable.schedules.length === 0 ? <Empty>{t("No classes on the timetable yet. Add your classes and their weekly times under Timetable.")}</Empty> : null}
 
       <div className="grid gap-3 lg:grid-cols-7">
         {days.map((day) => {
@@ -93,7 +95,7 @@ export function Week({ timetable }: { timetable: Timetable }) {
                 <span className={`text-xs font-normal ${day === today ? "text-slate-300" : "text-slate-400"}`}>{dayTitle(day, { day: "numeric", month: "short" })}</span>
               </h2>
               <div className="space-y-2 p-2">
-                {list.length === 0 ? <p className="px-1 py-3 text-center text-xs text-slate-400">No classes</p> : null}
+                {list.length === 0 ? <p className="px-1 py-3 text-center text-xs text-slate-400">{t("No classes")}</p> : null}
                 {list.map((s) => (
                   <SessionCard key={s.key} session={s} tz={tz} onOpen={() => setOpen({ scheduleId: s.scheduleId, date: s.date })} />
                 ))}
@@ -117,13 +119,14 @@ export function Week({ timetable }: { timetable: Timetable }) {
 }
 
 function SessionCard({ session: s, tz, onOpen }: { session: SessionView; tz: string; onOpen: () => void }) {
+  const t = useT();
   const full = s.seatsLeft === 0;
   const pct = Math.min(100, Math.round((s.booked / Math.max(1, s.capacity)) * 100));
   return (
-    <button type="button" onClick={onOpen} className={`block w-full rounded-md border px-2.5 py-2 text-left text-xs shadow-sm transition hover:border-slate-400 ${s.cancelled ? "border-slate-200 bg-slate-50 text-slate-400" : "border-slate-200 bg-white"}`}>
+    <button type="button" onClick={onOpen} className={`block w-full rounded-md border px-2.5 py-2 text-start text-xs shadow-sm transition hover:border-slate-400 ${s.cancelled ? "border-slate-200 bg-slate-50 text-slate-400" : "border-slate-200 bg-white"}`}>
       <div className="flex items-baseline justify-between gap-2">
         <span className={`font-semibold tabular-nums ${s.cancelled ? "line-through" : "text-slate-900"}`}>{timeOf(s.startAt, tz)}</span>
-        {s.cancelled ? <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">Cancelled</span> : s.hidden ? <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">Hidden</span> : full ? <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">Full</span> : null}
+        {s.cancelled ? <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">{t("Cancelled")}</span> : s.hidden ? <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">{t("Hidden")}</span> : full ? <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">{t("Full")}</span> : null}
       </div>
       <div className={`mt-0.5 truncate text-sm font-medium ${s.cancelled ? "" : "text-slate-800"}`}>{localized(s.program.name)}</div>
       {s.coach ? <div className="truncate text-slate-500">{localized(s.coach.name)}</div> : null}
@@ -134,9 +137,9 @@ function SessionCard({ session: s, tz, onOpen }: { session: SessionView; tz: str
           </div>
           <div className="mt-1 flex justify-between text-slate-500">
             <span>
-              {s.booked} of {s.capacity}
+              {t("{booked} of {capacity}", { booked: s.booked, capacity: s.capacity })}
             </span>
-            {s.waitlisted ? <span className="text-amber-700">{s.waitlisted} waiting</span> : null}
+            {s.waitlisted ? <span className="text-amber-700">{t("{n} waiting", { n: s.waitlisted })}</span> : null}
           </div>
         </>
       )}
@@ -149,6 +152,7 @@ const SEAT_LABEL: Record<string, string> = { attended: "Came", no_show: "No show
 
 /** Everyone in one session: tick who came, add or remove a participant, or call the session off. */
 function Roster({ scheduleId, date, timetable, onClose, onChanged }: { scheduleId: string; date: string; timetable: Timetable; onClose: () => void; onChanged: () => Promise<void> }) {
+  const t = useT();
   const tz = timetable.timezone;
   const [data, setData] = useState<{ session: SessionView; seats: RosterSeat[] } | null>(null);
   const [people, setPeople] = useState<ParticipantView[]>([]);
@@ -163,7 +167,7 @@ function Roster({ scheduleId, date, timetable, onClose, onChanged }: { scheduleI
       setData(await getRoster(scheduleId, date));
       setError(null);
     } catch (err) {
-      setError(errorText(err, "Could not load this session"));
+      setError(errorText(err, t("Could not load this session")));
     }
   }, [scheduleId, date]);
 
@@ -194,55 +198,55 @@ function Roster({ scheduleId, date, timetable, onClose, onChanged }: { scheduleI
   const inSession = new Set(data?.seats.map((x) => x.booking.participantId));
   const candidates = people.filter((p) => !inSession.has(p.id));
   const sessionYear = Number(date.slice(0, 4));
-  const subtitle = s ? `${new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`))}, ${timeOf(s.startAt, tz)} to ${timeOf(s.endAt, tz)}${s.coach ? ` · ${localized(s.coach.name)}` : ""}` : undefined;
+  const subtitle = s ? `${new Intl.DateTimeFormat(formatLocale(), { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`))}, ${t("{from} to {to}", { from: timeOf(s.startAt, tz), to: timeOf(s.endAt, tz) })}${s.coach ? ` · ${localized(s.coach.name)}` : ""}` : undefined;
 
   return (
-    <Drawer title={s ? localized(s.program.name) : "Session"} subtitle={subtitle} onClose={onClose}>
+    <Drawer title={s ? localized(s.program.name) : t("Session")} subtitle={subtitle} onClose={onClose}>
       {error ? <p className="mb-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
       {!s ? (
         error ? null : (
-          <p className="text-sm text-slate-500">Loading…</p>
+          <p className="text-sm text-slate-500">{t("Loading…")}</p>
         )
       ) : (
         <div className="space-y-6">
           <div className="flex flex-wrap gap-2 text-xs">
             <span className="rounded-full bg-slate-100 px-2.5 py-1 font-medium text-slate-700">
-              {s.booked} of {s.capacity} places
+              {t("{booked} of {capacity} places", { booked: s.booked, capacity: s.capacity })}
             </span>
-            {s.waitlisted ? <span className="rounded-full bg-amber-100 px-2.5 py-1 font-medium text-amber-800">{s.waitlisted} waiting</span> : null}
-            {ageLabel(s) ? <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">{ageLabel(s)}</span> : null}
+            {s.waitlisted ? <span className="rounded-full bg-amber-100 px-2.5 py-1 font-medium text-amber-800">{t("{n} waiting", { n: s.waitlisted })}</span> : null}
+            {ageLabel(s, t) ? <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">{ageLabel(s, t)}</span> : null}
             {s.level ? <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">{s.level}</span> : null}
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">{money(s.program.priceMinor, s.program.currency)} per session</span>
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">{t("{amount} per session", { amount: money(s.program.priceMinor, s.program.currency) })}</span>
           </div>
 
-          {s.cancelled ? <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">This session was cancelled{s.note ? `: ${s.note}` : "."} Everyone booked was told and got their session back.</p> : null}
+          {s.cancelled ? <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">{t("This session was cancelled")}{s.note ? `: ${s.note}` : "."} {t("Everyone booked was told and got their session back.")}</p> : null}
           {s.cancelled && unreleased > 0 ? (
             <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
               <p>
-                {unreleased} {unreleased === 1 ? "place was" : "places were"} not released when the session was cancelled.
+                {t(unreleased === 1 ? "{n} place was not released when the session was cancelled." : "{n} places were not released when the session was cancelled.", { n: unreleased })}
               </p>
-              <button type="button" disabled={busy !== null} onClick={() => run("call-off", () => cancelSession(scheduleId, date, s.note ?? ""), "Could not release the places")} className={`${quietBtn} mt-2 bg-white`}>
-                Release {unreleased === 1 ? "it" : "them"} and tell the {unreleased === 1 ? "family" : "families"}
+              <button type="button" disabled={busy !== null} onClick={() => run("call-off", () => cancelSession(scheduleId, date, s.note ?? ""), t("Could not release the places"))} className={`${quietBtn} mt-2 bg-white`}>
+                {t(unreleased === 1 ? "Release it and tell the family" : "Release them and tell the families")}
               </button>
             </div>
           ) : null}
-          {s.hidden && !s.cancelled ? <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">This class is hidden from customers. It still runs for the people below, and you can add more.</p> : null}
+          {s.hidden && !s.cancelled ? <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">{t("This class is hidden from customers. It still runs for the people below, and you can add more.")}</p> : null}
 
           <section>
-            <h3 className="mb-2 text-sm font-semibold">Participants</h3>
-            {seated.length === 0 ? <p className="text-sm text-slate-500">Nobody has booked yet.</p> : null}
+            <h3 className="mb-2 text-sm font-semibold">{t("Participants")}</h3>
+            {seated.length === 0 ? <p className="text-sm text-slate-500">{t("Nobody has booked yet.")}</p> : null}
             <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 empty:hidden">
               {seated.map((x) => (
                 <SeatRow key={x.booking.id} seat={x} sessionYear={sessionYear} busy={busy === x.booking.id}>
-                  <button type="button" disabled={busy !== null} onClick={() => run(x.booking.id, () => markAttendance(x.booking.id, x.booking.status === "attended" ? "booked" : "attended"), "Could not save attendance")} className={`rounded-md border px-2.5 py-1 text-xs ${x.booking.status === "attended" ? "border-green-600 bg-green-600 text-white" : "border-slate-300 hover:border-slate-400"}`}>
-                    Came
+                  <button type="button" disabled={busy !== null} onClick={() => run(x.booking.id, () => markAttendance(x.booking.id, x.booking.status === "attended" ? "booked" : "attended"), t("Could not save attendance"))} className={`rounded-md border px-2.5 py-1 text-xs ${x.booking.status === "attended" ? "border-green-600 bg-green-600 text-white" : "border-slate-300 hover:border-slate-400"}`}>
+                    {t("Came")}
                   </button>
-                  <button type="button" disabled={busy !== null} onClick={() => run(x.booking.id, () => markAttendance(x.booking.id, x.booking.status === "no_show" ? "booked" : "no_show"), "Could not save attendance")} className={`rounded-md border px-2.5 py-1 text-xs ${x.booking.status === "no_show" ? "border-red-600 bg-red-600 text-white" : "border-slate-300 hover:border-slate-400"}`}>
-                    No show
+                  <button type="button" disabled={busy !== null} onClick={() => run(x.booking.id, () => markAttendance(x.booking.id, x.booking.status === "no_show" ? "booked" : "no_show"), t("Could not save attendance"))} className={`rounded-md border px-2.5 py-1 text-xs ${x.booking.status === "no_show" ? "border-red-600 bg-red-600 text-white" : "border-slate-300 hover:border-slate-400"}`}>
+                    {t("No show")}
                   </button>
                   {x.booking.status === "booked" ? (
-                    <button type="button" disabled={busy !== null} onClick={() => window.confirm(`Remove ${x.participant?.name ?? "this participant"} from the session? Their session goes back on the pass.`) && run(x.booking.id, () => cancelSeat(x.booking.id), "Could not remove the participant")} className="rounded-md border border-slate-300 px-2.5 py-1 text-xs text-slate-600 hover:border-red-300 hover:text-red-700">
-                      Remove
+                    <button type="button" disabled={busy !== null} onClick={() => window.confirm(t("Remove {name} from the session? Their session goes back on the pass.", { name: x.participant?.name ?? t("this participant") })) && run(x.booking.id, () => cancelSeat(x.booking.id), t("Could not remove the participant"))} className="rounded-md border border-slate-300 px-2.5 py-1 text-xs text-slate-600 hover:border-red-300 hover:text-red-700">
+                      {t("Remove")}
                     </button>
                   ) : null}
                 </SeatRow>
@@ -252,13 +256,13 @@ function Roster({ scheduleId, date, timetable, onClose, onChanged }: { scheduleI
 
           {waiting.length ? (
             <section>
-              <h3 className="mb-1 text-sm font-semibold">Waiting list</h3>
-              <p className="mb-2 text-xs text-slate-500">The first person moves up by themselves when a place frees, and gets a WhatsApp message.</p>
+              <h3 className="mb-1 text-sm font-semibold">{t("Waiting list")}</h3>
+              <p className="mb-2 text-xs text-slate-500">{t("The first person moves up by themselves when a place frees, and gets a WhatsApp message.")}</p>
               <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
                 {waiting.map((x, i) => (
                   <SeatRow key={x.booking.id} seat={x} sessionYear={sessionYear} busy={busy === x.booking.id} position={i + 1}>
-                    <button type="button" disabled={busy !== null} onClick={() => run(x.booking.id, () => cancelSeat(x.booking.id), "Could not remove from the waiting list")} className="rounded-md border border-slate-300 px-2.5 py-1 text-xs text-slate-600 hover:border-red-300 hover:text-red-700">
-                      Remove
+                    <button type="button" disabled={busy !== null} onClick={() => run(x.booking.id, () => cancelSeat(x.booking.id), t("Could not remove from the waiting list"))} className="rounded-md border border-slate-300 px-2.5 py-1 text-xs text-slate-600 hover:border-red-300 hover:text-red-700">
+                      {t("Remove")}
                     </button>
                   </SeatRow>
                 ))}
@@ -268,13 +272,13 @@ function Roster({ scheduleId, date, timetable, onClose, onChanged }: { scheduleI
 
           {s.cancelled ? null : (
             <section>
-              <h3 className="mb-2 text-sm font-semibold">Add a participant</h3>
+              <h3 className="mb-2 text-sm font-semibold">{t("Add a participant")}</h3>
               {people.length === 0 ? (
-                <p className="text-sm text-slate-500">No participants on file yet. Add them under Participants, or they appear here once a parent books on WhatsApp.</p>
+                <p className="text-sm text-slate-500">{t("No participants on file yet. Add them under Participants, or they appear here once a parent books on WhatsApp.")}</p>
               ) : (
                 <div className="flex gap-2">
-                  <select value={adding} onChange={(e) => setAdding(e.target.value)} className={inputCls} aria-label="Participant">
-                    <option value="">Choose a participant…</option>
+                  <select value={adding} onChange={(e) => setAdding(e.target.value)} className={inputCls} aria-label={t("Participant")}>
+                    <option value="">{t("Choose a participant…")}</option>
                     {candidates.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}
@@ -293,40 +297,40 @@ function Roster({ scheduleId, date, timetable, onClose, onChanged }: { scheduleI
                           await bookSeat({ scheduleId, date, participantId: adding, joinWaitlist: s.seatsLeft === 0 });
                           setAdding("");
                         },
-                        "Could not add the participant",
+                        t("Could not add the participant"),
                       )
                     }
                     className={`${primaryBtn} shrink-0`}
                   >
-                    {s.seatsLeft === 0 ? "Add to waiting list" : "Add"}
+                    {s.seatsLeft === 0 ? t("Add to waiting list") : t("Add")}
                   </button>
                 </div>
               )}
-              <p className="mt-2 text-xs text-slate-500">Staff can add someone outside the age group or after booking has closed. A session comes off their pass when they have one.</p>
+              <p className="mt-2 text-xs text-slate-500">{t("Staff can add someone outside the age group or after booking has closed. A session comes off their pass when they have one.")}</p>
             </section>
           )}
 
           {s.cancelled ? null : (
             <section className="rounded-lg border border-slate-200 p-3">
-              <h3 className="text-sm font-semibold">Cancel this session</h3>
+              <h3 className="text-sm font-semibold">{t("Cancel this session")}</h3>
               {calling ? (
                 <div className="mt-2 space-y-2">
-                  <p className="text-xs text-slate-500">Everyone booked or waiting gets a WhatsApp message with your note, and their session goes back on their pass. The other weeks stay on the timetable.</p>
-                  <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="Reason, for example: the hall is closed for a competition" className={inputCls} aria-label="Reason" />
+                  <p className="text-xs text-slate-500">{t("Everyone booked or waiting gets a WhatsApp message with your note, and their session goes back on their pass. The other weeks stay on the timetable.")}</p>
+                  <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder={t("Reason, for example: the hall is closed for a competition")} className={inputCls} aria-label={t("Reason")} />
                   <div className="flex gap-2">
-                    <button type="button" disabled={busy !== null} onClick={() => run("call-off", () => cancelSession(scheduleId, date, note.trim()), "Could not cancel the session").then(() => setCalling(false))} className={dangerBtn}>
-                      Cancel session and tell {seated.length + waiting.length || "no one"}
+                    <button type="button" disabled={busy !== null} onClick={() => run("call-off", () => cancelSession(scheduleId, date, note.trim()), t("Could not cancel the session")).then(() => setCalling(false))} className={dangerBtn}>
+                      {seated.length + waiting.length ? t("Cancel session and tell {n}", { n: seated.length + waiting.length }) : t("Cancel session and tell no one")}
                     </button>
                     <button type="button" onClick={() => setCalling(false)} className={quietBtn}>
-                      Keep it
+                      {t("Keep it")}
                     </button>
                   </div>
                 </div>
               ) : (
                 <div className="mt-2 flex items-center justify-between gap-3">
-                  <p className="text-xs text-slate-500">For a holiday, a competition or a coach who is away.</p>
+                  <p className="text-xs text-slate-500">{t("For a holiday, a competition or a coach who is away.")}</p>
                   <button type="button" onClick={() => setCalling(true)} className={`${dangerBtn} shrink-0`}>
-                    Cancel session…
+                    {t("Cancel session…")}
                   </button>
                 </div>
               )}
@@ -339,6 +343,7 @@ function Roster({ scheduleId, date, timetable, onClose, onChanged }: { scheduleI
 }
 
 function SeatRow({ seat, sessionYear, busy, position, children }: { seat: RosterSeat; sessionYear: number; busy: boolean; position?: number; children: React.ReactNode }) {
+  const t = useT();
   const p = seat.participant;
   const parent = seat.customer;
   return (
@@ -346,14 +351,14 @@ function SeatRow({ seat, sessionYear, busy, position, children }: { seat: Roster
       <div className="min-w-0">
         <div className="flex items-center gap-2 text-sm font-medium">
           {position ? <span className="text-xs text-slate-400">{position}.</span> : null}
-          <span className="truncate">{p?.name ?? "Participant"}</span>
-          {p?.birthYear ? <span className="text-xs font-normal text-slate-500">age {sessionYear - p.birthYear}</span> : null}
-          <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${SEAT_STYLE[seat.booking.status] ?? "bg-slate-100 text-slate-600"}`}>{SEAT_LABEL[seat.booking.status] ?? seat.booking.status}</span>
+          <span className="truncate">{p?.name ?? t("Participant")}</span>
+          {p?.birthYear ? <span className="text-xs font-normal text-slate-500">{t("age {n}", { n: sessionYear - p.birthYear })}</span> : null}
+          <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${SEAT_STYLE[seat.booking.status] ?? "bg-slate-100 text-slate-600"}`}>{t(SEAT_LABEL[seat.booking.status] ?? seat.booking.status)}</span>
         </div>
         <div className="mt-0.5 truncate text-xs text-slate-500">
-          {[parent?.name, parent?.phone ? `+${parent.phone}` : null].filter(Boolean).join(" · ") || "No contact on file"}
+          {[parent?.name, parent?.phone ? `+${parent.phone}` : null].filter(Boolean).join(" · ") || t("No contact on file")}
         </div>
-        <div className={`mt-0.5 text-xs ${seat.pass ? "text-slate-500" : "text-amber-700"}`}>{seat.pass ? `${seat.pass.name}: ${passLabel(seat.pass)}` : "No pass: pays for the session"}</div>
+        <div className={`mt-0.5 text-xs ${seat.pass ? "text-slate-500" : "text-amber-700"}`}>{seat.pass ? `${seat.pass.name}: ${passLabel(seat.pass, t)}` : t("No pass: pays for the session")}</div>
       </div>
       <div className="flex shrink-0 gap-1.5">{children}</div>
     </li>

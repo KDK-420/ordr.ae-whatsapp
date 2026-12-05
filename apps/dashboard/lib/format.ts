@@ -1,3 +1,10 @@
+/** Locale for dates, set by the language switch: Arabic day and month names, Western digits (as UAE business documents use). */
+let LOCALE = "en-GB";
+export const formatLocale = (): string => LOCALE;
+export const setFormatLocale = (lang: "en" | "ar"): void => {
+  LOCALE = lang === "ar" ? "ar-AE-u-nu-latn" : "en-GB";
+};
+
 export function money(minor: number, currency: string): string {
   const sign = minor < 0 ? "-" : "";
   const abs = Math.abs(minor);
@@ -5,14 +12,14 @@ export function money(minor: number, currency: string): string {
 }
 
 /** "just now", "4 min", "2 h", "3 d" */
-export function age(iso: string, now = Date.now()): string {
+export function age(iso: string, now = Date.now(), t: (en: string, vars?: Record<string, string | number>) => string = (en, vars) => en.replace(/\{(\w+)\}/g, (_, k) => String(vars?.[k] ?? ""))): string {
   const s = Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
-  if (s < 60) return "just now";
+  if (s < 60) return t("just now");
   const m = Math.round(s / 60);
-  if (m < 60) return `${m} min`;
+  if (m < 60) return t("{n} min", { n: m });
   const h = Math.round(m / 60);
-  if (h < 48) return `${h} h`;
-  return `${Math.round(h / 24)} d`;
+  if (h < 48) return t("{n} h", { n: h });
+  return t("{n} d", { n: Math.round(h / 24) });
 }
 
 export const STATUS_LABEL: Record<string, string> = {
@@ -55,13 +62,13 @@ export const FULFILLMENT_LABEL: Record<string, string> = { delivery: "Delivery",
 
 /** "Thu 24 Dec" in the tenant's zone. */
 export function dayOf(iso: string, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone }).format(new Date(iso));
+  return new Intl.DateTimeFormat(LOCALE, { weekday: "short", day: "numeric", month: "short", timeZone }).format(new Date(iso));
 }
 
 /** "Tue 20 Oct, 11:00" in the tenant's zone. */
 export function when(iso: string, timeZone: string): string {
   const at = new Date(iso);
-  const day = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone }).format(at);
+  const day = new Intl.DateTimeFormat(LOCALE, { weekday: "short", day: "numeric", month: "short", timeZone }).format(at);
   return `${day}, ${timeOf(iso, timeZone)}`;
 }
 
