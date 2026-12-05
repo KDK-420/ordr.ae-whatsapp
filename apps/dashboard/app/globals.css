@@ -52,24 +52,25 @@ body {
 }
 
 /*
- * Dark theme (merchant dashboard). Tailwind colours are CSS variables, so the dark theme mirrors each
- * scale (50 <-> 950, 100 <-> 900 ...) and swaps white for the darkest slate. Every page follows
- * without per-component dark: classes. Toggle: <html class="dark">, set by the shell's theme button.
- * Generated from tailwindcss/theme.css; do not edit the values by hand.
+ * Dark theme (merchant dashboard). Tailwind colours are CSS variables, so the dark theme remaps each
+ * scale (light shades become dark and the reverse) and sets white, which cards and inputs use, to a
+ * slate lighter than the columns and page behind them. Slate keeps its mid greys readable (text-slate-400
+ * to 600) and its borders visible. Every page follows without per-component dark: classes.
+ * Toggle: <html class="dark">, set by the theme button in the shell. Generated from tailwindcss/theme.css.
  */
 html.dark {
   color-scheme: dark;
-  --color-white: oklch(20.8% 0.042 265.755);
+  --color-white: oklch(27.9% 0.041 260.031);
   --color-slate-50: oklch(12.9% 0.042 264.695);
   --color-slate-100: oklch(20.8% 0.042 265.755);
-  --color-slate-200: oklch(27.9% 0.041 260.031);
-  --color-slate-300: oklch(37.2% 0.044 257.287);
-  --color-slate-400: oklch(44.6% 0.043 257.281);
-  --color-slate-500: oklch(55.4% 0.046 257.417);
-  --color-slate-600: oklch(70.4% 0.04 256.788);
-  --color-slate-700: oklch(86.9% 0.022 252.894);
-  --color-slate-800: oklch(92.9% 0.013 255.508);
-  --color-slate-900: oklch(96.8% 0.007 247.896);
+  --color-slate-200: oklch(37.2% 0.044 257.287);
+  --color-slate-300: oklch(44.6% 0.043 257.281);
+  --color-slate-400: oklch(70.4% 0.04 256.788);
+  --color-slate-500: oklch(70.4% 0.04 256.788);
+  --color-slate-600: oklch(86.9% 0.022 252.894);
+  --color-slate-700: oklch(92.9% 0.013 255.508);
+  --color-slate-800: oklch(96.8% 0.007 247.896);
+  --color-slate-900: oklch(98.4% 0.003 247.858);
   --color-slate-950: oklch(98.4% 0.003 247.858);
   --color-red-50: oklch(25.8% 0.092 26.042);
   --color-red-100: oklch(39.6% 0.141 25.723);
@@ -142,4 +143,13 @@ html.dark {
 html.dark .bg-brand,
 html.dark .bg-brand-dark {
   color: #fff;
+}
+/* Form fields: a clear edge and readable placeholder on the dark cards. */
+html.dark input,
+html.dark select,
+html.dark textarea {
+  border-color: oklch(44.6% 0.043 257.281);
+}
+html.dark ::placeholder {
+  color: oklch(70.4% 0.04 256.788);
 }
