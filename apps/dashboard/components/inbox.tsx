@@ -147,7 +147,7 @@ export function Inbox() {
     // The shell gives the inbox the rest of the screen; the single row is capped at that height (minmax(0,1fr)) so only the lists scroll.
     // Phones show the list or the open chat; from md up both sit side by side.
     <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-white md:grid-cols-[20rem_1fr] md:rounded-lg md:border md:border-slate-200">
-      <aside className={`min-h-0 flex-col md:flex md:border-r md:border-slate-200 ${selected ? "hidden" : "flex"}`}>
+      <aside className={`min-h-0 flex-col md:flex md:border-e md:border-slate-200 ${selected ? "hidden" : "flex"}`}>
         <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
           <h1 className="font-semibold">Inbox</h1>
           <span className="flex items-center gap-2 text-xs text-slate-500">
@@ -171,7 +171,7 @@ export function Inbox() {
                 <button
                   type="button"
                   onClick={() => open(c.id)}
-                  className={`flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left hover:bg-slate-50 active:bg-slate-100 ${selected === c.id ? "md:bg-slate-100" : ""}`}
+                  className={`flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-start hover:bg-slate-50 active:bg-slate-100 ${selected === c.id ? "md:bg-slate-100" : ""}`}
                 >
                   <span
                     aria-hidden="true"
@@ -409,7 +409,7 @@ function Thread({ conversation, messages, actions, onBack, onChange }: { convers
               }`}
             >
               {m.quoted ? (
-                <div className={`mb-1.5 border-l-2 pl-2 text-xs ${m.direction === "out" ? "border-green-600/50 text-green-900/80" : "border-slate-400 text-slate-600"}`}>
+                <div className={`mb-1.5 border-l-2 ps-2 text-xs ${m.direction === "out" ? "border-green-600/50 text-green-900/80" : "border-slate-400 text-slate-600"}`}>
                   <div className="font-semibold">{m.quoted.direction === "in" ? name(conversation) : "You"}</div>
                   <div className="line-clamp-2">{m.quoted.preview}</div>
                 </div>
@@ -444,7 +444,7 @@ function Thread({ conversation, messages, actions, onBack, onChange }: { convers
             {replyTo ? (
               <div className="absolute inset-x-2 -translate-y-full md:inset-x-3">
                 <div className="mb-1 flex items-start gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs">
-                  <div className="min-w-0 flex-1 border-l-2 border-brand pl-2">
+                  <div className="min-w-0 flex-1 border-l-2 border-brand ps-2">
                     <div className="font-semibold text-slate-700">Replying to {replyTo.direction === "in" ? name(conversation) : "yourself"}</div>
                     <div className="truncate text-slate-500">{replyTo.preview || `[${replyTo.kind}]`}</div>
                   </div>

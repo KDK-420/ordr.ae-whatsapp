@@ -166,7 +166,7 @@ export function DemoSimulator() {
               <button
                 type="button"
                 onClick={() => setSelected(c.waId)}
-                className={`flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm hover:bg-slate-50 ${selected === c.waId ? "bg-green-50" : ""}`}
+                className={`flex w-full items-center gap-3 px-3 py-2.5 text-start text-sm hover:bg-slate-50 ${selected === c.waId ? "bg-green-50" : ""}`}
               >
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700">{initials(c.name)}</span>
                 <span className="min-w-0">
@@ -179,10 +179,10 @@ export function DemoSimulator() {
         </ul>
         <div className="rounded-lg border border-dashed border-slate-300 p-3 text-xs text-slate-500">
           <p className="font-medium text-slate-700">Try</p>
-          <ul className="mt-1 list-disc space-y-0.5 pl-4">
+          <ul className="mt-1 list-disc space-y-0.5 ps-4">
             <li>Natural style (Settings › Conversation): just talk, e.g. {examples.en}</li>
             {examples.ar ? (
-              <li dir="rtl" lang="ar" className="list-none text-right">
+              <li dir="rtl" lang="ar" className="list-none text-end">
                 {examples.ar}
               </li>
             ) : null}
@@ -280,7 +280,7 @@ function Phone({ thread, busy, onSend, onRestart }: { thread: DemoThread; busy: 
                       setSheet(null);
                       await onSend({ kind: "list", id: r.id, title: r.title, description: r.description });
                     }}
-                    className="block w-full border-b border-slate-100 px-4 py-3 text-left hover:bg-slate-50"
+                    className="block w-full border-b border-slate-100 px-4 py-3 text-start hover:bg-slate-50"
                   >
                     <div className="text-sm" dir="auto">
                       {r.title}
@@ -307,7 +307,7 @@ function CustomerBubble({ message }: { message: MessageView }) {
   return (
     <div className="flex justify-end">
       <div dir="auto" className="max-w-[80%] whitespace-pre-wrap rounded-lg rounded-tr-none bg-[#dcf8c6] px-3 py-1.5 text-sm text-slate-900 shadow-sm">
-        {p.kind === "button" || p.kind === "list" ? <span className="mr-1 text-[10px] uppercase text-slate-500">{p.kind === "button" ? "tapped" : "picked"}</span> : null}
+        {p.kind === "button" || p.kind === "list" ? <span className="me-1 text-[10px] uppercase text-slate-500">{p.kind === "button" ? "tapped" : "picked"}</span> : null}
         {body}
         <Time at={message.createdAt} />
       </div>
@@ -360,7 +360,7 @@ function BotBubble({ message, active, onSend, onOpenList }: { message: MessageVi
 }
 
 function Time({ at }: { at: string }) {
-  return <span className="ml-2 align-bottom text-[10px] text-slate-400">{new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>;
+  return <span className="ms-2 align-bottom text-[10px] text-slate-400">{new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>;
 }
 
 function templateText(p: OutPayload): string {

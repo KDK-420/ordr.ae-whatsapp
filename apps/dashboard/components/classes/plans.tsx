@@ -25,7 +25,7 @@ export function Plans({ timetable, owner, onChanged }: { timetable: Timetable; o
             <li key={p.id} className={`flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm ${p.isActive ? "" : "opacity-60"}`}>
               <span>
                 <span className="font-medium">{localized(p.name)}</span>
-                {p.isActive ? null : <span className="ml-2 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">Not on sale</span>}
+                {p.isActive ? null : <span className="ms-2 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">Not on sale</span>}
                 <span className="block text-slate-500">
                   {money(p.priceMinor, timetable.currency)} · {p.sessions === null ? "unlimited sessions" : `${p.sessions} sessions`} · valid {p.validDays} days
                 </span>

@@ -56,7 +56,7 @@ export function PushToggle() {
           className={`relative mt-1 h-6 w-11 shrink-0 rounded-full transition disabled:opacity-50 ${on ? "bg-brand" : "bg-slate-300"}`}
           title={on ? "Turn off on this device" : "Turn on on this device"}
         >
-          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${on ? "left-[1.375rem]" : "left-0.5"}`} />
+          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${on ? "start-[1.375rem]" : "start-0.5"}`} />
         </button>
       </div>
     </section>

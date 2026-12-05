@@ -117,12 +117,12 @@ export function Catalog() {
 
         <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+            <thead className="bg-slate-50 text-start text-xs uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="w-12 px-2 py-2" aria-label="Photo" />
                 <th className="px-4 py-2">Item</th>
                 <th className="px-4 py-2">Arabic</th>
-                <th className="px-4 py-2 text-right">Price</th>
+                <th className="px-4 py-2 text-end">Price</th>
                 <th className="px-4 py-2">{properties.length ? "Resort · sleeps · units" : "Modifiers"}</th>
                 <th className="px-4 py-2">Active</th>
               </tr>
@@ -149,10 +149,10 @@ export function Catalog() {
                   <td className="px-4 py-3" dir="rtl">
                     {o.name.ar ?? ""}
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3 text-end">
                     {money(o.priceMinor, o.currency)}
-                    {o.type === "stay" ? <span className="ml-1 text-xs text-slate-400">/ night</span> : null}
-                    {o.durationMinutes ? <span className="ml-1 text-xs text-slate-400">· {o.durationMinutes} min</span> : null}
+                    {o.type === "stay" ? <span className="ms-1 text-xs text-slate-400">/ night</span> : null}
+                    {o.durationMinutes ? <span className="ms-1 text-xs text-slate-400">· {o.durationMinutes} min</span> : null}
                   </td>
                   <td className="px-4 py-3 text-slate-500">
                     {o.type === "stay"
@@ -202,9 +202,9 @@ export function Catalog() {
 function CategoryRow({ name, count, active, muted, onClick, onEdit }: { name: string; count: number; active: boolean; muted?: boolean; onClick: () => void; onEdit?: () => void }) {
   return (
     <li className={`flex items-center ${active ? "bg-slate-100" : ""}`}>
-      <button type="button" onClick={onClick} className={`flex flex-1 items-center justify-between px-4 py-2.5 text-left hover:bg-slate-50 ${muted ? "text-slate-400" : ""}`}>
+      <button type="button" onClick={onClick} className={`flex flex-1 items-center justify-between px-4 py-2.5 text-start hover:bg-slate-50 ${muted ? "text-slate-400" : ""}`}>
         <span className="truncate">{name}</span>
-        <span className="ml-2 text-xs text-slate-400">{count}</span>
+        <span className="ms-2 text-xs text-slate-400">{count}</span>
       </button>
       {onEdit ? (
         <button type="button" onClick={onEdit} className="px-3 py-2 text-xs text-slate-400 hover:text-slate-700" aria-label={`Edit ${name}`}>

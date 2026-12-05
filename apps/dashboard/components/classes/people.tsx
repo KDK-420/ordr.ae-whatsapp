@@ -54,12 +54,12 @@ export function People({ timetable, owner }: { timetable: Timetable; owner: bool
             const live = p.passes.filter((x) => x.usable);
             return (
               <li key={p.id}>
-                <button type="button" onClick={() => setOpenId(p.id)} className={`flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 text-left text-sm hover:bg-slate-50 ${p.isActive ? "" : "opacity-50"}`}>
+                <button type="button" onClick={() => setOpenId(p.id)} className={`flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 text-start text-sm hover:bg-slate-50 ${p.isActive ? "" : "opacity-50"}`}>
                   <span className="min-w-0">
                     <span className="font-medium">{p.name}</span>
-                    {p.birthYear ? <span className="ml-2 text-slate-500">age {year - p.birthYear}</span> : null}
-                    {p.level ? <span className="ml-2 text-slate-500">{p.level}</span> : null}
-                    {p.isActive ? null : <span className="ml-2 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">Archived</span>}
+                    {p.birthYear ? <span className="ms-2 text-slate-500">age {year - p.birthYear}</span> : null}
+                    {p.level ? <span className="ms-2 text-slate-500">{p.level}</span> : null}
+                    {p.isActive ? null : <span className="ms-2 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">Archived</span>}
                     <span className="block truncate text-xs text-slate-500">{[p.customer?.name, p.customer?.phone ? `+${p.customer.phone}` : null].filter(Boolean).join(" · ") || "No contact on file"}</span>
                   </span>
                   <span className="flex flex-wrap gap-1.5">

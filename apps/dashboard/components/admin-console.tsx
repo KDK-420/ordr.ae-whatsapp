@@ -80,7 +80,7 @@ export function AdminConsole() {
         <h2 className="mb-2 font-semibold">Merchants</h2>
         <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+            <thead className="bg-slate-50 text-start text-xs uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-4 py-2">Name</th>
                 <th className="px-4 py-2">Vertical</th>
@@ -128,7 +128,7 @@ export function AdminConsole() {
                       </div>
                     ))}
                   </td>
-                  <td className="px-4 py-3 text-right text-xs text-slate-400">{t.tenant.timezone}</td>
+                  <td className="px-4 py-3 text-end text-xs text-slate-400">{t.tenant.timezone}</td>
                 </tr>
               ))}
               {data && data.tenants.length === 0 ? (
@@ -156,7 +156,7 @@ export function AdminConsole() {
         />
         <div className="mt-4 overflow-hidden rounded-lg border border-slate-200 bg-white">
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+            <thead className="bg-slate-50 text-start text-xs uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-4 py-2">Number</th>
                 <th className="px-4 py-2">Label</th>
@@ -172,7 +172,7 @@ export function AdminConsole() {
                   <td className="px-4 py-3 text-slate-500">{n.label ?? ""}</td>
                   <td className="px-4 py-3 font-mono text-xs text-slate-500">{n.phoneNumberId}</td>
                   <td className="px-4 py-3">{n.tenantId ? tenantName(n.tenantId) || n.tenantId : <span className="text-slate-400">free</span>}</td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3 text-end">
                     <AssignControls
                       numberId={n.id}
                       assigned={n.tenantId}

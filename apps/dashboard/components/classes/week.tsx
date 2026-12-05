@@ -66,7 +66,7 @@ export function Week({ timetable }: { timetable: Timetable }) {
           <span className="font-medium">
             {dayTitle(start, { day: "numeric", month: "short" })} to {dayTitle(shift(start, 6), { day: "numeric", month: "short", year: "numeric" })}
           </span>
-          <span className="ml-2 text-slate-500">{error ? <span className="text-red-600">{error}</span> : sessions ? `${sessions.length} session${sessions.length === 1 ? "" : "s"}, ${total} place${total === 1 ? "" : "s"} booked` : "Loading…"}</span>
+          <span className="ms-2 text-slate-500">{error ? <span className="text-red-600">{error}</span> : sessions ? `${sessions.length} session${sessions.length === 1 ? "" : "s"}, ${total} place${total === 1 ? "" : "s"} booked` : "Loading…"}</span>
         </div>
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => setStart(shift(start, -7))} className={quietBtn} aria-label="Previous week">
@@ -120,7 +120,7 @@ function SessionCard({ session: s, tz, onOpen }: { session: SessionView; tz: str
   const full = s.seatsLeft === 0;
   const pct = Math.min(100, Math.round((s.booked / Math.max(1, s.capacity)) * 100));
   return (
-    <button type="button" onClick={onOpen} className={`block w-full rounded-md border px-2.5 py-2 text-left text-xs shadow-sm transition hover:border-slate-400 ${s.cancelled ? "border-slate-200 bg-slate-50 text-slate-400" : "border-slate-200 bg-white"}`}>
+    <button type="button" onClick={onOpen} className={`block w-full rounded-md border px-2.5 py-2 text-start text-xs shadow-sm transition hover:border-slate-400 ${s.cancelled ? "border-slate-200 bg-slate-50 text-slate-400" : "border-slate-200 bg-white"}`}>
       <div className="flex items-baseline justify-between gap-2">
         <span className={`font-semibold tabular-nums ${s.cancelled ? "line-through" : "text-slate-900"}`}>{timeOf(s.startAt, tz)}</span>
         {s.cancelled ? <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">Cancelled</span> : s.hidden ? <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">Hidden</span> : full ? <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">Full</span> : null}

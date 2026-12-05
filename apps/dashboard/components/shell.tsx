@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { listConversations, logout, me, type Me } from "@/lib/api";
+import { tenantLogo } from "@/lib/brand";
+import { useI18n } from "@/lib/i18n";
 
 /** How often the nav re-counts threads waiting for a person. */
 const HUMAN_COUNT_POLL_MS = 15000;
@@ -27,6 +29,7 @@ const FILL_PAGES = ["/inbox"];
 
 /** App chrome: navigation, tenant name, signed-in user, sign out. */
 export function Shell({ children }: { children: ReactNode }) {
+  const { lang, setLang, theme, setTheme, t } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
   const [session, setSession] = useState<Me | null>(null);
@@ -67,9 +70,9 @@ export function Shell({ children }: { children: ReactNode }) {
         aria-current={active ? "page" : undefined}
         className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 ${active ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}
       >
-        {item.label}
+        {t(item.label)}
         {item.href === "/inbox" && waiting > 0 ? (
-          <span className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${active ? "bg-amber-400 text-slate-900" : "bg-amber-100 text-amber-800"}`} title={`${waiting} waiting for a person`}>
+          <span className={`ms-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${active ? "bg-amber-400 text-slate-900" : "bg-amber-100 text-amber-800"}`} title={t("{n} waiting for a person", { n: waiting })}>
             {waiting}
           </span>
         ) : null}
@@ -88,11 +91,43 @@ export function Shell({ children }: { children: ReactNode }) {
             </Link>
             <nav className="hidden gap-1 text-sm md:flex">{links}</nav>
           </div>
-          <div className="flex items-center gap-4 text-sm">
-            {session?.tenant ? <span className="hidden text-slate-600 lg:inline">{session.tenant.name}</span> : null}
+          <div className="flex items-center gap-2 text-sm md:gap-3">
+            {session?.tenant ? (
+              <span className="hidden items-center gap-2 text-slate-600 lg:inline-flex">
+                {tenantLogo(session.tenant.slug) ? <img src={tenantLogo(session.tenant.slug)!} alt="" width={28} height={28} className="h-7 w-7 rounded-full" /> : null}
+                {session.tenant.name}
+              </span>
+            ) : null}
             {session ? <span className="hidden text-slate-400 xl:inline">{session.user.email}</span> : null}
+            <button
+              type="button"
+              onClick={() => setLang(lang === "ar" ? "en" : "ar")}
+              title={t("Switch language")}
+              aria-label={t("Switch language")}
+              className="whitespace-nowrap rounded-md border border-slate-300 px-2.5 py-1 text-xs hover:border-slate-400 md:py-1.5 md:text-sm"
+            >
+              {lang === "ar" ? "English" : "العربية"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              title={theme === "dark" ? t("Switch to light theme") : t("Switch to dark theme")}
+              aria-label={theme === "dark" ? t("Switch to light theme") : t("Switch to dark theme")}
+              className="rounded-md border border-slate-300 px-2.5 py-1 text-xs hover:border-slate-400 md:py-1.5 md:text-sm"
+            >
+              {theme === "dark" ? (
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+                </svg>
+              )}
+            </button>
             <button type="button" onClick={onLogout} className="whitespace-nowrap rounded-md border border-slate-300 px-3 py-1 text-xs hover:border-slate-400 md:py-1.5 md:text-sm">
-              Sign out
+              {t("Sign out")}
             </button>
           </div>
         </div>

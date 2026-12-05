@@ -36,7 +36,7 @@ export function TimetableEditor({ timetable, owner, onChanged }: { timetable: Ti
               <div className="min-w-0">
                 <h2 className="font-semibold">
                   {localized(p.name)}
-                  {p.isActive ? null : <span className="ml-2 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">Hidden</span>}
+                  {p.isActive ? null : <span className="ms-2 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">Hidden</span>}
                 </h2>
                 <p className="text-sm text-slate-500">
                   {money(p.priceMinor, p.currency)} per session{p.description ? ` · ${localized(p.description)}` : ""}

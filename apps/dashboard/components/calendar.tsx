@@ -163,18 +163,18 @@ export function Calendar() {
 
       <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
         <div className="flex min-w-max">
-          <div className="sticky left-0 z-10 w-14 shrink-0 border-r border-slate-200 bg-white">
+          <div className="sticky start-0 z-10 w-14 shrink-0 border-e border-slate-200 bg-white">
             <div className="h-10 border-b border-slate-200" />
             <div className="relative" style={{ height: gridHeight }}>
               {hours.map((h) => (
-                <div key={h} className="absolute right-2 -translate-y-1/2 text-[11px] text-slate-400" style={{ top: (h - DAY_START) * 60 * PX_PER_MIN }}>
+                <div key={h} className="absolute end-2 -translate-y-1/2 text-[11px] text-slate-400" style={{ top: (h - DAY_START) * 60 * PX_PER_MIN }}>
                   {String(h).padStart(2, "0")}:00
                 </div>
               ))}
             </div>
           </div>
           {columns.map((col) => (
-            <div key={col.resource?.id ?? "unassigned"} className="w-56 shrink-0 border-r border-slate-100 last:border-r-0">
+            <div key={col.resource?.id ?? "unassigned"} className="w-56 shrink-0 border-e border-slate-100 last:border-r-0">
               <div className={`flex h-10 items-center justify-between border-b border-slate-200 px-3 text-sm font-medium ${col.resource && !col.resource.isActive ? "text-slate-400" : ""}`}>
                 <span className="truncate">{col.resource ? localized(col.resource.name) : "Unassigned"}</span>
                 <span className="text-xs font-normal text-slate-400">{col.bookings.length}</span>
@@ -194,7 +194,7 @@ export function Calendar() {
                         key={x.key}
                         href={`/classes?session=${encodeURIComponent(x.key)}`}
                         title="Group class: open the list of participants"
-                        className="absolute inset-x-1 overflow-hidden rounded-md border border-dashed border-violet-300 bg-violet-50 px-2 py-1 text-left text-xs text-violet-900"
+                        className="absolute inset-x-1 overflow-hidden rounded-md border border-dashed border-violet-300 bg-violet-50 px-2 py-1 text-start text-xs text-violet-900"
                         style={{ top: Math.max(0, (startMin - DAY_START * 60) * PX_PER_MIN), height: Math.max(22, minutes * PX_PER_MIN - 2) }}
                       >
                         <div className="truncate font-medium">
@@ -215,7 +215,7 @@ export function Calendar() {
                       key={b.id}
                       type="button"
                       onClick={() => setSelected(b.id)}
-                      className={`absolute inset-x-1 overflow-hidden rounded-md border px-2 py-1 text-left text-xs shadow-sm ${STATUS_STYLE[b.status] ?? "border-slate-300 bg-white"} ${selected === b.id ? "ring-2 ring-slate-900" : ""}`}
+                      className={`absolute inset-x-1 overflow-hidden rounded-md border px-2 py-1 text-start text-xs shadow-sm ${STATUS_STYLE[b.status] ?? "border-slate-300 bg-white"} ${selected === b.id ? "ring-2 ring-slate-900" : ""}`}
                       style={{ top, height }}
                     >
                       <div className="truncate font-medium">
@@ -298,7 +298,7 @@ function BookingDetail({
         <dl className="mt-4 space-y-2 text-sm">
           <div className="flex justify-between gap-4">
             <dt className="text-slate-500">When</dt>
-            <dd className="text-right">
+            <dd className="text-end">
               {booking.scheduledAt ? `${new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone }).format(new Date(booking.scheduledAt))}, ${timeOf(booking.scheduledAt, timeZone)}` : "–"}
               {end ? ` – ${timeOf(end, timeZone)}` : ""}
             </dd>
@@ -309,7 +309,7 @@ function BookingDetail({
           </div>
           <div className="flex justify-between gap-4">
             <dt className="text-slate-500">Customer</dt>
-            <dd className="text-right">
+            <dd className="text-end">
               {booking.customer?.name ?? "Customer"}
               {booking.customer?.waId ? (
                 <a href={`https://wa.me/${booking.customer.waId}`} target="_blank" rel="noreferrer" className="block text-xs text-slate-500 underline">
@@ -320,7 +320,7 @@ function BookingDetail({
           </div>
           <div className="flex justify-between gap-4">
             <dt className="text-slate-500">Service</dt>
-            <dd className="text-right">
+            <dd className="text-end">
               {booking.items.map((i) => (
                 <div key={i.title}>
                   {i.title} · {money(i.lineTotalMinor, booking.currency)}
