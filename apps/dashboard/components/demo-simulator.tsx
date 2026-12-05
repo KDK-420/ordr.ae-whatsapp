@@ -180,7 +180,12 @@ export function DemoSimulator() {
         <div className="rounded-lg border border-dashed border-slate-300 p-3 text-xs text-slate-500">
           <p className="font-medium text-slate-700">Try</p>
           <ul className="mt-1 list-disc space-y-0.5 pl-4">
-            <li>Natural style (Settings › Conversation): just talk, e.g. {examples}</li>
+            <li>Natural style (Settings › Conversation): just talk, e.g. {examples.en}</li>
+            {examples.ar ? (
+              <li dir="rtl" lang="ar" className="list-none text-right">
+                {examples.ar}
+              </li>
+            ) : null}
             <li>Guided style: “hi” shows the menu; tap the buttons and list rows</li>
             <li>“I want to talk to someone” hands the chat to a human; reply from the Inbox and it shows up here</li>
           </ul>

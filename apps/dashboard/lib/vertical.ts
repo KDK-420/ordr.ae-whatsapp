@@ -82,11 +82,17 @@ export function offeringKinds(blueprintId: string | undefined, current?: Offerin
 }
 
 /** Example things a customer might type to the bot, shown on the Demo page: they follow the kind of business. */
-const SALON_EXAMPLES = "“can I get a haircut tomorrow afternoon?”, “what do you charge for colour?”, “cancel my booking”";
-const DEMO_EXAMPLES: Record<string, string> = {
-  academy:
-    "“can I book a trial session this Saturday morning?”, “how much is a 60-minute private lesson?”, “cancel my booking for Monday”; " +
-    "in Arabic: “هل يمكنني حجز حصة تجريبية صباح يوم السبت؟”, “كم تبلغ تكلفة الدرس الخاص لمدة ستين دقيقة؟”, “أود إلغاء حجزي ليوم الاثنين”",
+export interface DemoExamples {
+  en: string;
+  /** Arabic examples (Modern Standard Arabic), shown on their own right-to-left line; absent for most businesses. */
+  ar?: string;
+}
+const SALON_EXAMPLES: DemoExamples = { en: "“can I get a haircut tomorrow afternoon?”, “what do you charge for colour?”, “cancel my booking”" };
+const DEMO_EXAMPLES: Record<string, DemoExamples> = {
+  academy: {
+    en: "“can I book a trial session this Saturday morning?”, “how much is a 60-minute private lesson?”, “cancel my booking for Monday”",
+    ar: "«هل يمكنني حجز حصة تجريبية صباح يوم السبت؟»، «كم تبلغ تكلفة الدرس الخاص لمدة ستين دقيقة؟»، «أود إلغاء حجزي ليوم الاثنين»",
+  },
 };
 
-export const demoExamples = (blueprintId?: string | null): string => DEMO_EXAMPLES[blueprintId ?? ""] ?? SALON_EXAMPLES;
+export const demoExamples = (blueprintId?: string | null): DemoExamples => DEMO_EXAMPLES[blueprintId ?? ""] ?? SALON_EXAMPLES;
