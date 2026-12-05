@@ -2,7 +2,16 @@
  * Arabic (Modern Standard Arabic) for the merchant dashboard, keyed by the English text the
  * components use. Add a line here to translate more; anything missing shows in English.
  */
+import { AR_CATALOG } from "@/lib/ar-catalog";
+import { AR_CLASSES } from "@/lib/ar-classes";
+import { AR_INBOX } from "@/lib/ar-inbox";
+import { AR_SETTINGS } from "@/lib/ar-settings";
+
 export const AR: Record<string, string> = {
+  ...AR_CLASSES,
+  ...AR_CATALOG,
+  ...AR_INBOX,
+  ...AR_SETTINGS,
   // Navigation and chrome
   Apps: "التطبيقات",
   Orders: "الطلبات",
