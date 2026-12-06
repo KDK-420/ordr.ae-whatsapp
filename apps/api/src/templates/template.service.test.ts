@@ -34,7 +34,7 @@ describe("TemplateService", () => {
 
     // Submitting again does not resubmit templates already under review.
     await service.submitDefaults(tenantId, ["en", "ar"]);
-    expect(api.created).toHaveLength(6);
+    expect(api.created).toHaveLength(8);
   });
 
   it("syncs review statuses from Meta and then serves approved templates with fallbacks", async () => {
