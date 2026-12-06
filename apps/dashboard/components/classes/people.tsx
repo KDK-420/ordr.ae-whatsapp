@@ -4,6 +4,7 @@ import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react
 import { addParticipant, cancelPass, issuePass, listParticipants, type ParticipantView, passLabel, type Timetable, updateParticipant } from "@/lib/classes";
 import { localized, money } from "@/lib/format";
 import { useT } from "@/lib/i18n";
+import { MoneyPanel } from "../money-panel";
 import { Drawer, Empty, errorText, Field, inputCls, primaryBtn, quietBtn } from "./ui";
 
 /** Everyone who takes classes, with the parent to message and what is left on their passes. */
@@ -179,7 +180,7 @@ function Person({ person, timetable, owner, onClose, onChanged }: { person: Part
           {person.passes.length === 0 ? <p className="mb-3 text-sm text-slate-500">{t("No pass yet. Without one, each session is paid at the academy.")}</p> : null}
           <ul className="mb-3 space-y-2 empty:hidden">
             {person.passes.map((x) => (
-              <li key={x.id} className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm ${x.usable ? "border-green-200 bg-green-50" : "border-slate-200 bg-slate-50 text-slate-500"}`}>
+              <li key={x.id} className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm ${x.usable ? "border-green-200 bg-green-50" : "border-slate-200 bg-slate-50 text-slate-500"}`}>
                 <span>
                   <span className="font-medium">{x.name}</span>
                   <span className="block text-xs">
@@ -191,6 +192,11 @@ function Person({ person, timetable, owner, onClose, onChanged }: { person: Part
                   <button type="button" disabled={busy !== null} onClick={() => window.confirm(t("Cancel the pass “{name}”? Sessions already booked stay booked.", { name: x.name })) && run(x.id, () => cancelPass(x.id), t("Could not cancel the pass"))} className="shrink-0 text-xs text-slate-600 underline-offset-2 hover:text-red-700 hover:underline">
                     {t("Cancel pass")}
                   </button>
+                ) : null}
+                {x.status === "active" && x.pricePaidMinor > 0 ? (
+                  <div className="w-full border-t border-slate-200 pt-2 text-slate-900">
+                    <MoneyPanel target="passes" id={x.id} currency={timetable.currency} timezone={timetable.timezone} compact />
+                  </div>
                 ) : null}
               </li>
             ))}
@@ -213,7 +219,7 @@ function Person({ person, timetable, owner, onClose, onChanged }: { person: Part
                 </button>
               </div>
               <p className="mt-2 text-xs text-slate-500">
-                {plan ? `${t("{pack}, valid {days} days from today.", { pack: plan.sessions === null ? t("Unlimited sessions") : t("{n} sessions", { n: plan.sessions }), days: plan.validDays })} ` : ""}{t("Take the payment as you do today; this only records that the pass was sold.")}
+                {plan ? `${t("{pack}, valid {days} days from today.", { pack: plan.sessions === null ? t("Unlimited sessions") : t("{n} sessions", { n: plan.sessions }), days: plan.validDays })} ` : ""}{t("Adding the pass records the sale. Then record how it was paid on the pass above.")}
               </p>
             </div>
           )}

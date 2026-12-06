@@ -103,6 +103,11 @@ export class PrismaPaymentIntentRepository implements PaymentIntentRepository {
     const rows = await this.prisma.paymentIntent.findMany({ where: { status: "pending", expiresAt: { lt: now } }, take: limit, orderBy: { expiresAt: "asc" } });
     return rows.map(toIntent);
   }
+
+  async listPaid(tenantId: string, from: Date, to: Date): Promise<PaymentIntentRecord[]> {
+    const rows = await this.prisma.paymentIntent.findMany({ where: { tenantId, status: "paid", paidAt: { gte: from, lt: to } }, orderBy: { paidAt: "asc" } });
+    return rows.map(toIntent);
+  }
 }
 
 const toPush = (r: { id: string; userId: string; tenantId: string; endpoint: string; keys: unknown; userAgent: string | null; createdAt: Date }): PushSubscriptionRecord => ({

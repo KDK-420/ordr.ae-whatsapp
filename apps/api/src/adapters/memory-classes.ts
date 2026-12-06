@@ -137,6 +137,7 @@ export class InMemoryClassRepository implements ClassRepository {
       .filter((b) => (!f.customerId || b.customerId === f.customerId) && (!f.participantId || b.participantId === f.participantId))
       .filter((b) => !f.statuses || f.statuses.includes(b.status))
       .filter((b) => (!f.from || new Date(b.startAt) >= f.from) && (!f.to || new Date(b.startAt) < f.to))
+      .filter((b) => (!f.createdFrom || new Date(b.createdAt) >= f.createdFrom) && (!f.createdTo || new Date(b.createdAt) < f.createdTo))
       .sort((a, b) => a.startAt.localeCompare(b.startAt) || a.createdAt.localeCompare(b.createdAt))
       .map(copy);
   }

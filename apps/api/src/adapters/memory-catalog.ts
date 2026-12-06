@@ -365,6 +365,13 @@ export class InMemoryOrderRepository implements OrderRepository {
     return o ? structuredClone(o) : null;
   }
 
+  async listCreated(tenantId: string, opts: { from: Date; to: Date; branchId?: string }): Promise<Order[]> {
+    return this.orders
+      .filter((x) => x.tenantId === tenantId && new Date(x.createdAt) >= opts.from && new Date(x.createdAt) < opts.to && (!opts.branchId || x.branchId === opts.branchId))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.number - b.number)
+      .map((x) => structuredClone(x));
+  }
+
   async listRecent(tenantId: string, opts: { customerId?: string; branchId?: string; statuses?: string[]; since?: Date; createdSince?: Date; limit?: number } = {}): Promise<Order[]> {
     const limit = opts.limit ?? 100;
     return this.orders

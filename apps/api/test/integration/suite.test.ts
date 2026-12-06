@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaOrderRepository } from "../../src/adapters/prisma-catalog";
+import { PrismaPaymentIntentRepository } from "../../src/adapters/prisma-commerce";
 import { PrismaInventoryRepository, PrismaSuiteRepository } from "../../src/adapters/prisma-suite";
 import type { CreateOrderInput } from "../../src/ports";
 
@@ -49,6 +50,8 @@ afterAll(async () => {
     await prisma.stockItem.deleteMany({ where: { tenantId: id } });
     await prisma.heldTicket.deleteMany({ where: { tenantId: id } });
     await prisma.orderPayment.deleteMany({ where: { tenantId: id } });
+    await prisma.paymentIntent.deleteMany({ where: { tenantId: id } });
+    await prisma.expense.deleteMany({ where: { tenantId: id } });
     await prisma.outboxEvent.deleteMany({ where: { tenantId: id } });
     await prisma.order.deleteMany({ where: { tenantId: id } });
     await prisma.branch.deleteMany({ where: { tenantId: id } });
@@ -144,5 +147,64 @@ describe("Prisma restaurant suite", () => {
     expect(await inv.getPurchase(otherTenantId, po1.id)).toBeNull();
     expect((await inv.listPurchases(tenantId, { branchId: branch.id })).map((p) => p.number)).toEqual([2, 1]);
     expect((await inv.updateItem(tenantId, beans.id, { costMinor: 9800 }))?.costMinor).toBe(9800);
+  });
+
+  it("the money ledger holds payments and refunds for orders, passes and class places; expenses and period queries are tenant-scoped", async () => {
+    const orders = new PrismaOrderRepository(prisma);
+    const suite = new PrismaSuiteRepository(prisma);
+    const intents = new PrismaPaymentIntentRepository(prisma);
+    const branch = await suite.createBranch(tenantId, { name: "Ledger branch" });
+    const before = new Date(Date.now() - 1000);
+    const a = await orders.create(order({ branchId: branch.id }));
+    const b = await orders.create(order());
+
+    await suite.addPayment({ tenantId, orderId: a.id, branchId: branch.id, method: "cash", amountMinor: 3360, tenderedMinor: 4000, changeMinor: 640 });
+    const refund = await suite.addPayment({ tenantId, orderId: a.id, branchId: branch.id, kind: "refund", method: "cash", amountMinor: 1000, note: "one item returned" });
+    expect(refund).toMatchObject({ kind: "refund", orderId: a.id, note: "one item returned" });
+    const passLine = await suite.addPayment({ tenantId, passId: `pass_${suffix}`, method: "transfer", amountMinor: 80_000, reference: "TRX 1" });
+    expect(passLine).toMatchObject({ kind: "payment", passId: `pass_${suffix}`, orderId: undefined, method: "transfer" });
+    await suite.addPayment({ tenantId, classBookingId: `seat_${suffix}`, method: "other", amountMinor: 9000 });
+
+    // The till asks for an order's payments: refunds are not among them unless asked for.
+    expect((await suite.listPayments(tenantId, { orderId: a.id })).map((p) => [p.kind, p.amountMinor])).toEqual([["payment", 3360]]);
+    expect((await suite.listPayments(tenantId, { orderId: a.id, kind: "all" })).map((p) => p.kind)).toEqual(["payment", "refund"]);
+    expect((await suite.listPayments(tenantId, { orderId: a.id, kind: "refund" })).map((p) => p.amountMinor)).toEqual([1000]);
+    expect(await suite.listPayments(tenantId, { passId: `pass_${suffix}` })).toHaveLength(1);
+    expect(await suite.listPayments(tenantId, { classBookingId: `seat_${suffix}`, kind: "all" })).toHaveLength(1);
+    expect((await suite.listPayments(tenantId, { orderIds: [a.id, b.id], kind: "all" })).length).toBe(2);
+    expect((await suite.listPayments(tenantId, { from: before, kind: "all" })).length).toBeGreaterThanOrEqual(4);
+    expect(await suite.listPayments(tenantId, { branchId: branch.id, kind: "all", from: before })).toHaveLength(2);
+    expect(await suite.listPayments(otherTenantId, { from: before, kind: "all" })).toEqual([]);
+
+    // Orders placed in a period, oldest first, by branch when asked.
+    const placed = await orders.listCreated(tenantId, { from: before, to: new Date(Date.now() + 1000) });
+    expect(placed.slice(-2).map((o) => o.id)).toEqual([a.id, b.id]);
+    expect(placed[0]!.items.length).toBeGreaterThan(0);
+    expect((await orders.listCreated(tenantId, { from: before, to: new Date(Date.now() + 1000), branchId: branch.id })).map((o) => o.id)).toEqual([a.id]);
+    expect(await orders.listCreated(tenantId, { from: new Date(Date.now() + 60_000), to: new Date(Date.now() + 120_000) })).toEqual([]);
+    expect(await orders.listCreated(otherTenantId, { from: before, to: new Date(Date.now() + 1000) })).toEqual([]);
+
+    // Online payments that went through in a period.
+    const intent = await intents.create({ id: `pi_led_${suffix}`, tenantId, orderId: b.id, provider: `led-${suffix}`, amountMinor: 3360, currency: "AED", checkoutUrl: "https://x/pay", expiresAt: new Date(Date.now() + 60_000).toISOString() });
+    expect(await intents.listPaid(tenantId, before, new Date(Date.now() + 1000))).toEqual([]);
+    await intents.setStatus(intent.id, "paid", { providerRef: "ref-1", paidAt: new Date() });
+    expect((await intents.listPaid(tenantId, before, new Date(Date.now() + 1000))).map((i) => [i.orderId, i.amountMinor])).toEqual([[b.id, 3360]]);
+    expect(await intents.listPaid(otherTenantId, before, new Date(Date.now() + 1000))).toEqual([]);
+
+    // Expenses: by date, newest first; a change replaces and clears; a delete says whether it existed.
+    const rent = await suite.addExpense(tenantId, { date: "2026-12-01", category: "Rent", amountMinor: 105_000, vatMinor: 5000, vendor: "Landlord", note: "December", createdBy: "user:it" });
+    const pay = await suite.addExpense(tenantId, { date: "2026-12-15", category: "Salaries", amountMinor: 40_000 });
+    expect(rent).toMatchObject({ category: "Rent", vatMinor: 5000, vendor: "Landlord", createdBy: "user:it" });
+    expect(pay.vatMinor).toBe(0);
+    expect((await suite.listExpenses(tenantId, { fromDate: "2026-12-01", toDate: "2026-12-31" })).map((e) => e.category)).toEqual(["Salaries", "Rent"]);
+    expect((await suite.listExpenses(tenantId, { fromDate: "2026-12-02", toDate: "2026-12-31" })).map((e) => e.category)).toEqual(["Salaries"]);
+    expect(await suite.listExpenses(otherTenantId, { fromDate: "2026-12-01", toDate: "2026-12-31" })).toEqual([]);
+    const changed = await suite.updateExpense(tenantId, rent.id, { amountMinor: 100_000, vatMinor: 0, vendor: "", note: "" });
+    expect(changed).toMatchObject({ amountMinor: 100_000, vatMinor: 0, category: "Rent", date: "2026-12-01" });
+    expect(changed?.vendor).toBeUndefined();
+    expect(await suite.updateExpense(otherTenantId, rent.id, { amountMinor: 1 })).toBeNull();
+    expect(await suite.deleteExpense(otherTenantId, rent.id)).toBe(false);
+    expect(await suite.deleteExpense(tenantId, rent.id)).toBe(true);
+    expect(await suite.deleteExpense(tenantId, rent.id)).toBe(false);
   });
 });

@@ -17,6 +17,7 @@ function sections(tenant: Me["tenant"]): Array<{ href: string; title: string; bo
     { href: "/settings/team", title: team.title, body: team.card, module: "resources" },
     { href: "/classes", title: "Classes", body: "The weekly timetable, who is in each session, participants, passes and the booking rules.", module: "classes" },
     { href: "/properties", title: "Resorts", body: "The properties you run from this number: address, check-in times, amenities and photos. Room types live in the catalog.", module: "properties" },
+    { href: "/settings/summary", title: "Daily summary", body: "The day's sales, money collected and what is still unpaid, sent to you on WhatsApp once a day." },
     { href: "/settings/staff", title: "Staff", body: "Who can sign in to this dashboard. Owners can add staff and reset passwords." },
     { href: "/settings/password", title: "Your password", body: "Change the password you sign in with." },
   ];

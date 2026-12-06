@@ -80,6 +80,10 @@ describe("Group classes on Postgres", () => {
     const again = await repo.takeSeat(seat(seated.participantId), 3, true);
     expect(again.status).toBe("waitlisted");
     expect(await repo.listBookings(tenantId, { participantId: seated.participantId })).toHaveLength(2);
+    // By the day a place was booked, whenever its session is.
+    expect((await repo.listBookings(tenantId, { createdFrom: new Date(Date.now() - 60_000), createdTo: new Date(Date.now() + 60_000) })).length).toBeGreaterThan(0);
+    expect(await repo.listBookings(tenantId, { createdFrom: new Date(Date.now() + 60_000) })).toEqual([]);
+    expect(await repo.listBookings(tenantId, { createdTo: new Date(Date.now() - 60_000) })).toEqual([]);
     expect(await repo.listBookings(tenantId, { from: new Date("2026-12-07T00:00:00Z"), to: new Date("2026-12-08T00:00:00Z"), statuses: ["waitlisted"] })).toHaveLength(5);
   });
 

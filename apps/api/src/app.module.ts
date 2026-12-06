@@ -84,6 +84,11 @@ import { MerchantSettingsController } from "./merchant/settings.controller";
 import { MerchantConversationsController } from "./merchant/conversations.controller";
 import { MerchantUsersController } from "./merchant/users.controller";
 import { MerchantOrdersService } from "./merchant/merchant-orders.service";
+import { MoneyController } from "./money/money.controller";
+import { MoneyService } from "./money/money.service";
+import { DailySummaryService } from "./reports/daily-summary.service";
+import { ReportsController } from "./reports/reports.controller";
+import { ReportsService } from "./reports/reports.service";
 import { MerchantOrdersController } from "./merchant/orders.controller";
 import { MerchantTemplatesController } from "./merchant/templates.controller";
 import { InMemoryClassRepository } from "./adapters/memory-classes";
@@ -261,6 +266,9 @@ export class AppModule {
       AuthService,
       AuthGuard,
       MerchantOrdersService,
+      MoneyService,
+      ReportsService,
+      DailySummaryService,
       TemplateService,
       InboxService,
       AdminService,
@@ -459,6 +467,8 @@ export class AppModule {
               WebhookController,
               AuthController,
               MerchantOrdersController,
+              MoneyController,
+              ReportsController,
               MerchantTemplatesController,
               MerchantConversationsController,
               MerchantSimulatorController,

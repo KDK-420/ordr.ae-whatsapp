@@ -10,8 +10,8 @@ import { useI18n } from "@/lib/i18n";
 /** How often the nav re-counts threads waiting for a person. */
 const HUMAN_COUNT_POLL_MS = 15000;
 
-/** `module` hides the entry unless the tenant's blueprint lists that dashboard module; `admin` shows it to platform admins only. */
-const NAV: Array<{ href: string; label: string; module?: string; admin?: boolean; suite?: boolean }> = [
+/** `module` hides the entry unless the tenant's blueprint lists that dashboard module; `admin` shows it to platform admins only; `owner` to the business's owners. */
+const NAV: Array<{ href: string; label: string; module?: string; admin?: boolean; suite?: boolean; owner?: boolean }> = [
   { href: "/r", label: "Apps", suite: true },
   { href: "/orders", label: "Orders" },
   { href: "/calendar", label: "Calendar", module: "calendar" },
@@ -19,6 +19,7 @@ const NAV: Array<{ href: string; label: string; module?: string; admin?: boolean
   { href: "/properties", label: "Resorts", module: "properties" },
   { href: "/inbox", label: "Inbox" },
   { href: "/catalog", label: "Catalog" },
+  { href: "/reports", label: "Reports", owner: true },
   { href: "/settings", label: "Settings" },
   { href: "/demo", label: "Demo" },
   { href: "/admin", label: "Admin", admin: true },
@@ -60,7 +61,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   // "Apps" opens the restaurant suite (till, kitchen, inventory) for tenants that have any of it.
   const hasSuite = session?.tenant?.suite?.some((m) => m !== "whatsapp") ?? false;
-  const items = NAV.filter((item) => (!item.module || session?.tenant?.modules.includes(item.module)) && (!item.admin || session?.user.platformAdmin) && (!item.suite || hasSuite));
+  const items = NAV.filter((item) => (!item.module || session?.tenant?.modules.includes(item.module)) && (!item.admin || session?.user.platformAdmin) && (!item.suite || hasSuite) && (!item.owner || session?.user.role === "owner" || session?.user.platformAdmin));
   const links = items.map((item) => {
     const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
     return (
@@ -93,12 +94,12 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
           <div className="flex items-center gap-2 text-sm md:gap-3">
             {session?.tenant ? (
-              <span className="hidden items-center gap-2 text-slate-600 lg:inline-flex">
+              <span className="hidden min-w-0 items-center gap-2 text-slate-600 lg:inline-flex">
                 {tenantLogo(session.tenant.slug) ? <img src={tenantLogo(session.tenant.slug)!} alt="" width={28} height={28} className="h-7 w-7 rounded-full" /> : null}
-                {session.tenant.name}
+                <span className="max-w-40 truncate">{session.tenant.name}</span>
               </span>
             ) : null}
-            {session ? <span className="hidden text-slate-400 xl:inline">{session.user.email}</span> : null}
+            {session ? <span className="hidden text-slate-400 2xl:inline">{session.user.email}</span> : null}
             <button
               type="button"
               onClick={() => setLang(lang === "ar" ? "en" : "ar")}

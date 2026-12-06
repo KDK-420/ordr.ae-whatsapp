@@ -313,10 +313,17 @@ export interface ConversationSettings {
   siteUrl: string;
   /** Staff WhatsApp numbers (digits only) alerted when the bot hands a thread over; at most 5. */
   handoffNumbers: string[];
+  /** The day's sales sent to the owner on WhatsApp: on or off, the local time "HH:MM", and up to 3 numbers. */
+  dailySummary: DailySummarySettings;
   assistantAvailable: boolean;
 }
+export interface DailySummarySettings {
+  enabled: boolean;
+  time: string;
+  numbers: string[];
+}
 export const getConversationSettings = () => call<ConversationSettings>("/merchant/settings");
-export const updateConversationSettings = (patch: { conversationStyle?: "guided" | "natural"; facts?: string[]; profile?: BusinessProfile; handoffNumbers?: string[]; site?: SiteSettings }) =>
+export const updateConversationSettings = (patch: { conversationStyle?: "guided" | "natural"; facts?: string[]; profile?: BusinessProfile; handoffNumbers?: string[]; site?: SiteSettings; dailySummary?: DailySummarySettings }) =>
   call<ConversationSettings>("/merchant/settings", { method: "PATCH", body: JSON.stringify(patch) });
 
 export interface PooledNumber {

@@ -3,10 +3,14 @@ import type {
   BaseUnit,
   Branch,
   BranchInput,
+  Expense,
+  ExpenseInput,
   HeldTicketRecord,
   InventoryRepository,
   MovementType,
+  NewPayment,
   OrderPaymentRecord,
+  PaymentFilter,
   PaymentMethod,
   PurchaseLine,
   PurchaseOrder,
@@ -33,10 +37,16 @@ const stations = (v: Prisma.JsonValue): Station[] =>
 
 const toBranch = (r: Prisma.BranchGetPayload<Record<string, never>>): Branch => ({ id: r.id, tenantId: r.tenantId, name: r.name, address: r.address ?? undefined, phone: r.phone ?? undefined, stations: stations(r.stations), sortOrder: r.sortOrder, isActive: r.isActive });
 
+const toExpense = (r: Prisma.ExpenseGetPayload<Record<string, never>>): Expense => ({ id: r.id, tenantId: r.tenantId, branchId: r.branchId ?? undefined, date: r.date, category: r.category, amountMinor: r.amountMinor, vatMinor: r.vatMinor, vendor: r.vendor ?? undefined, note: r.note ?? undefined, createdBy: r.createdBy ?? undefined, createdAt: r.createdAt.toISOString() });
+
 const toPayment = (r: Prisma.OrderPaymentGetPayload<Record<string, never>>): OrderPaymentRecord => ({
   id: r.id,
   tenantId: r.tenantId,
-  orderId: r.orderId,
+  orderId: r.orderId ?? undefined,
+  passId: r.passId ?? undefined,
+  classBookingId: r.classBookingId ?? undefined,
+  kind: r.kind === "refund" ? "refund" : "payment",
+  note: r.note ?? undefined,
   branchId: r.branchId ?? undefined,
   method: r.method as PaymentMethod,
   amountMinor: r.amountMinor,
@@ -85,16 +95,38 @@ export class PrismaSuiteRepository implements SuiteRepository {
     );
   }
 
-  async addPayment(input: Omit<OrderPaymentRecord, "id" | "createdAt">): Promise<OrderPaymentRecord> {
-    return toPayment(await this.prisma.orderPayment.create({ data: { tenantId: input.tenantId, orderId: input.orderId, branchId: input.branchId ?? null, method: input.method, amountMinor: input.amountMinor, tenderedMinor: input.tenderedMinor ?? null, changeMinor: input.changeMinor ?? null, reference: input.reference ?? null, createdBy: input.createdBy ?? null } }));
+  async addPayment(input: NewPayment): Promise<OrderPaymentRecord> {
+    return toPayment(await this.prisma.orderPayment.create({ data: { tenantId: input.tenantId, orderId: input.orderId ?? null, passId: input.passId ?? null, classBookingId: input.classBookingId ?? null, kind: input.kind ?? "payment", note: input.note ?? null, branchId: input.branchId ?? null, method: input.method, amountMinor: input.amountMinor, tenderedMinor: input.tenderedMinor ?? null, changeMinor: input.changeMinor ?? null, reference: input.reference ?? null, createdBy: input.createdBy ?? null } }));
   }
 
-  async listPayments(tenantId: string, opts: { orderId?: string; branchId?: string; from?: Date; to?: Date }): Promise<OrderPaymentRecord[]> {
+  async listPayments(tenantId: string, opts: PaymentFilter): Promise<OrderPaymentRecord[]> {
+    const kind = opts.kind ?? "payment";
     const rows = await this.prisma.orderPayment.findMany({
-      where: { tenantId, ...(opts.orderId ? { orderId: opts.orderId } : {}), ...(opts.branchId ? { branchId: opts.branchId } : {}), ...(opts.from || opts.to ? { createdAt: { ...(opts.from ? { gte: opts.from } : {}), ...(opts.to ? { lt: opts.to } : {}) } } : {}) },
+      where: { tenantId, ...(kind === "all" ? {} : { kind }), ...(opts.orderId ? { orderId: opts.orderId } : {}), ...(opts.orderIds ? { orderId: { in: opts.orderIds } } : {}), ...(opts.passId ? { passId: opts.passId } : {}), ...(opts.classBookingId ? { classBookingId: opts.classBookingId } : {}), ...(opts.branchId ? { branchId: opts.branchId } : {}), ...(opts.from || opts.to ? { createdAt: { ...(opts.from ? { gte: opts.from } : {}), ...(opts.to ? { lt: opts.to } : {}) } } : {}) },
       orderBy: { createdAt: "asc" },
     });
     return rows.map(toPayment);
+  }
+
+  async listExpenses(tenantId: string, opts: { fromDate: string; toDate: string; branchId?: string }): Promise<Expense[]> {
+    const rows = await this.prisma.expense.findMany({ where: { tenantId, date: { gte: opts.fromDate, lte: opts.toDate }, ...(opts.branchId ? { branchId: opts.branchId } : {}) }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] });
+    return rows.map(toExpense);
+  }
+
+  async addExpense(tenantId: string, input: ExpenseInput): Promise<Expense> {
+    return toExpense(await this.prisma.expense.create({ data: { tenantId, branchId: input.branchId ?? null, date: input.date, category: input.category, amountMinor: input.amountMinor, vatMinor: input.vatMinor ?? 0, vendor: input.vendor ?? null, note: input.note ?? null, createdBy: input.createdBy ?? null } }));
+  }
+
+  async updateExpense(tenantId: string, id: string, patch: Partial<ExpenseInput>): Promise<Expense | null> {
+    const blank = (v: string | undefined) => (v === undefined ? undefined : v || null);
+    const { count } = await this.prisma.expense.updateMany({ where: { tenantId, id }, data: { date: patch.date, category: patch.category, amountMinor: patch.amountMinor, vatMinor: patch.vatMinor, branchId: blank(patch.branchId), vendor: blank(patch.vendor), note: blank(patch.note) } });
+    if (count === 0) return null;
+    const row = await this.prisma.expense.findFirst({ where: { tenantId, id } });
+    return row ? toExpense(row) : null;
+  }
+
+  async deleteExpense(tenantId: string, id: string): Promise<boolean> {
+    return (await this.prisma.expense.deleteMany({ where: { tenantId, id } })).count > 0;
   }
 
   async holdTicket(input: Omit<HeldTicketRecord, "id" | "createdAt">): Promise<HeldTicketRecord> {

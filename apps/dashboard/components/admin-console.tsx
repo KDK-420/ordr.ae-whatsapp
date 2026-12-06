@@ -12,6 +12,7 @@ import {
   releasePooledNumber,
   resetTenantOwnerPassword,
 } from "@/lib/api";
+import { AdminSales } from "./admin-sales";
 import type { SuiteModule } from "@/lib/suite";
 import { ALL_MODULES, ModulePicker, SwatchPicker, TenantSuiteDrawer } from "./admin-suite";
 
@@ -196,6 +197,8 @@ export function AdminConsole() {
           </table>
         </div>
       </section>
+
+      <AdminSales />
 
       {creating && data ? (
         <NewTenantDrawer

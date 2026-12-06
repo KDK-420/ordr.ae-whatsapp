@@ -5,6 +5,7 @@ import { AssistantService } from "../ai/assistant.service";
 import { AuthGuard, CurrentUser } from "../auth/auth.guard";
 import type { AuthUser } from "../auth/auth.service";
 import { handoffNumbers, MAX_HANDOFF_NUMBERS } from "../conversation/handoff-notifier";
+import { dailySummarySettings, MAX_SUMMARY_NUMBERS } from "../reports/daily-summary.service";
 import type { AppConfig } from "../config";
 import type { BlueprintRegistry, TenantRepository } from "../ports";
 import { businessProfile } from "../tenant-profile";
@@ -37,6 +38,14 @@ const PatchSchema = z.object({
     .optional(),
   /** Staff WhatsApp numbers (E.164 digits, "+" and spaces tolerated) alerted when the bot hands a thread over. An empty list clears them. */
   handoffNumbers: z.array(z.string().trim().regex(/^\+?[\d\s-]{8,20}$/, "must be a phone number in international format")).max(MAX_HANDOFF_NUMBERS).optional(),
+  /** The day's sales, sent to these WhatsApp numbers once a day at this local time. */
+  dailySummary: z
+    .object({
+      enabled: z.boolean(),
+      time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "must be a time like 21:00"),
+      numbers: z.array(z.string().trim().regex(/^\+?[\d\s-]{8,20}$/, "must be a phone number in international format")).max(MAX_SUMMARY_NUMBERS),
+    })
+    .optional(),
 });
 
 /** Tenant-level settings an owner can change: how the bot talks and what it knows. */
@@ -66,6 +75,11 @@ export class MerchantSettingsController {
     if (parsed.data.profile) patch.profile = businessProfile({ profile: parsed.data.profile });
     if (parsed.data.site) patch.site = siteSettings({ site: parsed.data.site });
     if (parsed.data.handoffNumbers) patch.handoffNumbers = handoffNumbers({ handoffNumbers: parsed.data.handoffNumbers });
+    if (parsed.data.dailySummary) {
+      // Keeps the day it was last sent, so changing the time does not send today's a second time.
+      const current = await this.tenants.findById(user.tenantId);
+      patch.dailySummary = { ...dailySummarySettings({ dailySummary: parsed.data.dailySummary }), lastSent: current ? dailySummarySettings(current.settings).lastSent : undefined };
+    }
     if (!(await this.tenants.updateSettings(user.tenantId, patch))) throw new NotFoundException("tenant not found");
     return this.view(user.tenantId);
   }
@@ -84,6 +98,7 @@ export class MerchantSettingsController {
       site: siteSettings(tenant.settings),
       siteUrl: `https://${tenant.slug}.${this.config.SITE_BASE_DOMAIN}`,
       handoffNumbers: handoffNumbers(tenant.settings),
+      dailySummary: (({ enabled, time, numbers }) => ({ enabled, time, numbers }))(dailySummarySettings(tenant.settings)),
       /** Natural style needs the model; without the key it silently runs guided. */
       assistantAvailable: this.assistant.conversational,
     };

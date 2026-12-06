@@ -152,6 +152,7 @@ export class PrismaClassRepository implements ClassRepository {
         ...(f.participantId ? { participantId: f.participantId } : {}),
         ...(f.statuses ? { status: { in: f.statuses } } : {}),
         ...(f.from || f.to ? { startAt: { ...(f.from ? { gte: f.from } : {}), ...(f.to ? { lt: f.to } : {}) } } : {}),
+        ...(f.createdFrom || f.createdTo ? { createdAt: { ...(f.createdFrom ? { gte: f.createdFrom } : {}), ...(f.createdTo ? { lt: f.createdTo } : {}) } } : {}),
       },
       orderBy: [{ startAt: "asc" }, { createdAt: "asc" }],
     });
