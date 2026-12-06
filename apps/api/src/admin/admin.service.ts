@@ -3,11 +3,17 @@ import { addDays, type Channel, localDateKey, type Tenant, zonedToUtc } from "@o
 import { type DemoSet, demoDataFor } from "../actions/demo";
 import type { AcademyDemo } from "../actions/demo-academy";
 import type { CoffeeDemo } from "../actions/demo-coffee";
+import type { EventsDemo } from "../actions/demo-events";
 import { hashPassword } from "../auth/password";
 import { ClassFullError, type ClassRepository, type ClassSchedule, occurrences } from "../classes/types";
 import { temporaryPassword } from "../merchant/users.controller";
+import { MoneyService } from "../money/money.service";
+import { OrderService } from "../orders/order.service";
 import type { BlueprintRegistry, CatalogRepository, ChannelInput, ConversationRepository, NumberPoolRepository, PooledNumber, PropertyRepository, ResourceRepository, TenantRepository, UserRecord, UserRepository } from "../ports";
 import { type InventoryRepository, SUITE_MODULES, type SuiteModule, type SuiteRepository, type SwatchId } from "../suite/types";
+import { EventService } from "../staffing/event.service";
+import { StaffingService } from "../staffing/staffing.service";
+import type { StaffingRepository } from "../staffing/types";
 import { TOKENS } from "../tokens";
 
 export interface TenantOverview {
@@ -33,7 +39,7 @@ export interface CreateTenantRequest {
   swatch?: SwatchId;
   /** A fuller demo than the vertical's plain catalog. "coffee": a coffee shop with photos, stations, stock, recipes and suppliers. */
   demoSet?: DemoSet;
-  /** Academy demos: also load made-up families with passes and class places, so the staff screens are not empty. */
+  /** Academy and events demos: also load made-up customers with their class places or event requests, so the staff screens are not empty. */
   sampleBookings?: boolean;
 }
 
@@ -70,6 +76,11 @@ export class AdminService {
     @Inject(TOKENS.InventoryRepository) private readonly inventory: InventoryRepository,
     @Optional() @Inject(TOKENS.ClassRepository) private readonly classes?: ClassRepository,
     @Optional() @Inject(TOKENS.ConversationRepository) private readonly customers?: ConversationRepository,
+    @Optional() @Inject(TOKENS.StaffingRepository) private readonly staffingRepo?: StaffingRepository,
+    @Optional() @Inject(EventService) private readonly events?: EventService,
+    @Optional() @Inject(StaffingService) private readonly staffing?: StaffingService,
+    @Optional() @Inject(MoneyService) private readonly money?: MoneyService,
+    @Optional() @Inject(OrderService) private readonly orders?: OrderService,
   ) {}
 
   async listTenants(): Promise<TenantOverview[]> {
@@ -213,7 +224,55 @@ export class AdminService {
       resourceIds.set(r.id, created.id);
     }
     if (demo.academy) return this.seedAcademy(tenant, demo.academy, { offeringIds, resourceIds }, req.sampleBookings === true);
+    if (demo.events) return this.seedEvents(tenant, demo.events, offeringIds, req.sampleBookings === true);
     return demo.suite ? this.seedSuite(tenant, demo.suite, { categoryIds, offeringIds, optionIds }, req) : tenant;
+  }
+
+  /** The team side of an events demo: the people, the head count each package needs, and what the assistant and the public page say. */
+  private async seedEvents(tenant: Tenant, demo: EventsDemo, offeringIds: Map<string, string>, withSample = false): Promise<Tenant> {
+    if (!this.staffingRepo) return tenant;
+    for (const person of demo.staff) await this.staffingRepo.createStaff(tenant.id, { name: person.name, phone: person.phone, roles: person.roles, language: person.language ?? null });
+    // The head counts are kept per package: follow the demo's package ids to the stored ones.
+    const rules = (demo.settings.events ?? {}) as { staffing?: Record<string, Record<string, number>> };
+    const staffing = Object.fromEntries(Object.entries(rules.staffing ?? {}).flatMap(([demoId, need]) => (offeringIds.has(demoId) ? [[offeringIds.get(demoId)!, need]] : [])));
+    const saved = (await this.tenants.updateSettings(tenant.id, { ...demo.settings, events: { ...rules, staffing } })) ?? tenant;
+    if (withSample) await this.seedEventRequests(saved, demo, offeringIds);
+    return saved;
+  }
+
+  /**
+   * A busy fortnight for a demo events business: requests at different stages, from just received
+   * to confirmed with its team and advance payment. Customers and team have demo numbers, which
+   * the platform never sends to WhatsApp.
+   */
+  private async seedEventRequests(tenant: Tenant, demo: EventsDemo, offeringIds: Map<string, string>, now = new Date()): Promise<void> {
+    if (!this.events || !this.staffing || !this.staffingRepo || !this.customers || !this.money || !this.orders) return;
+    const tz = tenant.timezone || "Asia/Dubai";
+    const today = localDateKey(now, tz);
+    let made = 0;
+    for (const sample of demo.sample.events) {
+      const offeringId = offeringIds.get(sample.packageId);
+      if (!offeringId) continue;
+      try {
+        const customer = await this.customers.upsertCustomer(tenant.id, sample.waId, sample.customer);
+        const { order, details } = await this.events.request({ tenantId: tenant.id, customerId: customer.id, offeringId, startAt: zonedToUtc(addDays(today, sample.inDays), sample.time, tz), eventType: sample.eventType, emirate: sample.emirate, venue: sample.venue, guests: sample.guests, notes: sample.notes, language: tenant.defaultLanguage, source: "whatsapp" });
+        made += 1;
+        if (sample.staffed !== "none") {
+          const invited = (await this.staffingRepo.listAssignments(tenant.id, { orderId: order.id })).filter((a) => a.status === "invited");
+          for (const [i, need] of details.requirements.entries()) {
+            // "some": only the first role gets its people, and one place short when it needs more than one.
+            const take = sample.staffed === "all" ? need.count : i === 0 ? Math.max(1, need.count - 1) : 0;
+            for (const a of invited.filter((x) => x.role === need.role).slice(0, take)) await this.staffing.respond(tenant.id, a.id, true, { quiet: true });
+          }
+        }
+        if (sample.depositPaid && details.depositMinor > 0) await this.money.payOrder(tenant.id, order.id, { method: "transfer", amountMinor: details.depositMinor, note: "Advance payment", actor: "demo" });
+        if (sample.confirmed) await this.orders.transition(tenant.id, order.id, "confirm", "demo");
+      } catch (err) {
+        // A sample that does not fit (the day is full) is left out; the business is created all the same.
+        this.logger.warn(`demo events ${tenant.slug}: sample for ${sample.customer} skipped: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+    this.logger.log(`demo events ${tenant.slug}: ${demo.staff.length} team members, ${made} sample requests`);
   }
 
   /** The class side of an academy demo: the weekly timetable, the passes it sells and what the assistant may say. */

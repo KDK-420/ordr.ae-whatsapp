@@ -13,6 +13,11 @@ export const CLASS_UPDATE_PURPOSE = "class_update";
 /** The day's sales, sent to the owner once a day when they turn it on. */
 export const DAILY_SUMMARY_PURPOSE = "daily_summary";
 
+/** An invitation to work an event, sent to a team member outside the 24 hour window. */
+export const STAFF_INVITE_PURPOSE = "staff_invite";
+/** Anything else about an event for the team or the office: a reminder, a change, a place nobody could fill. */
+export const STAFF_UPDATE_PURPOSE = "staff_update";
+
 /**
  * Templates tenants need. Bodies use Meta's positional placeholders. One with a `module` is only
  * for verticals that have that dashboard module, so a restaurant never submits class messages.
@@ -73,6 +78,30 @@ export const DEFAULT_TEMPLATES: Array<{ purpose: string; name: string; category:
       ar: "هذا هو الملخص اليومي لـ {{1}} بتاريخ {{2}}. إجمالي المبيعات {{3}} من {{4}} عملية بيع. المبلغ المحصّل {{5}} والمبلغ غير المدفوع حتى الآن {{6}}. افتح صفحة التقارير في لوحة التحكم لعرض التفاصيل الكاملة.",
     } as Record<string, string>,
     examples: ["Demo Salon", "Mon 7 Dec", "AED 1,250.00", "14", "AED 980.00", "AED 270.00"],
+  },
+  {
+    purpose: STAFF_INVITE_PURPOSE,
+    module: "staffing",
+    name: "ordr_staff_invite",
+    category: "UTILITY",
+    parameters: ["tenant", "number", "when", "place", "times", "role"],
+    bodies: {
+      en: "New assignment from {{1}}: event {{2}} on {{3}} at {{4}}. {{5}}. Your role: {{6}}. Reply YES {{2}} to accept or NO {{2}} to decline.",
+      ar: "مهمة جديدة من {{1}}: المناسبة {{2}} يوم {{3}} في {{4}}. {{5}}. دورك: {{6}}. أرسل نعم {{2}} للقبول أو لا {{2}} للاعتذار.",
+    } as Record<string, string>,
+    examples: ["Demo Events", "42", "Sun 20 Dec", "Marina Hall, Dubai", "Report 17:00 · Service 18:00 to 23:00", "Barista"],
+  },
+  {
+    purpose: STAFF_UPDATE_PURPOSE,
+    module: "staffing",
+    name: "ordr_staff_update",
+    category: "UTILITY",
+    parameters: ["tenant", "number", "when", "message"],
+    bodies: {
+      en: "Update from {{1}} about event {{2}} on {{3}}: {{4}} Reply here if you have a question.",
+      ar: "تحديث من {{1}} بخصوص المناسبة {{2}} يوم {{3}}: {{4}} راسلنا هنا إذا كان لديك أي سؤال.",
+    } as Record<string, string>,
+    examples: ["Demo Events", "42", "Sun 20 Dec", "The event has been cancelled. You are no longer needed for it."],
   },
 ];
 

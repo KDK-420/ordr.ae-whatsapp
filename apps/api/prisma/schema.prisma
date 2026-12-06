@@ -970,3 +970,86 @@ model ClassPass {
   @@index([tenantId, participantId])
   @@index([tenantId, customerId])
 }
+
+/// A person who works events (barista, assistant, driver). Invited on WhatsApp; not a dashboard user.
+model StaffMember {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  /// E.164 digits without "+"
+  phone     String
+  /// Role ids this person can fill, e.g. ["barista"]
+  roles     Json     @default("[]")
+  language  String?
+  notes     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, phone])
+  @@index([tenantId, isActive])
+}
+
+/// Days a staff member cannot work. Local dates, inclusive.
+model StaffLeave {
+  id        String   @id @default(cuid())
+  tenantId  String
+  staffId   String
+  fromDate  String
+  toDate    String
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, staffId])
+}
+
+/// What an event booking adds to its order: where it is, the advance payment and who it needs.
+model EventBooking {
+  orderId             String    @id
+  tenantId            String
+  eventType           String
+  emirate             String
+  venue               String
+  guests              Int?
+  depositMinor        Int       @default(0)
+  /// [{ role, count }]
+  requirements        Json      @default("[]")
+  /// Time the team needs on site before and after service; kept from the day of booking.
+  setupMinutes        Int       @default(0)
+  dismantleMinutes    Int       @default(0)
+  allocationStartedAt DateTime?
+  shortageAlertedAt   DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([tenantId])
+}
+
+/// One person's place on one event: an invitation and what became of it.
+model StaffAssignment {
+  id          String    @id @default(cuid())
+  tenantId    String
+  orderId     String
+  staffId     String
+  role        String
+  /// invited | accepted | declined | expired | closed | released
+  status      String
+  /// auto | manual
+  source      String    @default("auto")
+  /// The reserved window: setup, service and dismantle.
+  startAt     DateTime
+  endAt       DateTime
+  invitedAt   DateTime  @default(now())
+  respondedAt DateTime?
+  expiresAt   DateTime?
+  sentAt      DateTime?
+  sendError   String?
+  remindedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([orderId, staffId])
+  @@index([tenantId, orderId])
+  @@index([tenantId, staffId, status])
+  @@index([status, expiresAt])
+}

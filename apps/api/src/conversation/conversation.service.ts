@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { type ActionContext, type ActionRegistry, type Blueprint, detectLanguage, FlowRunner, type RunResult, type SessionState } from "@ordr/flow-schema";
 import { image, type InboundContent, type InboundEvent, type InboundMessage, type InboundStatus, type MessageSender, type OutboundMessage, text } from "@ordr/whatsapp";
 import type { Customer, DomainEvent } from "@ordr/domain";
@@ -8,6 +8,7 @@ import { type AgentAttachment, conversationStyle } from "../ai/agent";
 import { AssistantService } from "../ai/assistant.service";
 import type { AppConfig } from "../config";
 import type { BlueprintRegistry, ConversationRecord, ConversationRepository, DedupeStore, EventBus, HandoffRequestRepository, SessionStore, TenantContext, TenantRepository } from "../ports";
+import { StaffingService } from "../staffing/staffing.service";
 import { TOKENS } from "../tokens";
 import { InboundMediaService } from "./inbound-media.service";
 import { textOf } from "./inbound-text";
@@ -64,6 +65,8 @@ export class ConversationService {
     @Inject(AssistantService) private readonly assistant: AssistantService,
     @Inject(InboundMediaService) private readonly media: InboundMediaService,
     @Inject(TOKENS.HandoffRequestRepository) private readonly requests: HandoffRequestRepository,
+    /** Event businesses: a team member answering an invitation is not a customer conversation. */
+    @Optional() @Inject(StaffingService) private readonly staffing?: StaffingService,
   ) {}
 
   async handleEvent(event: InboundEvent): Promise<void> {
@@ -113,6 +116,12 @@ export class ConversationService {
       this.conversations.touchInbound(conversation.id, receivedAt),
       this.sessions.get(tenant.id, event.from),
     ]);
+
+    // A team member's yes or no to an event invitation is settled by the staffing rules, not by the bot.
+    if (blueprint.dashboardModules.includes("staffing") && (await this.staffing?.handleInbound({ tenant, from: event.from, content: event.content }))) {
+      this.markRead(ctx, event.messageId, false);
+      return;
+    }
 
     const runner = this.runnerFor(blueprint);
     const globalFlow = runner.matchGlobalCommand(event.content);

@@ -130,7 +130,9 @@ export function generateSlots(q: SlotQuery): Date[] {
   const out: Date[] = [];
   for (const range of q.hours) {
     const open = zonedToUtc(q.date, range.start, q.tz).getTime();
-    const close = zonedToUtc(q.date, range.end, q.tz).getTime();
+    // A range that ends at or before it starts runs past midnight: "18:00" to "02:00" closes on the next day.
+    const sameDayClose = zonedToUtc(q.date, range.end, q.tz).getTime();
+    const close = sameDayClose > open ? sameDayClose : zonedToUtc(addDays(q.date, 1), range.end, q.tz).getTime();
     for (let start = open; start + q.durationMinutes * 60_000 <= close; start += q.stepMinutes * 60_000) {
       if (start < earliest) continue;
       const s = new Date(start);

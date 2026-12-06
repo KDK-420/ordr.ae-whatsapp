@@ -70,7 +70,7 @@ describe("platform admin: tenants and the number pool", () => {
     const before = await request(server()).get("/merchant/admin/overview").set("authorization", auth);
     expect(before.status).toBe(200);
     expect(before.body.tenants.map((t: { tenant: { slug: string } }) => t.tenant.slug)).toEqual(["seed"]);
-    expect(before.body.verticals.map((v: { id: string }) => v.id).sort()).toEqual(["academy", "resort", "restaurant", "retail", "salon", "sports"]);
+    expect(before.body.verticals.map((v: { id: string }) => v.id).sort()).toEqual(["academy", "events", "resort", "restaurant", "retail", "salon", "sports"]);
 
     const added = await request(server())
       .post("/merchant/admin/numbers")
@@ -173,5 +173,55 @@ describe("platform admin: tenants and the number pool", () => {
     const defaults = async (a: string) => ((await request(server()).get("/merchant/templates").set("authorization", a)).body.defaults as Array<{ name: string }>).map((d) => d.name);
     expect(await defaults(owner.auth)).toContain("ordr_class_update");
     expect(await defaults(salonOwner.auth)).not.toContain("ordr_class_update");
+  });
+  it("creates an events business with its packages, stations, team and head counts, and a busy fortnight when asked", async () => {
+    const { auth } = await login(ADMIN.email, ADMIN.password);
+    const created = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Bean Cart", blueprintId: "events", ownerEmail: "owner@beancart.test", ownerName: "Sami" });
+    expect(created.status).toBe(201);
+    expect(created.body.tenant).toMatchObject({ slug: "bean-cart", blueprintId: "events" });
+    // The public page is ready from the first minute.
+    expect(created.body.tenant.settings.site).toMatchObject({ published: true });
+    const site = await request(server()).get("/v1/sites/bean-cart");
+    expect(site.status).toBe(200);
+    expect(site.body).toMatchObject({ name: "Bean Cart", vertical: "events", headline: "Specialty coffee for your event" });
+    expect(site.body.categories[0].items.map((i: { name: string; price: string }) => [i.name, i.price])[3]).toEqual(["100 cups", "AED 1,600.00"]);
+
+    const owner = await login("owner@beancart.test", created.body.owner.temporaryPassword);
+    const { rules, packages } = (await request(server()).get("/merchant/events/rules").set("authorization", owner.auth)).body as { rules: { staffing: Record<string, Record<string, number>> }; packages: Array<{ id: string; name: string; priceMinor: number }> };
+    expect(packages.map((p) => [p.name, p.priceMinor])).toEqual([["30 cups", 75000], ["50 cups", 90000], ["70 cups", 120000], ["100 cups", 160000], ["150 cups", 230000], ["200 cups", 300000]]);
+    // The head counts follow this business's own package ids, not the demo's.
+    expect(Object.keys(rules.staffing).sort()).toEqual(packages.map((p) => p.id).sort());
+    expect(Object.keys(rules.staffing).some((id) => id.startsWith("pkg_"))).toBe(false);
+    expect(rules.staffing[packages.find((p) => p.name === "200 cups")!.id]).toEqual({ barista: 3, assistant: 2 });
+    const team = (await request(server()).get("/merchant/events/team").set("authorization", owner.auth)).body as { staff: Array<{ name: string; phone: string }> };
+    expect(team.staff).toHaveLength(8);
+    // Demo numbers only: nothing can reach a real phone.
+    expect(team.staff.every((p) => p.phone.startsWith("000"))).toBe(true);
+    // Without the tick there are no made-up requests: a real business starts with its own.
+    expect((await request(server()).get("/merchant/orders?scope=all").set("authorization", owner.auth)).body.orders).toEqual([]);
+
+    const demo = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Demo Coffee Cart", blueprintId: "events", ownerEmail: "owner@democart.test", ownerName: "Demo", sampleBookings: true });
+    expect(demo.status).toBe(201);
+    const demoOwner = await login("owner@democart.test", demo.body.owner.temporaryPassword);
+    type Row = { status: string; customer: { name: string; waId: string }; event: { depositPaid: boolean; venue: string; staffing: { status: string } } };
+    const orders = (await request(server()).get("/merchant/orders?scope=all").set("authorization", demoOwner.auth)).body.orders as Row[];
+    expect(orders).toHaveLength(5);
+    expect(orders.every((o) => o.customer.waId.startsWith("000") && o.event.venue)).toBe(true);
+    const by = (name: string) => orders.find((o) => o.customer.name === name)!;
+    expect(by("Noura Al Suwaidi")).toMatchObject({ status: "confirmed", event: { depositPaid: true, staffing: { status: "fully_staffed" } } });
+    expect(by("Faisal Al Hammadi")).toMatchObject({ status: "requested", event: { depositPaid: true, staffing: { status: "fully_staffed" } } });
+    expect(by("Hessa Al Mazrouei")).toMatchObject({ status: "requested", event: { depositPaid: false } });
+    expect(by("Hessa Al Mazrouei").event.staffing.status).not.toBe("fully_staffed");
+    expect(by("Omar Darwish")).toMatchObject({ status: "requested", event: { depositPaid: false } });
+    expect(by("Latifa Bin Rashid")).toMatchObject({ status: "requested", event: { depositPaid: true } });
+
+    // A salon has no event team: the same address refuses, and it is not offered the team's message templates.
+    const salon = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Glow Salon", blueprintId: "salon", ownerEmail: "owner@glow.test", ownerName: "Lina" });
+    const salonOwner = await login("owner@glow.test", salon.body.owner.temporaryPassword);
+    expect((await request(server()).get("/merchant/events/team").set("authorization", salonOwner.auth)).status).toBe(400);
+    const defaults = async (a: string) => ((await request(server()).get("/merchant/templates").set("authorization", a)).body.defaults as Array<{ name: string }>).map((d) => d.name);
+    expect(await defaults(owner.auth)).toEqual(expect.arrayContaining(["ordr_staff_invite", "ordr_staff_update"]));
+    expect(await defaults(salonOwner.auth)).not.toContain("ordr_staff_invite");
+    expect(await defaults(owner.auth)).not.toContain("ordr_class_update");
   });
 });

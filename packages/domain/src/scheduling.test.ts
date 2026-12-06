@@ -64,3 +64,22 @@ describe("canServe", () => {
     expect(canServe({ skills: ["svc_cut"], isActive: false }, "svc_cut")).toBe(false);
   });
 });
+
+describe("generateSlots past midnight", () => {
+  const late = { date: "2026-10-20", tz: TZ, hours: [{ start: "18:00", end: "02:00" }], stepMinutes: 60, durationMinutes: 300, bufferMinutes: 0, busy: [], now: at("2026-10-19T00:00:00Z"), leadMinutes: 0 };
+  const hhmm = (slots: Date[]) => slots.map((s) => localTime(s, TZ));
+
+  it("treats a range that ends before it starts as closing the next day", () => {
+    // A five hour event may start at 18:00 to 21:00 and still finish by 02:00.
+    expect(hhmm(generateSlots(late))).toEqual(["18:00", "19:00", "20:00", "21:00"]);
+  });
+
+  it("keeps a booking after midnight busy for the evening before", () => {
+    const busy = [{ start: zonedToUtc("2026-10-21", "00:00", TZ), end: zonedToUtc("2026-10-21", "02:00", TZ) }];
+    expect(hhmm(generateSlots({ ...late, busy }))).toEqual(["18:00", "19:00"]);
+  });
+
+  it("leaves same-day ranges as they were", () => {
+    expect(hhmm(generateSlots({ ...late, hours: [{ start: "18:00", end: "23:00" }], durationMinutes: 240 }))).toEqual(["18:00", "19:00"]);
+  });
+});

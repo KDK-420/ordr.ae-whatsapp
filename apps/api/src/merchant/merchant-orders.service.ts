@@ -1,8 +1,9 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { type Customer, isTerminal, type Order, type Resource, type StateMachine } from "@ordr/domain";
 import { OrderService } from "../orders/order.service";
 import type { BlueprintRegistry, ConversationRepository, OrderRepository, PropertyRepository, ResourceRepository } from "../ports";
 import { localized } from "@ordr/domain";
+import { EventService, type EventView } from "../staffing/event.service";
 import { TOKENS } from "../tokens";
 
 export type OrderScope = "board" | "active" | "all";
@@ -11,6 +12,8 @@ export interface OrderView extends Order {
   customer: { id: string; name?: string; waId?: string; language?: string } | null;
   /** Stays: the resort's name, for the board. */
   propertyName?: string;
+  /** Events at a customer's venue: the place, the advance payment and the team. */
+  event?: EventView;
   /** Transition events the merchant may apply from the current status, e.g. ["accept", "reject"]. */
   allowedEvents: string[];
   isTerminal: boolean;
@@ -41,6 +44,7 @@ export class MerchantOrdersService {
     @Inject(TOKENS.ResourceRepository) private readonly resources: ResourceRepository,
     @Inject(TOKENS.PropertyRepository) private readonly properties: PropertyRepository,
     @Inject(OrderService) private readonly orderService: OrderService,
+    @Optional() @Inject(EventService) private readonly events?: EventService,
   ) {}
 
   /** Every booking scheduled in [from, to), any status, plus the resources to lay them out by. */
@@ -97,6 +101,8 @@ export class MerchantOrdersService {
       tenantId && orders.some((o) => o.propertyId) ? this.properties.list(tenantId, { includeInactive: true }) : Promise.resolve([]),
     ]);
     const byId = new Map<string, Customer>(customers.map((c) => [c.id, c]));
+    // Only bookings can be events; other businesses never pay for the lookup.
+    const eventViews = tenantId && this.events && orders.some((o) => o.fulfillmentType === "at_venue") ? await this.events.views(tenantId, orders.filter((o) => o.fulfillmentType === "at_venue")) : new Map<string, EventView>();
     const propertyNames = new Map(properties.map((p) => [p.id, localized(p.name, "en")]));
     return orders.map((order) => {
       const c = byId.get(order.customerId);
@@ -104,6 +110,7 @@ export class MerchantOrdersService {
         ...order,
         customer: c ? { id: c.id, name: c.name, waId: c.waId, language: c.language } : null,
         propertyName: order.propertyId ? propertyNames.get(order.propertyId) : undefined,
+        event: eventViews.get(order.id),
         allowedEvents: states.transitions.filter((t) => t.from === order.status).map((t) => t.on),
         isTerminal: isTerminal(states, order.status),
       };

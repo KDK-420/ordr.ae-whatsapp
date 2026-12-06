@@ -2,8 +2,9 @@ import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { CommerceService } from "./commerce/commerce.service";
 import { DailySummaryService } from "./reports/daily-summary.service";
 import { SchedulingService } from "./scheduling/scheduling.service";
+import { StaffingService } from "./staffing/staffing.service";
 
-/** Periodic housekeeping: lapsed holds and unpaid checkouts release what they reserved. */
+/** Periodic housekeeping: lapsed holds and unpaid checkouts release what they reserved, event invitations run out and the team is reminded. */
 @Injectable()
 export class MaintenanceService {
   private readonly logger = new Logger(MaintenanceService.name);
@@ -13,6 +14,7 @@ export class MaintenanceService {
     @Inject(SchedulingService) private readonly scheduling: SchedulingService,
     @Inject(CommerceService) private readonly commerce: CommerceService,
     @Optional() @Inject(DailySummaryService) private readonly summaries?: DailySummaryService,
+    @Optional() @Inject(StaffingService) private readonly staffing?: StaffingService,
   ) {}
 
   start(intervalMs = 60_000): void {
@@ -40,6 +42,12 @@ export class MaintenanceService {
       if (sent) this.logger.log(`sent ${sent} daily summar${sent === 1 ? "y" : "ies"}`);
     } catch (err) {
       this.logger.error(`daily summaries failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    try {
+      const team = (await this.staffing?.tick(now)) ?? { expired: 0, reminded: 0 };
+      if (team.expired || team.reminded) this.logger.log(`event team: ${team.expired} invitation(s) ran out, ${team.reminded} reminder(s) sent`);
+    } catch (err) {
+      this.logger.error(`event team housekeeping failed: ${err instanceof Error ? err.message : String(err)}`);
     }
     return out;
   }

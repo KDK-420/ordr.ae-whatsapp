@@ -1,0 +1,178 @@
+import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, Patch, Post, UseGuards } from "@nestjs/common";
+import { localized } from "@ordr/domain";
+import { z } from "zod";
+import { AuthGuard, CurrentUser } from "../auth/auth.guard";
+import type { AuthUser } from "../auth/auth.service";
+import type { OrderRepository } from "../ports";
+import { TOKENS } from "../tokens";
+import { EventService } from "./event.service";
+import { StaffingService } from "./staffing.service";
+import { StaffingError } from "./types";
+
+function parse<T>(schema: z.ZodType<T>, body: unknown): T {
+  const res = schema.safeParse(body);
+  if (!res.success) throw new BadRequestException(res.error.issues.map((i) => `${i.path.join(".") || "body"}: ${i.message}`).join("; "));
+  return res.data;
+}
+
+/** Turns the service's refusals into answers the screen can show. */
+function rethrow(err: unknown): never {
+  if (err instanceof StaffingError) {
+    if (err.code === "not_found") throw new NotFoundException(err.message);
+    if (err.code === "invalid") throw new BadRequestException(err.message);
+    throw new ConflictException(err.message);
+  }
+  throw err;
+}
+
+const DateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "use YYYY-MM-DD");
+const Role = z.string().trim().min(1).max(40);
+const StaffSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  phone: z.string().trim().regex(/^\+?[\d\s-]{8,20}$/, "must be a phone number in international format"),
+  roles: z.array(Role).min(1).max(10),
+  language: z.enum(["en", "ar"]).nullable().optional(),
+  notes: z.string().trim().max(300).nullable().optional(),
+  isActive: z.boolean().optional(),
+});
+const LeaveSchema = z.object({ fromDate: DateKey, toDate: DateKey, note: z.string().trim().max(200).optional() });
+const RulesSchema = z.object({
+  depositPercent: z.number().int().min(0).max(100),
+  setupMinutes: z.number().int().min(0).max(600),
+  dismantleMinutes: z.number().int().min(0).max(600),
+  inviteExpiryMinutes: z.number().int().min(5).max(7 * 24 * 60),
+  allocateOn: z.enum(["request", "confirmed"]),
+  roles: z.array(Role).min(1).max(12),
+  staffing: z.record(z.string().min(1).max(60), z.record(Role, z.number().int().min(0).max(50))),
+});
+const DetailsSchema = z.object({
+  eventType: z.string().trim().min(1).max(60),
+  emirate: z.string().trim().min(1).max(60),
+  venue: z.string().trim().min(3).max(200),
+  guests: z.number().int().min(1).max(100_000),
+  depositMinor: z.number().int().min(0).max(100_000_000),
+  requirements: z.array(z.object({ role: Role, count: z.number().int().min(0).max(50) })).max(12),
+});
+
+/**
+ * The office side of event staffing: the team and their days off, the event rules, and each
+ * event's places. Only for business types with the "staffing" module.
+ */
+@Controller("merchant/events")
+@UseGuards(AuthGuard)
+export class StaffingController {
+  constructor(
+    @Inject(StaffingService) private readonly staffing: StaffingService,
+    @Inject(EventService) private readonly events: EventService,
+    @Inject(TOKENS.OrderRepository) private readonly orders: OrderRepository,
+  ) {}
+
+  private owner(user: AuthUser): void {
+    if (user.role !== "owner") throw new ForbiddenException("only owners can change this");
+  }
+
+  /** The team with their days off and what each person is on from now on. */
+  @Get("team")
+  async team(@CurrentUser() user: AuthUser) {
+    const rules = await this.staffing.rules(user.tenantId).catch(rethrow);
+    const [staff, leave, upcoming] = await Promise.all([this.staffing.listStaff(user.tenantId), this.staffing.listLeave(user.tenantId), this.staffing.upcomingAssignments(user.tenantId)]);
+    const orderIds = [...new Set(upcoming.map((a) => a.orderId))];
+    const [orders, details] = await Promise.all([Promise.all(orderIds.map((id) => this.orders.findById(user.tenantId, id))), this.staffing.detailsFor(user.tenantId, orderIds)]);
+    const assignments = upcoming.flatMap((a) => {
+      const order = orders.find((o) => o?.id === a.orderId);
+      const d = details.find((x) => x.orderId === a.orderId);
+      return order?.scheduledAt ? [{ ...a, orderNumber: order.number, orderStatus: order.status, scheduledAt: order.scheduledAt, durationMinutes: order.durationMinutes ?? 0, title: order.items[0]?.title ?? "", venue: d?.venue ?? "", emirate: d?.emirate ?? "" }] : [];
+    });
+    return { staff, leave, assignments, roles: rules.roles };
+  }
+
+  @Post("team")
+  @HttpCode(201)
+  createStaff(@CurrentUser() user: AuthUser, @Body() body: unknown) {
+    this.owner(user);
+    return this.staffing.saveStaff(user.tenantId, null, parse(StaffSchema, body)).catch(rethrow);
+  }
+
+  @Patch("team/:id")
+  updateStaff(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
+    this.owner(user);
+    return this.staffing.saveStaff(user.tenantId, id, parse(StaffSchema.partial(), body)).catch(rethrow);
+  }
+
+  @Post("team/:id/leave")
+  @HttpCode(201)
+  addLeave(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
+    return this.staffing.addLeave(user.tenantId, { staffId: id, ...parse(LeaveSchema, body) }).catch(rethrow);
+  }
+
+  @Delete("leave/:id")
+  @HttpCode(204)
+  async removeLeave(@CurrentUser() user: AuthUser, @Param("id") id: string) {
+    await this.staffing.removeLeave(user.tenantId, id).catch(rethrow);
+  }
+
+  /** The event rules with the packages they give head counts for. */
+  @Get("rules")
+  async rules(@CurrentUser() user: AuthUser) {
+    const rules = await this.staffing.rules(user.tenantId).catch(rethrow);
+    const packages = (await this.events.packages(user.tenantId)).map((o) => ({ id: o.id, name: localized(o.name, "en"), durationMinutes: o.durationMinutes ?? 0, priceMinor: o.priceMinor, currency: o.currency }));
+    return { rules, packages };
+  }
+
+  @Patch("rules")
+  async saveRules(@CurrentUser() user: AuthUser, @Body() body: unknown) {
+    this.owner(user);
+    const rules = await this.staffing.saveRules(user.tenantId, parse(RulesSchema.partial(), body)).catch(rethrow);
+    return { rules };
+  }
+
+  /** One event with its money and team, and who could be put on it. */
+  @Get("orders/:orderId")
+  async event(@CurrentUser() user: AuthUser, @Param("orderId") orderId: string) {
+    const order = await this.orders.findById(user.tenantId, orderId);
+    if (!order) throw new NotFoundException("event not found");
+    const view = (await this.events.views(user.tenantId, [order])).get(orderId);
+    if (!view) throw new NotFoundException("event not found");
+    return { event: view, candidates: await this.staffing.candidates(user.tenantId, orderId).catch(rethrow) };
+  }
+
+  @Patch("orders/:orderId")
+  async updateEvent(@CurrentUser() user: AuthUser, @Param("orderId") orderId: string, @Body() body: unknown) {
+    await this.staffing.updateDetails(user.tenantId, orderId, parse(DetailsSchema.partial(), body)).catch(rethrow);
+    return this.event(user, orderId);
+  }
+
+  /** Starts asking the team, or asks again those whose invitation ran out. */
+  @Post("orders/:orderId/invite")
+  @HttpCode(200)
+  async invite(@CurrentUser() user: AuthUser, @Param("orderId") orderId: string) {
+    const result = await this.staffing.allocate(user.tenantId, orderId, { again: true }).catch(rethrow);
+    return { ...result, ...(await this.event(user, orderId)) };
+  }
+
+  @Post("orders/:orderId/assign")
+  @HttpCode(200)
+  async assign(@CurrentUser() user: AuthUser, @Param("orderId") orderId: string, @Body() body: unknown) {
+    const { staffId, role } = parse(z.object({ staffId: z.string().min(1), role: Role }), body);
+    await this.staffing.assign(user.tenantId, orderId, staffId, role).catch(rethrow);
+    return this.event(user, orderId);
+  }
+
+  /** The office records a team member's answer (they phoned, or said it in person). */
+  @Post("assignments/:id/respond")
+  @HttpCode(200)
+  async respond(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
+    const { accept } = parse(z.object({ accept: z.boolean() }), body);
+    const { outcome, assignment } = await this.staffing.respond(user.tenantId, id, accept).catch(rethrow);
+    if (!assignment) throw new NotFoundException("assignment not found");
+    return { outcome, ...(await this.event(user, assignment.orderId)) };
+  }
+
+  @Post("assignments/:id/release")
+  @HttpCode(200)
+  async release(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
+    const { orderId } = parse(z.object({ orderId: z.string().min(1) }), body);
+    await this.staffing.release(user.tenantId, id).catch(rethrow);
+    return this.event(user, orderId);
+  }
+}

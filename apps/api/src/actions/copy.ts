@@ -17,6 +17,7 @@ export const COPY = {
   bookingStatus: { en: "Your booking on *{{when}}* is *{{status}}*.", ar: "حجزك في *{{when}}* حالته: *{{status}}*." },
   stayStatus: { en: "Your stay at {{property}}, *{{from}}* to *{{to}}*, is *{{status}}*.", ar: "إقامتك في {{property}}، من *{{from}}* إلى *{{to}}*، حالتها: *{{status}}*." },
   stayReminder: { en: "Reminder: your stay at {{tenant}} starts *{{when}}*. Reply here if anything changes.", ar: "تذكير: تبدأ إقامتك في {{tenant}} *{{when}}*. راسلنا هنا إذا تغيّر أي شيء." },
+  eventReminder: { en: "Reminder: your event with {{tenant}} is on *{{when}}*. Reply here if anything changes.", ar: "تذكير: فعاليتك مع {{tenant}} في *{{when}}*. راسلنا هنا إذا تغيّر أي شيء." },
   bookingReminder: { en: "Reminder: your booking at {{tenant}} is on *{{when}}*. Reply here if you need to change it.", ar: "تذكير: حجزك في {{tenant}} في *{{when}}*. راسلنا هنا إذا أردت تغييره." },
   minutes: { en: "min", ar: "دقيقة" },
   anyone: { en: "Anyone available", ar: "أي موظف متاح" },

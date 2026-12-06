@@ -1,0 +1,406 @@
+{
+  "id": "book_event",
+  "description": "Collects the package, date, start time, place and kind of event, quotes it and sends the request.",
+  "entry": "load_packages",
+  "nodes": [
+    {
+      "id": "load_packages",
+      "type": "action",
+      "action": "event.packages",
+      "saveAs": "packages",
+      "next": "pick_package",
+      "onError": "error"
+    },
+    {
+      "id": "pick_package",
+      "type": "question",
+      "var": "package",
+      "prompt": {
+        "en": "Which package would you like?",
+        "ar": "أي باقة تود حجزها؟"
+      },
+      "input": {
+        "kind": "list",
+        "button": {
+          "en": "Packages",
+          "ar": "الباقات"
+        },
+        "rowsFrom": "packages",
+        "onEmpty": "no_packages"
+      },
+      "next": "ask_date"
+    },
+    {
+      "id": "ask_date",
+      "type": "question",
+      "var": "dateText",
+      "prompt": {
+        "en": "What is the date of your event? Send it like 20/12/2026.",
+        "ar": "ما هو تاريخ مناسبتك؟ أرسله بهذا الشكل: 20/12/2026."
+      },
+      "input": {
+        "kind": "text",
+        "minLength": 3,
+        "maxLength": 40
+      },
+      "next": "check_date"
+    },
+    {
+      "id": "check_date",
+      "type": "action",
+      "action": "event.date",
+      "params": {
+        "packageId": "{{package.id}}",
+        "text": "{{dateText}}"
+      },
+      "saveAs": "day",
+      "next": "ask_period",
+      "onError": "bad_date"
+    },
+    {
+      "id": "bad_date",
+      "type": "message",
+      "text": {
+        "en": "We could not take that date: it may be too soon, too far ahead or already fully booked. Let's try another.",
+        "ar": "لم نتمكن من قبول هذا التاريخ: قد يكون قريباً جداً أو بعيداً جداً أو محجوزاً بالكامل. لنجرب تاريخاً آخر."
+      },
+      "next": "ask_date"
+    },
+    {
+      "id": "ask_period",
+      "type": "question",
+      "var": "period",
+      "prompt": {
+        "en": "{{day.title}}: when should service start?",
+        "ar": "{{day.title}}: متى تبدأ الخدمة؟"
+      },
+      "input": {
+        "kind": "buttons",
+        "options": [
+          {
+            "id": "morning",
+            "title": {
+              "en": "Morning",
+              "ar": "صباحاً"
+            }
+          },
+          {
+            "id": "afternoon",
+            "title": {
+              "en": "Afternoon",
+              "ar": "بعد الظهر"
+            }
+          },
+          {
+            "id": "evening",
+            "title": {
+              "en": "Evening",
+              "ar": "مساءً"
+            }
+          }
+        ]
+      },
+      "next": "load_slots"
+    },
+    {
+      "id": "load_slots",
+      "type": "action",
+      "action": "event.slots",
+      "params": {
+        "packageId": "{{package.id}}",
+        "date": "{{day.id}}",
+        "period": "{{period.id}}"
+      },
+      "saveAs": "slots",
+      "next": "pick_slot",
+      "onError": "error"
+    },
+    {
+      "id": "pick_slot",
+      "type": "question",
+      "var": "slot",
+      "prompt": {
+        "en": "Pick the time service starts:",
+        "ar": "اختر وقت بدء الخدمة:"
+      },
+      "input": {
+        "kind": "list",
+        "button": {
+          "en": "Times",
+          "ar": "الأوقات"
+        },
+        "rowsFrom": "slots",
+        "onEmpty": "no_slots"
+      },
+      "next": "pick_emirate"
+    },
+    {
+      "id": "no_slots",
+      "type": "message",
+      "text": {
+        "en": "Nothing is free in that part of the day. Let's try another.",
+        "ar": "لا يوجد وقت متاح في هذا الجزء من اليوم. لنجرب وقتاً آخر."
+      },
+      "next": "ask_period"
+    },
+    {
+      "id": "pick_emirate",
+      "type": "question",
+      "var": "emirate",
+      "prompt": {
+        "en": "Which emirate is the event in?",
+        "ar": "في أي إمارة تقام المناسبة؟"
+      },
+      "input": {
+        "kind": "list",
+        "button": {
+          "en": "Emirates",
+          "ar": "الإمارات"
+        },
+        "sections": [
+          {
+            "rows": [
+              {
+                "id": "dubai",
+                "title": {
+                  "en": "Dubai",
+                  "ar": "دبي"
+                }
+              },
+              {
+                "id": "abu_dhabi",
+                "title": {
+                  "en": "Abu Dhabi",
+                  "ar": "أبوظبي"
+                }
+              },
+              {
+                "id": "sharjah",
+                "title": {
+                  "en": "Sharjah",
+                  "ar": "الشارقة"
+                }
+              },
+              {
+                "id": "ajman",
+                "title": {
+                  "en": "Ajman",
+                  "ar": "عجمان"
+                }
+              },
+              {
+                "id": "ras_al_khaimah",
+                "title": {
+                  "en": "Ras Al Khaimah",
+                  "ar": "رأس الخيمة"
+                }
+              },
+              {
+                "id": "fujairah",
+                "title": {
+                  "en": "Fujairah",
+                  "ar": "الفجيرة"
+                }
+              },
+              {
+                "id": "umm_al_quwain",
+                "title": {
+                  "en": "Umm Al Quwain",
+                  "ar": "أم القيوين"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "next": "ask_venue"
+    },
+    {
+      "id": "ask_venue",
+      "type": "question",
+      "var": "venue",
+      "prompt": {
+        "en": "Where exactly? Send the venue name and area.",
+        "ar": "أين بالتحديد؟ أرسل اسم المكان والمنطقة."
+      },
+      "input": {
+        "kind": "text",
+        "minLength": 3,
+        "maxLength": 200
+      },
+      "invalidText": {
+        "en": "Please send the venue name and area in a few words.",
+        "ar": "يرجى إرسال اسم المكان والمنطقة في بضع كلمات."
+      },
+      "next": "pick_type"
+    },
+    {
+      "id": "pick_type",
+      "type": "question",
+      "var": "eventType",
+      "prompt": {
+        "en": "What kind of event is it?",
+        "ar": "ما نوع المناسبة؟"
+      },
+      "input": {
+        "kind": "list",
+        "button": {
+          "en": "Event types",
+          "ar": "أنواع المناسبات"
+        },
+        "sections": [
+          {
+            "rows": [
+              {
+                "id": "wedding",
+                "title": {
+                  "en": "Wedding",
+                  "ar": "حفل زفاف"
+                }
+              },
+              {
+                "id": "engagement",
+                "title": {
+                  "en": "Engagement",
+                  "ar": "خطوبة"
+                }
+              },
+              {
+                "id": "birthday",
+                "title": {
+                  "en": "Birthday",
+                  "ar": "عيد ميلاد"
+                }
+              },
+              {
+                "id": "corporate",
+                "title": {
+                  "en": "Corporate event",
+                  "ar": "فعالية شركات"
+                }
+              },
+              {
+                "id": "family",
+                "title": {
+                  "en": "Family gathering",
+                  "ar": "تجمع عائلي"
+                }
+              },
+              {
+                "id": "other",
+                "title": {
+                  "en": "Other",
+                  "ar": "أخرى"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "next": "quote"
+    },
+    {
+      "id": "quote",
+      "type": "action",
+      "action": "event.quote",
+      "params": {
+        "packageId": "{{package.id}}",
+        "slotId": "{{slot.id}}",
+        "emirate": "{{emirate.title}}",
+        "venue": "{{venue}}",
+        "eventType": "{{eventType.title}}"
+      },
+      "saveAs": "quote",
+      "next": "confirm",
+      "onError": "error"
+    },
+    {
+      "id": "confirm",
+      "type": "question",
+      "var": "confirmation",
+      "prompt": "{{quote.text}}",
+      "input": {
+        "kind": "buttons",
+        "options": [
+          {
+            "id": "confirm",
+            "title": {
+              "en": "Send request",
+              "ar": "أرسل الطلب"
+            },
+            "next": "create"
+          },
+          {
+            "id": "change",
+            "title": {
+              "en": "Change date",
+              "ar": "غيّر التاريخ"
+            },
+            "next": "ask_date"
+          },
+          {
+            "id": "cancel",
+            "title": {
+              "en": "Cancel",
+              "ar": "إلغاء"
+            },
+            "next": "cancelled"
+          }
+        ]
+      }
+    },
+    {
+      "id": "create",
+      "type": "action",
+      "action": "event.create",
+      "params": {
+        "packageId": "{{package.id}}",
+        "slotId": "{{slot.id}}",
+        "emirate": "{{emirate.title}}",
+        "venue": "{{venue}}",
+        "eventType": "{{eventType.title}}"
+      },
+      "saveAs": "booking",
+      "next": "done",
+      "onError": "slot_taken"
+    },
+    {
+      "id": "done",
+      "type": "end",
+      "text": "{{booking.text}}"
+    },
+    {
+      "id": "slot_taken",
+      "type": "message",
+      "text": {
+        "en": "Sorry, that time was just taken. Let's pick another date or time.",
+        "ar": "عذراً، تم حجز هذا الوقت للتو. لنختر تاريخاً أو وقتاً آخر."
+      },
+      "next": "ask_date"
+    },
+    {
+      "id": "no_packages",
+      "type": "end",
+      "text": {
+        "en": "Bookings are not available right now. Please try again later.",
+        "ar": "الحجز غير متاح حالياً. يرجى المحاولة لاحقاً."
+      }
+    },
+    {
+      "id": "cancelled",
+      "type": "end",
+      "text": {
+        "en": "No problem. Send \"menu\" whenever you are ready.",
+        "ar": "لا مشكلة. أرسل \"القائمة\" عندما تكون جاهزاً."
+      }
+    },
+    {
+      "id": "error",
+      "type": "end",
+      "text": {
+        "en": "Something went wrong. Please try again in a moment or send \"agent\".",
+        "ar": "حدث خطأ ما. يرجى المحاولة بعد قليل أو إرسال \"موظف\"."
+      }
+    }
+  ]
+}

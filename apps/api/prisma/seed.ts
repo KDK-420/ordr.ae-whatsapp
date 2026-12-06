@@ -3,6 +3,7 @@ import { Prisma, PrismaClient } from "@prisma/client";
 import { demoDataFor } from "../src/actions/demo";
 import type { AcademyDemo } from "../src/actions/demo-academy";
 import type { CoffeeDemo } from "../src/actions/demo-coffee";
+import type { EventsDemo } from "../src/actions/demo-events";
 import { hashPassword } from "../src/auth/password";
 
 const prisma = new PrismaClient();
@@ -57,6 +58,20 @@ async function seedAcademy(tenantId: string, academy: AcademyDemo) {
     await prisma.classPlan.upsert({ where: { id: p.id }, update: data, create: { id: p.id, tenantId, ...data } });
   }
   console.log(`Academy demo: ${academy.schedules.length} weekly classes, ${academy.plans.length} plans`);
+}
+
+/**
+ * The team side of an events demo: the people who work events, the head count per package, the
+ * facts the assistant shares and the public page. Safe to run again: the owner's own settings win.
+ */
+async function seedEvents(tenantId: string, events: EventsDemo) {
+  const current = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+  await prisma.tenant.update({ where: { id: tenantId }, data: { settings: { ...events.settings, ...((current.settings as Record<string, unknown>) ?? {}) } as Prisma.InputJsonValue } });
+  for (const p of events.staff) {
+    const data = { name: p.name, roles: p.roles as Prisma.InputJsonValue, language: p.language ?? null, isActive: p.isActive };
+    await prisma.staffMember.upsert({ where: { tenantId_phone: { tenantId, phone: p.phone } }, update: data, create: { id: p.id, tenantId, phone: p.phone, ...data } });
+  }
+  console.log(`Events demo: ${events.staff.length} team members`);
 }
 
 async function main() {
@@ -177,6 +192,7 @@ async function main() {
     });
   }
   if (demo.academy) await seedAcademy(tenant.id, demo.academy);
+  if (demo.events) await seedEvents(tenant.id, demo.events);
   console.log(
     `Seeded tenant "${tenant.name}" (${tenant.id}, ${blueprintId}) with channel ${phoneNumberId}, ${demo.categories.length} categories, ${demo.offerings.length} offerings, ${demo.resources.length} resources and ${demo.properties.length} properties`,
   );

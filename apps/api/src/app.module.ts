@@ -97,6 +97,12 @@ import { ClassNotifier } from "./classes/class-notifier";
 import { ClassController } from "./classes/class.controller";
 import { ClassService } from "./classes/class.service";
 import type { ClassRepository } from "./classes/types";
+import { InMemoryStaffingRepository } from "./adapters/memory-staffing";
+import { PrismaStaffingRepository } from "./adapters/prisma-staffing";
+import { EventService } from "./staffing/event.service";
+import { StaffingController } from "./staffing/staffing.controller";
+import { StaffingService } from "./staffing/staffing.service";
+import type { StaffingRepository } from "./staffing/types";
 import { BookingReminderNotifier } from "./orders/booking-reminder";
 import { OrderNotifier } from "./orders/order-notifier";
 import { OrderService } from "./orders/order.service";
@@ -178,6 +184,7 @@ export interface AppOptions {
     suite: SuiteRepository;
     inventory: InventoryRepository;
     classes: ClassRepository;
+    staffing: StaffingRepository;
   }>;
 }
 
@@ -199,7 +206,7 @@ export function seedTenantFromConfig(config: AppConfig): TenantContext {
       blueprintId: config.SEED_BLUEPRINT_ID,
       defaultLanguage: "en",
       timezone: "Asia/Dubai",
-      settings: ((demo) => demo.suite?.settings ?? demo.academy?.settings ?? {})(demoDataFor(config.SEED_BLUEPRINT_ID, "tenant_seed", config.SEED_DEMO)),
+      settings: ((demo) => demo.suite?.settings ?? demo.academy?.settings ?? demo.events?.settings ?? {})(demoDataFor(config.SEED_BLUEPRINT_ID, "tenant_seed", config.SEED_DEMO)),
     },
     channel: {
       id: "channel_seed",
@@ -236,6 +243,8 @@ export class AppModule {
       StoreService,
       SchedulingService,
       ClassService,
+      StaffingService,
+      EventService,
       StayService,
       CommerceService,
       MemoryService,
@@ -257,8 +266,8 @@ export class AppModule {
         ? { provide: TOKENS.ActionRegistry, useValue: overrides.actions }
         : {
             provide: TOKENS.ActionRegistry,
-            useFactory: (catalog: CatalogRepository, orders: OrderService, scheduling: SchedulingService, classes: ClassService) => createActionRegistry({ catalog, orders, scheduling, classes }),
-            inject: [TOKENS.CatalogRepository, OrderService, SchedulingService, ClassService],
+            useFactory: (catalog: CatalogRepository, orders: OrderService, scheduling: SchedulingService, classes: ClassService, events: EventService) => createActionRegistry({ catalog, orders, scheduling, classes, events }),
+            inject: [TOKENS.CatalogRepository, OrderService, SchedulingService, ClassService, EventService],
           },
       { provide: TOKENS.MessageSender, useValue: sender },
       InboundQueue,
@@ -288,12 +297,12 @@ export class AppModule {
       },
       {
         provide: TOKENS.Agent,
-        useFactory: (scheduling: SchedulingService, commerce: CommerceService, memory: MemoryService, catalog: CatalogRepository, properties: PropertyRepository, stays: StayService, classes: ClassService): ConversationAgent => {
+        useFactory: (scheduling: SchedulingService, commerce: CommerceService, memory: MemoryService, catalog: CatalogRepository, properties: PropertyRepository, stays: StayService, classes: ClassService, events: EventService): ConversationAgent => {
           if (overrides.agent) return overrides.agent;
           if (!config.ANTHROPIC_API_KEY) return new NoopAgent();
-          return new AnthropicAgent({ scheduling, commerce, memory, catalog, properties, stays, classes }, { apiKey: config.ANTHROPIC_API_KEY, model: config.ANTHROPIC_MODEL });
+          return new AnthropicAgent({ scheduling, commerce, memory, catalog, properties, stays, classes, events }, { apiKey: config.ANTHROPIC_API_KEY, model: config.ANTHROPIC_MODEL });
         },
-        inject: [SchedulingService, CommerceService, MemoryService, TOKENS.CatalogRepository, TOKENS.PropertyRepository, StayService, ClassService],
+        inject: [SchedulingService, CommerceService, MemoryService, TOKENS.CatalogRepository, TOKENS.PropertyRepository, StayService, ClassService, EventService],
       },
       {
         provide: TOKENS.Transcriber,
@@ -346,6 +355,7 @@ export class AppModule {
         { provide: TOKENS.SuiteRepository, useValue: overrides.suite ?? new InMemorySuiteRepository(demo.suite?.branches ?? []) },
         { provide: TOKENS.InventoryRepository, useValue: overrides.inventory ?? inventory },
         { provide: TOKENS.ClassRepository, useValue: overrides.classes ?? new InMemoryClassRepository(demo.academy?.schedules ?? [], demo.academy?.plans ?? []) },
+        { provide: TOKENS.StaffingRepository, useValue: overrides.staffing ?? new InMemoryStaffingRepository(demo.events?.staff ?? []) },
         { provide: TOKENS.PropertyRepository, useValue: overrides.properties ?? new InMemoryPropertyRepository(demo.properties) },
         { provide: TOKENS.StayRepository, useValue: new InMemoryStayRepository(memoryOrders, holds) },
         { provide: TOKENS.MediaRepository, useValue: overrides.media ?? new InMemoryMediaRepository() },
@@ -426,6 +436,9 @@ export class AppModule {
         overrides.classes
           ? { provide: TOKENS.ClassRepository, useValue: overrides.classes }
           : { provide: TOKENS.ClassRepository, useFactory: (p: PrismaService) => new PrismaClassRepository(p), inject: [PrismaService] },
+        overrides.staffing
+          ? { provide: TOKENS.StaffingRepository, useValue: overrides.staffing }
+          : { provide: TOKENS.StaffingRepository, useFactory: (p: PrismaService) => new PrismaStaffingRepository(p), inject: [PrismaService] },
         overrides.handoffRequests
           ? { provide: TOKENS.HandoffRequestRepository, useValue: overrides.handoffRequests }
           : { provide: TOKENS.HandoffRequestRepository, useFactory: (p: PrismaService) => new PrismaHandoffRequestRepository(p), inject: [PrismaService] },
@@ -490,6 +503,7 @@ export class AppModule {
               KdsController,
               InventoryController,
               ClassController,
+              StaffingController,
               StoreController,
             ]
           : [],

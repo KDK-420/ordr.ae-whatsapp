@@ -1,0 +1,69 @@
+{
+  "id": "packages",
+  "description": "Lists the packages with prices and what the advance payment is.",
+  "entry": "load",
+  "nodes": [
+    {
+      "id": "load",
+      "type": "action",
+      "action": "event.price_list",
+      "saveAs": "prices",
+      "next": "show",
+      "onError": "error"
+    },
+    {
+      "id": "show",
+      "type": "message",
+      "text": "{{prices.text}}",
+      "next": "ask"
+    },
+    {
+      "id": "ask",
+      "type": "question",
+      "var": "after_prices",
+      "prompt": {
+        "en": "Would you like to book one?",
+        "ar": "هل تود الحجز؟"
+      },
+      "input": {
+        "kind": "buttons",
+        "options": [
+          {
+            "id": "book",
+            "title": {
+              "en": "Book an event",
+              "ar": "احجز لمناسبة"
+            },
+            "next": "go_book"
+          },
+          {
+            "id": "talk_to_us",
+            "title": {
+              "en": "Talk to us",
+              "ar": "تحدث معنا"
+            },
+            "next": "go_talk"
+          }
+        ]
+      }
+    },
+    {
+      "id": "go_book",
+      "type": "goto_flow",
+      "flow": "book_event"
+    },
+    {
+      "id": "go_talk",
+      "type": "goto_flow",
+      "flow": "talk_to_us"
+    },
+    {
+      "id": "error",
+      "type": "end",
+      "text": {
+        "en": "Something went wrong. Please try again in a moment or send \"agent\".",
+        "ar": "حدث خطأ ما. يرجى المحاولة بعد قليل أو إرسال \"موظف\"."
+      }
+    }
+  ]
+}

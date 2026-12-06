@@ -313,6 +313,7 @@ export class SchedulingService {
     startAt: Date;
     language: string;
     notes?: string;
+    source?: Order["source"];
   }): Promise<{ order: Order; offering: Offering; resource: Resource; settings: SchedulingSettings }> {
     const settings = await this.settings(input.tenantId);
     const offering = await this.service(input.tenantId, input.offeringId);
@@ -333,6 +334,7 @@ export class SchedulingService {
         fulfillmentType: settings.fulfillmentType,
         blockingStatuses: settings.blocking,
         notes: input.notes,
+        source: input.source,
       });
       return { order, offering, resource: match.resource, settings };
     } catch (err) {

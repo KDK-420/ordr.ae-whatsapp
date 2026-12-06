@@ -1,0 +1,108 @@
+{
+  "id": "my_bookings",
+  "description": "Shows the customer's coming events and lets them cancel one.",
+  "entry": "load",
+  "nodes": [
+    {
+      "id": "load",
+      "type": "action",
+      "action": "event.upcoming",
+      "saveAs": "upcoming",
+      "next": "has_any",
+      "onError": "none"
+    },
+    {
+      "id": "has_any",
+      "type": "branch",
+      "cases": [
+        {
+          "var": "upcoming.count",
+          "eq": 0,
+          "next": "none"
+        }
+      ],
+      "default": "pick"
+    },
+    {
+      "id": "pick",
+      "type": "question",
+      "var": "booking",
+      "prompt": {
+        "en": "Your coming events:",
+        "ar": "مناسباتك القادمة:"
+      },
+      "input": {
+        "kind": "list",
+        "button": {
+          "en": "Events",
+          "ar": "المناسبات"
+        },
+        "rowsFrom": "upcoming.rows",
+        "onEmpty": "none"
+      },
+      "next": "ask"
+    },
+    {
+      "id": "ask",
+      "type": "question",
+      "var": "booking_action",
+      "prompt": {
+        "en": "{{booking.title}}. What would you like to do?",
+        "ar": "{{booking.title}}. ماذا تود أن تفعل؟"
+      },
+      "input": {
+        "kind": "buttons",
+        "options": [
+          {
+            "id": "keep",
+            "title": {
+              "en": "Keep it",
+              "ar": "أبقِه"
+            },
+            "next": "kept"
+          },
+          {
+            "id": "cancel",
+            "title": {
+              "en": "Cancel booking",
+              "ar": "إلغاء الحجز"
+            },
+            "next": "do_cancel"
+          }
+        ]
+      }
+    },
+    {
+      "id": "do_cancel",
+      "type": "action",
+      "action": "booking.cancel",
+      "params": {
+        "orderId": "{{booking.id}}"
+      },
+      "saveAs": "result",
+      "next": "done",
+      "onError": "none"
+    },
+    {
+      "id": "done",
+      "type": "end",
+      "text": "{{result.text}}"
+    },
+    {
+      "id": "kept",
+      "type": "end",
+      "text": {
+        "en": "All good, nothing changed. Send \"menu\" if you need anything else.",
+        "ar": "تمام، لم يتغير شيء. أرسل \"القائمة\" إذا احتجت أي شيء آخر."
+      }
+    },
+    {
+      "id": "none",
+      "type": "end",
+      "text": {
+        "en": "You have no coming events with us. Send \"menu\" to book one.",
+        "ar": "ليس لديك مناسبات قادمة معنا. أرسل \"القائمة\" للحجز."
+      }
+    }
+  ]
+}

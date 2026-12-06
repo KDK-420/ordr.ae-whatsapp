@@ -69,7 +69,8 @@ export class OrderNotifier implements OnModuleInit {
           ? t(COPY.bookingStatus, language, { ...values, when: formatWhen(new Date(order.scheduledAt!), tz, language) })
           : t(COPY.orderStatus, language, values);
       // A confirmed booking is when the customer needs the address: add it with the map link once the merchant has filled them in.
-      if (booking && order.status === "confirmed") body = [body, ...locationLines(businessProfile(ctx.tenant.settings))].join("\n");
+      // Not for an event at the customer's own venue: nobody comes to the business.
+      if (booking && order.status === "confirmed" && order.fulfillmentType !== "at_venue") body = [body, ...locationLines(businessProfile(ctx.tenant.settings))].join("\n");
       message = text(body);
       kind = "text";
     } else {

@@ -2,6 +2,7 @@ import type { Category, Offering, Property, Resource } from "@ordr/domain";
 import { type AcademyDemo, demoAcademy } from "./demo-academy";
 import { type CoffeeDemo, demoCoffee } from "./demo-coffee";
 import { demoCatalog } from "./demo-catalog";
+import { type EventsDemo, demoEvents } from "./demo-events";
 import { demoResortCatalog } from "./demo-resort";
 import { demoRetailCatalog } from "./demo-retail";
 import { demoSalonCatalog } from "./demo-salon";
@@ -17,13 +18,15 @@ export interface DemoData {
   suite?: CoffeeDemo;
   /** Academy demo: the class timetable, the passes on sale and the facts the assistant shares. */
   academy?: AcademyDemo;
+  /** Events demo: the team, the head count each package needs and the facts the assistant shares. */
+  events?: EventsDemo;
 }
 
 /** Demo sets a restaurant can be seeded with besides the default menu. */
 export const DEMO_SETS = ["coffee"] as const;
 export type DemoSet = (typeof DEMO_SETS)[number];
 
-/** The demo data that fits a vertical: salon services and staff, retail products with stock, four resorts with room types, sports courts, else the restaurant menu. */
+/** The demo data that fits a vertical: salon services and staff, retail products with stock, four resorts with room types, sports courts, an academy timetable, event packages with a team, else the restaurant menu. */
 export function demoDataFor(blueprintId: string, tenantId: string, set?: DemoSet): DemoData {
   if (blueprintId === "restaurant" && set === "coffee") {
     const coffee = demoCoffee(tenantId);
@@ -36,6 +39,10 @@ export function demoDataFor(blueprintId: string, tenantId: string, set?: DemoSet
   if (blueprintId === "academy") {
     const academy = demoAcademy(tenantId);
     return { categories: academy.categories, offerings: academy.offerings, resources: academy.resources, properties: [], academy };
+  }
+  if (blueprintId === "events") {
+    const events = demoEvents(tenantId);
+    return { categories: events.categories, offerings: events.offerings, resources: events.resources, properties: [], events };
   }
   return { ...demoCatalog(tenantId), resources: [], properties: [] };
 }

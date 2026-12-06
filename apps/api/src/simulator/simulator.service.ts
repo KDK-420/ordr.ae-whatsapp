@@ -7,16 +7,9 @@ import { InboundQueue } from "../conversation/inbound-queue";
 import { type ConversationView, InboxError, InboxService, type MessageView } from "../inbox/inbox.service";
 import type { ConversationRepository, SessionStore, TenantRepository } from "../ports";
 import { TOKENS } from "../tokens";
+import { DEMO_WA_PREFIX, isDemoWaId } from "./demo-number";
 
-/**
- * Demo customers have WhatsApp ids that no real phone can have. Their messages run through the
- * same ConversationService as real webhooks; only the last hop (sending to Meta) is skipped.
- */
-export const DEMO_WA_PREFIX = "000";
-
-export function isDemoWaId(waId: string): boolean {
-  return waId.startsWith(DEMO_WA_PREFIX);
-}
+export { DEMO_WA_PREFIX, isDemoWaId };
 
 /** Web chat visitors are identified by an opaque id that is not a phone number. */
 export const WEB_WA_PREFIX = "web:";

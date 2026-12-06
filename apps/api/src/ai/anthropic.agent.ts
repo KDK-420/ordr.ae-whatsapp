@@ -11,6 +11,7 @@ import { CommerceError, type CommerceService } from "../commerce/commerce.servic
 import { MemoryError, type MemoryService } from "../memory/memory.service";
 import { formatDay, formatTime, formatWhen } from "../scheduling/format";
 import { ANY_RESOURCE, atResource, BookingError, type Period, resourceNoun, type SchedulingService } from "../scheduling/scheduling.service";
+import { type EventService, eventWhen, hoursLabel } from "../staffing/event.service";
 import { StayError, type StayService } from "../stays/stay.service";
 import { ACTION_LABELS, brief } from "./actions";
 import type { AgentAttachment, AgentInput, AgentPhoto, AgentReply, ConversationAgent, ToolTrace } from "./agent";
@@ -39,10 +40,15 @@ export interface AgentDeps {
   stays?: StayService;
   /** Group classes with seats, for verticals that have the "classes" module. */
   classes?: ClassService;
+  /** Event requests with a venue and an advance payment, for verticals that have the "staffing" module. */
+  events?: EventService;
 }
 
 /** Whether this business runs group classes next to its other bookings. */
 const hasClasses = (input: AgentInput) => input.blueprint.dashboardModules.includes("classes");
+
+/** Whether this business takes event requests at the customer's venue, with a team assigned to each. */
+const hasEvents = (input: AgentInput) => input.blueprint.dashboardModules.includes("staffing");
 
 const LANGUAGE_NAMES: Record<string, string> = { en: "English", ar: "Arabic" };
 const MAX_ITERATIONS = 10;
@@ -78,7 +84,9 @@ export class AnthropicAgent implements ConversationAgent {
     const ctx: ToolContext = { input, tz, effects, trace, memoryIds, deps: this.deps, logger: this.logger };
 
     const tools: Tool[] = [];
-    if (input.blueprint.offeringType === "service" && this.deps.scheduling) tools.push(...bookingTools(ctx, this.deps.scheduling));
+    const eventsOn = hasEvents(input) && this.deps.events !== undefined;
+    if (eventsOn) tools.push(...eventTools(ctx, this.deps.events!));
+    else if (input.blueprint.offeringType === "service" && this.deps.scheduling) tools.push(...bookingTools(ctx, this.deps.scheduling));
     else if (input.blueprint.offeringType === "stay" && this.deps.stays) tools.push(...stayTools(ctx, this.deps.stays));
     else if (this.deps.commerce && input.blueprint.id !== "restaurant") tools.push(...commerceTools(ctx, this.deps.commerce));
     else tools.push(orderingMenuTool(ctx));
@@ -280,6 +288,104 @@ function bookingTools(ctx: ToolContext, scheduling: SchedulingService): Tool[] {
       run: traced(ctx, "cancel_booking", async ({ booking_id }) => {
         const order = await scheduling.cancel(tenantId, customerId, booking_id);
         return `Cancelled booking #${order.number} (${formatWhen(new Date(order.scheduledAt!), tz, lang)}).`;
+      }),
+    }),
+  ];
+}
+
+/**
+ * Events at the customer's venue: a package, a date and start time, the place and the kind of
+ * event. A request holds a station at once; the office confirms it after the advance payment.
+ */
+function eventTools(ctx: ToolContext, events: EventService): Tool[] {
+  const { tz } = ctx;
+  const lang = ctx.input.language;
+  const tenantId = ctx.input.tenant.id;
+  const customerId = ctx.input.customer.id;
+  const conversationId = ctx.input.conversationId;
+  return [
+    betaZodTool({
+      name: "list_packages",
+      description: "The event packages this business offers, with ids, hours of service, prices and the advance payment that confirms a booking. Call before quoting a price or taking a request.",
+      inputSchema: z.object({}),
+      run: traced(ctx, "list_packages", async () => {
+        const [packages, rules] = await Promise.all([events.packages(tenantId), events.rules(tenantId)]);
+        if (packages.length === 0) return "No packages are set up yet.";
+        const rows = await Promise.all(
+          packages.map(async (p) => {
+            const q = await events.quote(tenantId, p.id);
+            return `${p.id}: ${localized(p.name, lang)} - ${hoursLabel(q.durationMinutes, "en")} of service, total ${formatMoney(q.totalMinor, q.currency)}, advance ${formatMoney(q.depositMinor, q.currency)}${p.description ? ` (${localized(p.description, lang)})` : ""}${p.imageUrl ? " [photo]" : ""}`;
+          }),
+        );
+        return `${rows.join("\n")}\nA booking is confirmed by the team once the advance (${rules.depositPercent}% of the total) is received.`;
+      }),
+    }),
+    betaZodTool({
+      name: "check_date",
+      description: "Start times on one date for which the business is free for a package (setup and pack-up time included). Always call this before proposing or accepting a date and time.",
+      inputSchema: z.object({ package_id: z.string().describe("Package id from list_packages"), date: DATE, period: z.enum(["morning", "afternoon", "evening"]).optional().describe("Narrow to a part of the day") }),
+      run: traced(ctx, "check_date", async ({ package_id, date, period }) => {
+        const slots = await events.startTimes(tenantId, package_id, date, { period: period as Period | undefined, forCustomerId: customerId });
+        if (slots.length === 0) return `Nothing is free on ${date}${period ? ` in the ${period}` : ""}: fully booked, too soon, or too far ahead. Offer another date or part of the day.`;
+        const times = [...new Set(slots.map((s) => formatTime(s.startAt, tz, "en")))];
+        return `Free start times on ${formatDay(date, tz, "en")}: ${times.join(", ")}.`;
+      }),
+    }),
+    betaZodTool({
+      name: "request_event",
+      description: "Sends the event request to the team and holds the date, only after the customer agreed to the restated package, date, time, venue, total and advance payment. The result is a request waiting for the advance payment, not a confirmed booking.",
+      inputSchema: z.object({
+        package_id: z.string(),
+        date: DATE,
+        time: TIME.describe("Start of service, HH:MM local time, one of the times from check_date"),
+        event_type: z.string().min(2).max(60).describe("Wedding, engagement, birthday, corporate event and so on, in the customer's words"),
+        emirate: z.string().min(2).max(60),
+        venue: z.string().min(3).max(200).describe("Name of the venue and its area, as the customer gave it"),
+        guests: z.number().int().positive().max(100000).optional(),
+        notes: z.string().max(500).optional().describe("Wishes the team should see: drinks, cup printing, timing, in the customer's words"),
+      }),
+      run: traced(ctx, "request_event", async ({ package_id, date, time, event_type, emirate, venue, guests, notes }) => {
+        try {
+          const { order, quote } = await events.request({ tenantId, customerId, conversationId, offeringId: package_id, startAt: zonedToUtc(date, time, tz), eventType: event_type, emirate, venue, guests, notes, language: lang, source: ctx.input.channel === "web" ? "web" : "whatsapp" });
+          return `Request received, number ${order.number}: ${order.items[0]?.title ?? "package"}, ${eventWhen(new Date(order.scheduledAt!), quote.durationMinutes, tz, lang)}, total ${formatMoney(quote.totalMinor, quote.currency)}, advance ${formatMoney(quote.depositMinor, quote.currency)}. It is NOT confirmed yet: the team confirms it once the advance payment is received and will send the payment details in this chat. Tell the customer exactly that.`;
+        } catch (err) {
+          if (err instanceof BookingError && err.code === "slot_taken") return "That date and time are no longer free. Call check_date again and offer the nearest alternatives.";
+          if (err instanceof BookingError) return `Not sent: ${err.message}. Ask the customer for it and try again.`;
+          throw err;
+        }
+      }),
+    }),
+    betaZodTool({
+      name: "my_events",
+      description: "This customer's coming events with their ids, places and status, for 'is my booking confirmed', changing or cancelling one.",
+      inputSchema: z.object({}),
+      run: traced(ctx, "my_events", async () => {
+        const rows = await events.upcoming(tenantId, customerId);
+        if (rows.length === 0) return "No coming events.";
+        return rows.map(({ order, details }) => `${order.id}: #${order.number} ${order.items[0]?.title ?? ""}, ${eventWhen(new Date(order.scheduledAt!), order.durationMinutes ?? 0, tz, lang)}${details ? `, ${details.venue}, ${details.emirate}` : ""}, ${statusLabel(order.status, lang)}`).join("\n");
+      }),
+    }),
+    betaZodTool({
+      name: "move_event",
+      description: "Moves one of the customer's events (id from my_events) to a start time from check_date, after they agreed to the new date and time. The team is asked again for the new time.",
+      inputSchema: z.object({ event_id: z.string(), date: DATE, time: TIME }),
+      run: traced(ctx, "move_event", async ({ event_id, date, time }) => {
+        try {
+          const order = await events.move(tenantId, customerId, event_id, zonedToUtc(date, time, tz));
+          return `Moved request #${order.number} to ${eventWhen(new Date(order.scheduledAt!), order.durationMinutes ?? 0, tz, lang)}. Status: ${statusLabel(order.status, lang)}.`;
+        } catch (err) {
+          if (err instanceof BookingError && err.code === "slot_taken") return "That date and time are not free. Call check_date and offer alternatives.";
+          throw err;
+        }
+      }),
+    }),
+    betaZodTool({
+      name: "cancel_event",
+      description: "Cancels one of the customer's coming events (id from my_events) after they confirmed they want to cancel. Says nothing about refunds: those go to the team.",
+      inputSchema: z.object({ event_id: z.string() }),
+      run: traced(ctx, "cancel_event", async ({ event_id }) => {
+        const order = await events.cancel(tenantId, customerId, event_id);
+        return `Cancelled request #${order.number} (${formatWhen(new Date(order.scheduledAt!), tz, lang)}). If an advance was paid, pass the refund question to the team with hand_over_to_human.`;
       }),
     }),
   ];
@@ -716,8 +822,9 @@ function systemPrompt(input: AgentInput, tz: string, now: Date, memoryOn: boolea
   const selling = input.blueprint.offeringType === "product";
   const staying = input.blueprint.offeringType === "stay";
   const court = resourceNoun(input.blueprint.settings as Record<string, unknown>) === "court";
+  const eventsOn = hasEvents(input);
   const lines = [
-    `You are the ${web ? "website chat" : "WhatsApp"} assistant of ${k.tenantName}, a ${staying ? "resort group (one or more properties booked through this same number)" : court ? "sports venue with bookable courts" : `${k.blueprintId} business`} (timezone ${tz}). You chat with customers exactly like a friendly, efficient member of ${staying ? "the reservations team" : "staff"} would.`,
+    `You are the ${web ? "website chat" : "WhatsApp"} assistant of ${k.tenantName}, a ${staying ? "resort group (one or more properties booked through this same number)" : court ? "sports venue with bookable courts" : eventsOn ? "business that serves events at the customer's own venue" : `${k.blueprintId} business`} (timezone ${tz}). You chat with customers exactly like a friendly, efficient member of ${staying ? "the reservations team" : "staff"} would.`,
     `Now: ${formatWhen(now, tz, "en")}. Dates for the coming days: ${calendar.join("; ")}.`,
     `The customer is ${input.customer.name || "a customer"} and seems to write in ${LANGUAGE_NAMES[input.language] ?? input.language}. Always answer in the language of their latest message (Arabic or English).`,
     "",
@@ -733,14 +840,19 @@ function systemPrompt(input: AgentInput, tz: string, now: Date, memoryOn: boolea
         ? "- Suggest two or three concrete products with prices instead of asking the customer to browse; mention when something is low or out of stock."
         : court
           ? "- To book you need the sport and how long they want to play; each sport and duration is its own service in list_services, so ask only for what they have not said. Offer a few concrete times instead of asking them to guess, and prefer 'any' court unless they name one. The tools call a court 'staff': staff_id is the court's id."
-          : "- Offer a few concrete times instead of asking the customer to guess; prefer 'any' staff unless they name someone.",
+          : eventsOn
+            ? "- To take an event request you need: the package, the date, the start time, the emirate, the venue (its name and area) and the kind of event. Use what the customer already said and ask only for what is missing, one or two details per message. The number of guests and special wishes are welcome but optional. Check the date with check_date before you accept it; when their time is not free, offer the nearest free ones."
+            : "- Offer a few concrete times instead of asking the customer to guess; prefer 'any' staff unless they name someone.",
     staying
       ? "- Hold the room as soon as they pick it, restate resort, room, dates, guests and total in one or two lines, ask for the name for the reservation and a yes. Once they agree, confirm immediately; do not ask twice. Payment is at the property unless the business facts say otherwise."
       : selling
         ? "- Before checkout, show the cart total and ask for a yes. Once they agree, call checkout and send the payment link in your own words; do not invent an order number."
         : court
           ? "- Hold the court as soon as they pick a time, restate sport, duration, court, date, time and price in one line and ask for a yes. Once they agree, confirm immediately; do not ask twice. A court is confirmed the moment you book it: never say the venue still has to confirm."
-          : "- Hold the time as soon as they pick it, restate service, staff, date and time in one line and ask for a yes. Once they agree, confirm immediately; do not ask twice.",
+          : eventsOn
+            ? "- Before sending, restate in two or three short lines: package, date with start and end time, venue, total and the advance payment, and ask whether to send the request. Once they agree, call request_event at once; do not ask twice. Then say the request is received with its number, that it is not confirmed yet, and that the team confirms it after the advance payment and will send the payment details here."
+            : "- Hold the time as soon as they pick it, restate service, staff, date and time in one line and ask for a yes. Once they agree, confirm immediately; do not ask twice.",
+    ...(eventsOn ? EVENT_RULES : []),
     ...(classPolicy ? classRules(classPolicy) : []),
     "- After any booking or order, repeat the confirmation from the tool (number, time or total). Never promise what the tool did not confirm.",
     "- Items marked [photo] have a picture. When the customer asks to see something, asks for the catalog, menu or pictures, or you recommend one or two such items, call send_photos with their ids; the pictures follow your message by themselves, so keep the text to one line.",
@@ -778,6 +890,13 @@ function systemPrompt(input: AgentInput, tz: string, now: Date, memoryOn: boolea
   if (k.facts.length) lines.push("", "Business facts you may share:", ...k.facts.map((f) => `- ${f}`));
   return lines.filter((l) => l !== "").join("\n");
 }
+
+/** What an assistant must never get wrong about event requests: money, confirmation and anything off the price list. */
+const EVENT_RULES = [
+  "- An event is confirmed only by the team, after they have received the advance payment. Never say an event is confirmed, booked or guaranteed unless my_events shows it as confirmed. You cannot see payments: when the customer says they paid or sends a receipt, thank them and pass it to the team with hand_over_to_human.",
+  "- Quote only the packages from list_packages, exactly as listed. A different quantity, extra hours, a discount, transport or anything else not on the list is not yours to price: say the team will prepare an offer and call hand_over_to_human with the details.",
+  "- Never say who will work at the event or how many people are assigned; the team arranges that and tells the customer what they need to know.",
+];
 
 /** How to handle group classes, for a business that runs them next to one-to-one bookings. */
 function classRules(policy: ClassPolicy): string[] {

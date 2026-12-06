@@ -1,0 +1,177 @@
+{
+  "id": "events",
+  "version": 1,
+  "name": "Events and catering",
+  "description": "Event bookings with packages, an advance payment and a team assigned to each event: mobile coffee stations, catering and event services.",
+  "defaultLanguage": "en",
+  "languages": [
+    "en",
+    "ar"
+  ],
+  "offeringType": "service",
+  "fulfillmentTypes": [
+    "at_venue"
+  ],
+  "orderStates": {
+    "initial": "requested",
+    "states": [
+      "requested",
+      "confirmed",
+      "in_progress",
+      "completed",
+      "cancelled",
+      "rejected"
+    ],
+    "transitions": [
+      {
+        "from": "requested",
+        "to": "confirmed",
+        "on": "confirm"
+      },
+      {
+        "from": "requested",
+        "to": "rejected",
+        "on": "reject"
+      },
+      {
+        "from": "requested",
+        "to": "cancelled",
+        "on": "cancel"
+      },
+      {
+        "from": "confirmed",
+        "to": "in_progress",
+        "on": "begin"
+      },
+      {
+        "from": "confirmed",
+        "to": "cancelled",
+        "on": "cancel"
+      },
+      {
+        "from": "in_progress",
+        "to": "completed",
+        "on": "complete"
+      }
+    ],
+    "terminal": [
+      "completed",
+      "cancelled",
+      "rejected"
+    ]
+  },
+  "entryFlow": "main_menu",
+  "fallbackFlow": "main_menu",
+  "globalCommands": [
+    {
+      "keywords": [
+        "menu",
+        "hi",
+        "hello",
+        "start",
+        "book",
+        "event",
+        "القائمة",
+        "مرحبا",
+        "السلام عليكم",
+        "حجز",
+        "مناسبة"
+      ],
+      "flow": "main_menu"
+    },
+    {
+      "keywords": [
+        "packages",
+        "prices",
+        "price",
+        "الباقات",
+        "الأسعار"
+      ],
+      "flow": "packages"
+    },
+    {
+      "keywords": [
+        "photos",
+        "pictures",
+        "catalog",
+        "catalogue",
+        "صور",
+        "الكتالوج"
+      ],
+      "flow": "photos"
+    },
+    {
+      "keywords": [
+        "bookings",
+        "my bookings",
+        "my events",
+        "حجوزاتي",
+        "مناسباتي"
+      ],
+      "flow": "my_bookings"
+    },
+    {
+      "keywords": [
+        "agent",
+        "help",
+        "موظف",
+        "مساعدة"
+      ],
+      "flow": "talk_to_us"
+    },
+    {
+      "keywords": [
+        "language",
+        "lang",
+        "اللغة",
+        "لغة"
+      ],
+      "flow": "language"
+    },
+    {
+      "keywords": [
+        "cancel",
+        "stop",
+        "إلغاء"
+      ],
+      "flow": "main_menu"
+    }
+  ],
+  "dashboardModules": [
+    "calendar",
+    "resources",
+    "staffing",
+    "catalog",
+    "customers",
+    "inbox"
+  ],
+  "settings": {
+    "currency": "AED",
+    "vatRate": 0.05,
+    "vatInclusive": true,
+    "paymentMethods": [
+      "cash"
+    ],
+    "slotStepMinutes": 30,
+    "bufferMinutes": 90,
+    "leadMinutes": 1440,
+    "maxAdvanceDays": 365,
+    "reminderMinutes": [
+      1440
+    ],
+    "conversationStyle": "natural",
+    "events": {
+      "depositPercent": 50,
+      "setupMinutes": 60,
+      "dismantleMinutes": 30,
+      "inviteExpiryMinutes": 180,
+      "allocateOn": "request",
+      "roles": [
+        "barista",
+        "assistant",
+        "driver",
+        "supervisor"
+      ]
+    }
+  }
+}

@@ -81,7 +81,9 @@ export class BookingReminderNotifier implements OnModuleInit {
     let message;
     let kind: string;
     if (inWindow) {
-      message = text([t(order.kind === "stay" ? COPY.stayReminder : COPY.bookingReminder, language, { tenant: ctx.tenant.name, when }), ...locationLines(businessProfile(ctx.tenant.settings))].join("\n"));
+      // An event happens at the customer's own venue, so the business's address would only mislead.
+      const atVenue = order.fulfillmentType === "at_venue";
+      message = text([t(order.kind === "stay" ? COPY.stayReminder : atVenue ? COPY.eventReminder : COPY.bookingReminder, language, { tenant: ctx.tenant.name, when }), ...(atVenue ? [] : locationLines(businessProfile(ctx.tenant.settings)))].join("\n"));
       kind = "text";
     } else {
       const tpl = await this.templates.approved(order.tenantId, BOOKING_REMINDER_PURPOSE, language, [ctx.tenant.defaultLanguage, "en"]);
