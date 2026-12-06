@@ -108,6 +108,7 @@ export const AR: Record<string, string> = {
   Pickup: "استلام",
   "Dine in": "تناول في المكان",
   "In store": "في المتجر",
+  "At the academy": "في الأكاديمية",
   "At home": "في المنزل",
   // Stays
   "{n} night": "{n} ليلة",
