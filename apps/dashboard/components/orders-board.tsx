@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ApiError, listOrders, type OrderView, type StateMachine, transitionOrder } from "@/lib/api";
+import { ApiError, listOrders, me, type OrderView, type StateMachine, transitionOrder } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { MoneyPanel } from "./money-panel";
-import { age, dayOf, DESTRUCTIVE_EVENTS, EVENT_LABEL, FULFILLMENT_LABEL, label, money, STATUS_LABEL } from "@/lib/format";
+import { age, dayOf, DESTRUCTIVE_EVENTS, EVENT_LABEL, label, money, STATUS_LABEL } from "@/lib/format";
+import { fulfillmentLabel } from "@/lib/vertical";
 
 /** "Thu 24 Dec → Sun 27 Dec · 3 nights · 2 guests · Palm Lagoon" for a stay, in the tenant's zone. */
 function stayLine(order: OrderView, t: (en: string, v?: Record<string, string | number>) => string, tz = "Asia/Dubai"): string | null {
@@ -52,6 +53,14 @@ export function OrdersBoard() {
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  /** The kind of business, for its own words on the cards ("At the academy"). */
+  const [blueprintId, setBlueprintId] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    me()
+      .then((s) => setBlueprintId(s.tenant?.blueprintId))
+      .catch(() => undefined);
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
@@ -120,14 +129,14 @@ export function OrdersBoard() {
             <div className="space-y-3">
               {col.orders.length === 0 ? <p className="py-6 text-center text-xs text-slate-400">{t("Nothing here")}</p> : null}
               {col.orders.map((o) => (
-                <OrderCard key={o.id} order={o} busy={busy} onAction={apply} onOpen={() => setSelected(o.id)} />
+                <OrderCard key={o.id} order={o} blueprintId={blueprintId} busy={busy} onAction={apply} onOpen={() => setSelected(o.id)} />
               ))}
             </div>
           </section>
         ))}
       </div>
 
-      {current ? <OrderDetail order={current} states={states} busy={busy} onAction={apply} onClose={() => setSelected(null)} /> : null}
+      {current ? <OrderDetail order={current} states={states} blueprintId={blueprintId} busy={busy} onAction={apply} onClose={() => setSelected(null)} /> : null}
     </div>
   );
 }
@@ -164,7 +173,7 @@ function ActionButtons({ order, busy, onAction, size = "sm" }: { order: OrderVie
   );
 }
 
-function OrderCard({ order, busy, onAction, onOpen }: { order: OrderView; busy: string | null; onAction: (o: OrderView, e: string) => void; onOpen: () => void }) {
+function OrderCard({ order, blueprintId, busy, onAction, onOpen }: { order: OrderView; blueprintId?: string; busy: string | null; onAction: (o: OrderView, e: string) => void; onOpen: () => void }) {
   const t = useT();
   const summary = order.items.map((i) => `${i.quantity}× ${i.title}`).join(", ");
   return (
@@ -180,7 +189,7 @@ function OrderCard({ order, busy, onAction, onOpen }: { order: OrderView; busy: 
       <div className="mt-1 line-clamp-2 text-xs text-slate-600">{summary}</div>
       {stayLine(order, t) ? <div className="mt-1 text-xs font-medium text-slate-700">{stayLine(order, t)}</div> : null}
       <div className="mt-2 flex items-center justify-between text-xs">
-        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">{t(label(FULFILLMENT_LABEL, order.fulfillmentType))}</span>
+        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">{t(fulfillmentLabel(blueprintId, order.fulfillmentType))}</span>
         <span className="font-medium">{money(order.totalMinor, order.currency)}</span>
       </div>
       {order.isTerminal ? (
@@ -194,7 +203,7 @@ function OrderCard({ order, busy, onAction, onOpen }: { order: OrderView; busy: 
   );
 }
 
-function OrderDetail({ order, states, busy, onAction, onClose }: { order: OrderView; states: StateMachine | null; busy: string | null; onAction: (o: OrderView, e: string) => void; onClose: () => void }) {
+function OrderDetail({ order, states, blueprintId, busy, onAction, onClose }: { order: OrderView; states: StateMachine | null; blueprintId?: string; busy: string | null; onAction: (o: OrderView, e: string) => void; onClose: () => void }) {
   const t = useT();
   const loc = order.deliveryLocation;
   const mapLink = loc ? `https://maps.google.com/?q=${loc.latitude},${loc.longitude}` : null;
@@ -207,7 +216,7 @@ function OrderDetail({ order, states, busy, onAction, onClose }: { order: OrderV
           <div>
             <h2 className="text-lg font-semibold">{t("Order #{n}", { n: order.number })}</h2>
             <p className="text-sm text-slate-500">
-              {t(label(STATUS_LABEL, order.status))} · {t(label(FULFILLMENT_LABEL, order.fulfillmentType))} · {t("{age} ago", { age: age(order.createdAt, Date.now(), t) })}
+              {t(label(STATUS_LABEL, order.status))} · {t(fulfillmentLabel(blueprintId, order.fulfillmentType))} · {t("{age} ago", { age: age(order.createdAt, Date.now(), t) })}
             </p>
           </div>
           <button type="button" onClick={onClose} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label={t("Close")}>
