@@ -173,6 +173,9 @@ catering team, a photo booth. The first customer is RAZAT Cafe.
   stations and adds its own team. On the server the same demo is created by the VPS workflow's
   `demo_merchant` input (`node dist/cli/demo-merchant.js`); it never touches a merchant that
   already exists, and it never prints the owner's password: set one under Admin › reset password.
+  The `demo_merchant_team` input (`Name=+971501234567; Name=+971501234568`) adds real people to
+  that merchant's team with every role, to try the WhatsApp invitations; their numbers are kept
+  out of the workflow logs.
 - **Not built:** paying the advance online, a second price list, events entered by staff from
   the dashboard (they come from WhatsApp, the web chat or the demo screen), standby staff,
   travel time between venues, payroll and stock.

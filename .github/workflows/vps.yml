@@ -57,6 +57,9 @@ on:
         type: choice
         options: [events, academy, salon, sports, resort, retail, restaurant]
         default: events
+      demo_merchant_team:
+        description: "Real people to add to that merchant's event team for testing: Name=+971501234567; Name=+971501234568 (kept out of the logs)"
+        default: ""
 
 concurrency:
   group: vps-${{ inputs.host || '200.141.6.31' }}
@@ -258,7 +261,17 @@ jobs:
             echo "::error::demo_merchant may only use letters, digits, spaces, dots, dashes and underscores (2 to 49 characters)."
             exit 1
           fi
-          $SSH "root@$HOST" "cd /opt/ordr/deploy && docker compose exec -T -e DEMO_MERCHANT_NAME='$DEMO_MERCHANT' -e DEMO_MERCHANT_VERTICAL='$DEMO_MERCHANT_VERTICAL' api sh -c 'cd /app/apps/api && node dist/cli/demo-merchant.js'" | tee /tmp/demo-merchant.txt
+          # The team's phone numbers are read from the run's own record and hidden, so they never show in these logs.
+          team="$(jq -r '.inputs.demo_merchant_team // ""' "$GITHUB_EVENT_PATH")"
+          if [ -n "$team" ]; then
+            echo "::add-mask::$team"
+            printf '%s' "$team" | tr ';' '\n' | sed 's/.*=//; s/^ *//; s/ *$//' | while read -r number || [ -n "$number" ]; do [ -z "$number" ] || echo "::add-mask::$number"; done
+            if ! printf '%s' "$team" | grep -Eq '^[A-Za-z0-9 .=;+_-]{5,400}$'; then
+              echo "::error::demo_merchant_team may only use letters, digits, spaces and . = ; + _ - (entries like Name=+971501234567, separated by ;)."
+              exit 1
+            fi
+          fi
+          $SSH "root@$HOST" "cd /opt/ordr/deploy && docker compose exec -T -e DEMO_MERCHANT_NAME='$DEMO_MERCHANT' -e DEMO_MERCHANT_VERTICAL='$DEMO_MERCHANT_VERTICAL' -e DEMO_MERCHANT_TEAM='$team' api sh -c 'cd /app/apps/api && node dist/cli/demo-merchant.js'" | tee /tmp/demo-merchant.txt
           slug="$(printf '%s' "$DEMO_MERCHANT" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]\+/-/g; s/^-//; s/-$//')"
           # Its public page must answer from the first minute.
           code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://$DOMAIN/v1/sites/$slug" || true)"
