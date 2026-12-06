@@ -1,3 +1,5 @@
+import { FULFILLMENT_LABEL, label } from "./format";
+
 /** Words that change with the kind of business: a salon books stylists, a sports venue courts, an academy coaches. */
 export interface TeamWords {
   /** Page and card title. */
@@ -43,6 +45,10 @@ const WORDS: Record<string, TeamWords> = {
 };
 
 export const teamWords = (blueprintId?: string | null): TeamWords => WORDS[blueprintId ?? ""] ?? SALON;
+
+/** Where an order is fulfilled, in the business's own words: an academy's lessons are "At the academy", not "In store". */
+const PLACE: Record<string, Record<string, string>> = { academy: { in_store: "At the academy" } };
+export const fulfillmentLabel = (blueprintId: string | null | undefined, type: string): string => PLACE[blueprintId ?? ""]?.[type] ?? label(FULFILLMENT_LABEL, type);
 
 export type OfferingKind = "product" | "service" | "stay" | "class";
 export interface KindOption {
