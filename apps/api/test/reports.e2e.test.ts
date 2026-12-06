@@ -77,7 +77,8 @@ describe("money records and financial reports", () => {
     await post(`/merchant/money/orders/${order.id}/refunds`, { method: "cash", amountMinor: 20001 }).expect(400);
     const some = (await post(`/merchant/money/orders/${order.id}/refunds`, { method: "cash", amountMinor: 5000, note: "left early" }).expect(201)).body;
     expect(some.order.paymentStatus).toBe("paid");
-    expect(some.money).toMatchObject({ paidMinor: 20000, refundedMinor: 5000, refundableMinor: 15000, dueMinor: 5000 });
+    // Money given back is not owed again, though it could be taken again.
+    expect(some.money).toMatchObject({ paidMinor: 20000, refundedMinor: 5000, refundableMinor: 15000, dueMinor: 0, payableMinor: 5000 });
     const all = (await post(`/merchant/money/orders/${order.id}/refunds`, { method: "card" }).expect(201)).body;
     expect(all.order.paymentStatus).toBe("refunded");
     expect(all.money).toMatchObject({ refundedMinor: 20000, refundableMinor: 0 });
@@ -95,18 +96,18 @@ describe("money records and financial reports", () => {
     const pass = (await post("/merchant/classes/passes", { participantId: adam.id, name: "10 sessions", sessions: 10, validDays: 90, pricePaidMinor: 80000 }).expect(201)).body;
     expect((await get(`/merchant/money/passes/${pass.id}`).expect(200)).body).toMatchObject({ totalMinor: 80000, dueMinor: 80000 });
     expect((await post(`/merchant/money/passes/${pass.id}/payments`, { method: "transfer", amountMinor: 50000 }).expect(201)).body).toMatchObject({ paidMinor: 50000, dueMinor: 30000 });
-    expect((await get(`/merchant/money/passes?ids=${pass.id},nope`).expect(200)).body).toEqual({ [pass.id]: { totalMinor: 80000, paidMinor: 50000, dueMinor: 30000 } });
+    expect((await get(`/merchant/money/passes?ids=${pass.id},nope`).expect(200)).body).toEqual({ [pass.id]: { totalMinor: 80000, paidMinor: 50000, refundedMinor: 0, dueMinor: 30000 } });
 
     // Adam's place comes off his pass; Lina has no pass and pays for the one class at the venue.
     const adamSeat = (await post("/merchant/classes/bookings", { scheduleId: "cls_kids_mon", date: MONDAY, participantId: adam.id }).expect(201)).body;
     const linaSeat = (await post("/merchant/classes/bookings", { scheduleId: "cls_kids_mon", date: MONDAY, participantId: lina.id }).expect(201)).body;
     const fee = (await get(`/merchant/money/places/${linaSeat.booking.id}`).expect(200)).body.totalMinor as number;
     expect(fee).toBeGreaterThan(0);
-    expect((await get(`/merchant/money/sessions?scheduleId=cls_kids_mon&date=${MONDAY}`).expect(200)).body).toEqual({ [linaSeat.booking.id]: { feeMinor: fee, paidMinor: 0, dueMinor: fee } });
+    expect((await get(`/merchant/money/sessions?scheduleId=cls_kids_mon&date=${MONDAY}`).expect(200)).body).toEqual({ [linaSeat.booking.id]: { feeMinor: fee, paidMinor: 0, refundedMinor: 0, dueMinor: fee } });
     await post(`/merchant/money/places/${adamSeat.booking.id}/payments`, { method: "cash" }).expect(400);
     expect((await post(`/merchant/money/places/${linaSeat.booking.id}/payments`, { method: "cash" }).expect(201)).body).toMatchObject({ paidMinor: fee, dueMinor: 0 });
     await post(`/merchant/money/places/${linaSeat.booking.id}/payments`, { method: "cash" }).expect(400);
-    expect((await post(`/merchant/money/places/${linaSeat.booking.id}/refunds`, { method: "cash" }).expect(201)).body).toMatchObject({ refundedMinor: fee, dueMinor: fee });
+    expect((await post(`/merchant/money/places/${linaSeat.booking.id}/refunds`, { method: "cash" }).expect(201)).body).toMatchObject({ refundedMinor: fee, dueMinor: 0, payableMinor: fee });
     await get("/merchant/money/sessions?scheduleId=cls_kids_mon").expect(400);
   });
 

@@ -63,6 +63,8 @@ export interface ReportTotals {
   /** Money received in the period, and money given back in it. */
   collectedMinor: number;
   refundedMinor: number;
+  /** The VAT inside the money given back. */
+  refundVatMinor: number;
   /** Of the period's sales, what is still owed today. */
   unpaidMinor: number;
   /** Expenses without their VAT, and what is left of net sales after them. */
@@ -98,7 +100,7 @@ export interface FinancialReport {
   classes?: { passMinor: number; passCount: number; singleMinor: number; singleCount: number; byProgram: Group[] };
   stays?: { nights: number; salesMinor: number; averageNightMinor: number; byProperty: Group[] };
   expensesByCategory: Group[];
-  vat: { onSalesMinor: number; onExpensesMinor: number; dueMinor: number; taxableSalesMinor: number };
+  vat: { onSalesMinor: number; onRefundsMinor: number; onExpensesMinor: number; dueMinor: number; taxableSalesMinor: number };
   /** The largest amounts still owed from the period's sales. */
   unpaid: Array<{ key: string; ref: string; type: SaleType; at: string; customerId: string; customerName?: string; dueMinor: number }>;
 }
@@ -133,7 +135,7 @@ export interface Lookup {
 const DAY_MS = 24 * 60 * 60 * 1000;
 const sum = <T>(rows: T[], f: (r: T) => number): number => rows.reduce((n, r) => n + f(r), 0);
 
-/** What was actually received for each sale so far, net of refunds, and the money that moved in [from, to). */
+/** What was received for each sale so far (money given back does not make a sale owed again), and the money that moved in [from, to). */
 export function moneyOf(data: PeriodData, from: Date, to: Date) {
   const paid = new Map<string, number>();
   const add = (key: string, amount: number) => paid.set(key, (paid.get(key) ?? 0) + amount);
@@ -143,7 +145,7 @@ export function moneyOf(data: PeriodData, from: Date, to: Date) {
   const onlineInLedger = new Set<string>();
   for (const p of data.ledger) {
     const key = keyOf(p);
-    if (key) add(key, p.kind === "refund" ? -p.amountMinor : p.amountMinor);
+    if (key) add(key, p.kind === "refund" ? 0 : p.amountMinor);
     if (p.orderId && p.method === "online" && p.kind === "payment") onlineInLedger.add(p.orderId);
     const at = new Date(p.createdAt);
     if (at >= from && at < to) moves.push({ at, method: p.method, amountMinor: p.amountMinor, refund: p.kind === "refund" });
@@ -222,10 +224,13 @@ export function salesOf(data: PeriodData, look: Lookup, paid: Map<string, number
   return { sales, cancelled };
 }
 
-function totalsOf(sales: Sale[], cancelled: number, moves: Array<{ amountMinor: number; refund: boolean }>, expenses: Expense[]): ReportTotals {
+function totalsOf(sales: Sale[], cancelled: number, moves: Array<{ amountMinor: number; refund: boolean }>, expenses: Expense[], vatRate: number): ReportTotals {
   const salesMinor = sum(sales, (s) => s.totalMinor);
   const vatMinor = sum(sales, (s) => s.vatMinor);
   const expensesMinor = sum(expenses, (e) => e.amountMinor - e.vatMinor);
+  const refundedMinor = sum(moves.filter((m) => m.refund), (m) => m.amountMinor);
+  // Money given back in the period comes off the profit and the VAT, on the day it was returned.
+  const refundVatMinor = vatRate > 0 ? vatIncludedIn(refundedMinor, vatRate) : 0;
   return {
     salesMinor,
     discountMinor: sum(sales, (s) => s.discountMinor),
@@ -236,10 +241,11 @@ function totalsOf(sales: Sale[], cancelled: number, moves: Array<{ amountMinor: 
     averageMinor: sales.length ? Math.round(salesMinor / sales.length) : 0,
     cancelled,
     collectedMinor: sum(moves.filter((m) => !m.refund), (m) => m.amountMinor),
-    refundedMinor: sum(moves.filter((m) => m.refund), (m) => m.amountMinor),
+    refundedMinor,
+    refundVatMinor,
     unpaidMinor: sum(sales, (s) => Math.max(0, s.totalMinor - s.paidMinor)),
     expensesMinor,
-    profitMinor: salesMinor - vatMinor - expensesMinor,
+    profitMinor: salesMinor - vatMinor - (refundedMinor - refundVatMinor) - expensesMinor,
   };
 }
 
@@ -260,7 +266,7 @@ function group(sales: Sale[], keyOf: (s: Sale) => string | undefined, labelOf: (
 export function totalsFor(data: PeriodData, look: Lookup, bounds: { from: Date; to: Date }): ReportTotals {
   const { paid, moves } = moneyOf(data, bounds.from, bounds.to);
   const { sales, cancelled } = salesOf(data, look, paid);
-  return totalsOf(sales, cancelled, moves, data.expenses);
+  return totalsOf(sales, cancelled, moves, data.expenses, look.vatRate);
 }
 
 const TYPE_LABEL: Record<SaleType, string> = { order: "Orders", booking: "Bookings", appointment: "Appointments", stay: "Stays", pass: "Class passes", class: "Single classes" };
@@ -323,7 +329,7 @@ export function buildReport(input: { fromDate: string; toDate: string; bounds: {
     categories.set(e.category, g);
   }
 
-  const totals = totalsOf(sales, cancelled, moves, data.expenses);
+  const totals = totalsOf(sales, cancelled, moves, data.expenses, look.vatRate);
   const vatOnExpenses = sum(data.expenses, (e) => e.vatMinor);
   return {
     from: fromDate,
@@ -346,7 +352,7 @@ export function buildReport(input: { fromDate: string; toDate: string; bounds: {
       : undefined,
     stays: stays.length ? { nights, salesMinor: sum(stays, (s) => s.totalMinor), averageNightMinor: nights ? Math.round(sum(stays, (s) => s.totalMinor) / nights) : 0, byProperty: group(stays, (s) => s.propertyId, (k) => look.properties.get(k) ?? "Property") } : undefined,
     expensesByCategory: [...categories.values()].sort((a, b) => b.salesMinor - a.salesMinor),
-    vat: { onSalesMinor: totals.vatMinor, onExpensesMinor: vatOnExpenses, dueMinor: totals.vatMinor - vatOnExpenses, taxableSalesMinor: totals.netMinor },
+    vat: { onSalesMinor: totals.vatMinor, onRefundsMinor: totals.refundVatMinor, onExpensesMinor: vatOnExpenses, dueMinor: totals.vatMinor - totals.refundVatMinor - vatOnExpenses, taxableSalesMinor: totals.netMinor },
     unpaid: sales
       .map((s) => ({ key: s.key, ref: s.ref, type: s.type, at: s.at.toISOString(), customerId: s.customerId, customerName: look.customers?.get(s.customerId), dueMinor: Math.max(0, s.totalMinor - s.paidMinor) }))
       .filter((u) => u.dueMinor > 0)

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatLocale, localized, money, timeOf } from "@/lib/format";
 import { useT } from "@/lib/i18n";
+import { getSessionMoney, type SessionFee } from "@/lib/money";
+import { MoneyPanel } from "../money-panel";
 import { ageLabel, bookSeat, cancelSeat, cancelSession, getRoster, listParticipants, listSessions, markAttendance, type ParticipantView, passLabel, type RosterSeat, type SessionView, type Timetable } from "@/lib/classes";
 import { dangerBtn, Drawer, Empty, errorText, inputCls, primaryBtn, quietBtn } from "./ui";
 
@@ -156,6 +158,7 @@ function Roster({ scheduleId, date, timetable, onClose, onChanged }: { scheduleI
   const tz = timetable.timezone;
   const [data, setData] = useState<{ session: SessionView; seats: RosterSeat[] } | null>(null);
   const [people, setPeople] = useState<ParticipantView[]>([]);
+  const [fees, setFees] = useState<Record<string, SessionFee>>({});
   const [adding, setAdding] = useState("");
   const [note, setNote] = useState("");
   const [calling, setCalling] = useState(false);
@@ -166,6 +169,10 @@ function Roster({ scheduleId, date, timetable, onClose, onChanged }: { scheduleI
     try {
       setData(await getRoster(scheduleId, date));
       setError(null);
+      // What each place without a pass owes; the roster still works if this cannot be read.
+      getSessionMoney(scheduleId, date)
+        .then(setFees)
+        .catch(() => undefined);
     } catch (err) {
       setError(errorText(err, t("Could not load this session")));
     }
@@ -237,7 +244,7 @@ function Roster({ scheduleId, date, timetable, onClose, onChanged }: { scheduleI
             {seated.length === 0 ? <p className="text-sm text-slate-500">{t("Nobody has booked yet.")}</p> : null}
             <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 empty:hidden">
               {seated.map((x) => (
-                <SeatRow key={x.booking.id} seat={x} sessionYear={sessionYear} busy={busy === x.booking.id}>
+                <SeatRow key={x.booking.id} seat={x} sessionYear={sessionYear} busy={busy === x.booking.id} fee={fees[x.booking.id]} currency={s?.program.currency} onPaid={() => void load()}>
                   <button type="button" disabled={busy !== null} onClick={() => run(x.booking.id, () => markAttendance(x.booking.id, x.booking.status === "attended" ? "booked" : "attended"), t("Could not save attendance"))} className={`rounded-md border px-2.5 py-1 text-xs ${x.booking.status === "attended" ? "border-green-600 bg-green-600 text-white" : "border-slate-300 hover:border-slate-400"}`}>
                     {t("Came")}
                   </button>
@@ -342,8 +349,9 @@ function Roster({ scheduleId, date, timetable, onClose, onChanged }: { scheduleI
   );
 }
 
-function SeatRow({ seat, sessionYear, busy, position, children }: { seat: RosterSeat; sessionYear: number; busy: boolean; position?: number; children: React.ReactNode }) {
+function SeatRow({ seat, sessionYear, busy, position, fee, currency = "AED", onPaid, children }: { seat: RosterSeat; sessionYear: number; busy: boolean; position?: number; fee?: SessionFee; currency?: string; onPaid?: () => void; children: React.ReactNode }) {
   const t = useT();
+  const [paying, setPaying] = useState(false);
   const p = seat.participant;
   const parent = seat.customer;
   return (
@@ -358,9 +366,28 @@ function SeatRow({ seat, sessionYear, busy, position, children }: { seat: Roster
         <div className="mt-0.5 truncate text-xs text-slate-500">
           {[parent?.name, parent?.phone ? `+${parent.phone}` : null].filter(Boolean).join(" · ") || t("No contact on file")}
         </div>
-        <div className={`mt-0.5 text-xs ${seat.pass ? "text-slate-500" : "text-amber-700"}`}>{seat.pass ? `${seat.pass.name}: ${passLabel(seat.pass, t)}` : t("No pass: pays for the session")}</div>
+        {seat.pass || !fee ? (
+          <div className={`mt-0.5 text-xs ${seat.pass ? "text-slate-500" : "text-amber-700"}`}>{seat.pass ? `${seat.pass.name}: ${passLabel(seat.pass, t)}` : t("No pass: pays for the session")}</div>
+        ) : (
+          <div className={`mt-0.5 text-xs ${fee.dueMinor ? "text-amber-700" : fee.refundedMinor >= fee.paidMinor ? "text-slate-500" : "text-green-700"}`}>
+            {fee.dueMinor
+              ? t("No pass: {amount} to pay", { amount: money(fee.dueMinor, currency) })
+              : fee.refundedMinor >= fee.paidMinor
+                ? t("No pass: {amount} given back", { amount: money(fee.refundedMinor, currency) })
+                : t("No pass: paid {amount}", { amount: money(fee.paidMinor - fee.refundedMinor, currency) })}
+            {" · "}
+            <button type="button" onClick={() => setPaying((v) => !v)} className="underline underline-offset-2" aria-expanded={paying}>
+              {paying ? t("Hide") : t("Payment")}
+            </button>
+          </div>
+        )}
       </div>
       <div className="flex shrink-0 gap-1.5">{children}</div>
+      {paying && fee ? (
+        <div className="w-full rounded-md bg-slate-50 p-2">
+          <MoneyPanel target="places" id={seat.booking.id} currency={currency} compact onChanged={onPaid} />
+        </div>
+      ) : null}
     </li>
   );
 }

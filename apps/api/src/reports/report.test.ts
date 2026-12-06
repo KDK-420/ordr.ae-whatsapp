@@ -65,8 +65,9 @@ describe("financial report", () => {
     expect(r.unpaid).toEqual([]);
 
     const owed = build({ orders: [a, b], ledger: ledger.slice(0, 3) });
-    expect(owed.totals.unpaidMinor).toBe(3500);
-    expect(owed.unpaid.map((u) => [u.ref, u.dueMinor])).toEqual([[`#${b.number}`, 3500]]);
+    // The 500 given back is not owed again: 5,000 less the 2,000 received.
+    expect(owed.totals.unpaidMinor).toBe(3000);
+    expect(owed.unpaid.map((u) => [u.ref, u.dueMinor])).toEqual([[`#${b.number}`, 3000]]);
   });
 
   it("counts class passes and single classes, but not places taken from a pass or on the waiting list", () => {
@@ -96,7 +97,13 @@ describe("financial report", () => {
     ];
     const r = build({ orders: [order({ totalMinor: 210000, vatMinor: 10000 })], expenses });
     expect(r.totals).toMatchObject({ netMinor: 200000, expensesMinor: 140000, profitMinor: 60000 });
-    expect(r.vat).toEqual({ onSalesMinor: 10000, onExpensesMinor: 5000, dueMinor: 5000, taxableSalesMinor: 200000 });
+    expect(r.vat).toEqual({ onSalesMinor: 10000, onRefundsMinor: 0, onExpensesMinor: 5000, dueMinor: 5000, taxableSalesMinor: 200000 });
+
+    // 21,000 given back in the period: 20,000 off the profit and 1,000 off the VAT.
+    const sale = order({ totalMinor: 210000, vatMinor: 10000 });
+    const back = build({ orders: [sale], expenses, ledger: [pay({ orderId: sale.id, amountMinor: 210000 }), pay({ orderId: sale.id, amountMinor: 21000, kind: "refund" })] });
+    expect(back.totals).toMatchObject({ salesMinor: 210000, refundedMinor: 21000, refundVatMinor: 1000, unpaidMinor: 0, profitMinor: 40000 });
+    expect(back.vat).toMatchObject({ onRefundsMinor: 1000, dueMinor: 4000 });
     expect(r.expensesByCategory.map((g) => [g.label, g.salesMinor])).toEqual([["Rent", 105000], ["Salaries", 40000]]);
   });
 

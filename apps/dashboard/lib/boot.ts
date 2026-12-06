@@ -3,5 +3,5 @@ export const LANG_KEY = "ordr-lang";
 export const THEME_KEY = "ordr-theme";
 
 /** Runs before the first paint (see the root layout), on dashboard pages only so the page never flashes light or left-to-right. */
-export const BOOT_SCRIPT = `try{if(/^\\/(orders|calendar|classes|properties|inbox|catalog|settings|demo|admin)(\\/|$)/.test(location.pathname)){var d=document.documentElement,l=localStorage.getItem("${LANG_KEY}"),t=localStorage.getItem("${THEME_KEY}");if(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches)t="dark";if(l==="ar"){d.lang="ar";d.dir="rtl"}if(t==="dark")d.classList.add("dark")}}catch(e){}`;
+export const BOOT_SCRIPT = `try{if(/^\\/(orders|calendar|classes|properties|inbox|catalog|reports|settings|demo|admin)(\\/|$)/.test(location.pathname)){var d=document.documentElement,l=localStorage.getItem("${LANG_KEY}"),t=localStorage.getItem("${THEME_KEY}");if(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches)t="dark";if(l==="ar"){d.lang="ar";d.dir="rtl"}if(t==="dark")d.classList.add("dark")}}catch(e){}`;
 

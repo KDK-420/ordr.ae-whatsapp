@@ -21,7 +21,10 @@ export interface MoneyView {
   totalMinor: number;
   paidMinor: number;
   refundedMinor: number;
+  /** Still owed: the total less everything received. Money given back does not make it owed again. */
   dueMinor: number;
+  /** The most that can still be written down as received: the total less what was kept. */
+  payableMinor: number;
   /** What could still be given back: received less already refunded. */
   refundableMinor: number;
   entries: OrderPaymentRecord[];
@@ -59,13 +62,13 @@ export class MoneyService {
   private view(totalMinor: number, entries: OrderPaymentRecord[], extraPaidMinor = 0): MoneyView {
     const paidMinor = entries.filter((e) => e.kind === "payment").reduce((n, e) => n + e.amountMinor, 0) + extraPaidMinor;
     const refundedMinor = entries.filter((e) => e.kind === "refund").reduce((n, e) => n + e.amountMinor, 0);
-    return { totalMinor, paidMinor, refundedMinor, dueMinor: Math.max(0, totalMinor - (paidMinor - refundedMinor)), refundableMinor: Math.max(0, paidMinor - refundedMinor), entries };
+    return { totalMinor, paidMinor, refundedMinor, dueMinor: Math.max(0, totalMinor - paidMinor), payableMinor: Math.max(0, totalMinor - (paidMinor - refundedMinor)), refundableMinor: Math.max(0, paidMinor - refundedMinor), entries };
   }
 
-  private check(input: PayInput, limitMinor: number, nothing: string, tooMuch: string): number {
+  private check(input: PayInput, limitMinor: number, nothing: string, tooMuch: string, usualMinor = limitMinor): number {
     if (!PAYMENT_METHODS.includes(input.method)) throw new MoneyError("invalid", "choose how it was paid");
     if (limitMinor <= 0) throw new MoneyError("invalid", nothing);
-    const amount = input.amountMinor ?? limitMinor;
+    const amount = input.amountMinor ?? (usualMinor || limitMinor);
     if (!Number.isInteger(amount) || amount <= 0) throw new MoneyError("invalid", "the amount must be more than zero");
     if (amount > limitMinor) throw new MoneyError("invalid", tooMuch);
     return amount;
@@ -98,9 +101,11 @@ export class MoneyService {
     const order = await this.order(tenantId, orderId);
     if (CALLED_OFF.has(order.status)) throw new MoneyError("invalid", `this order is ${order.status.replace(/_/g, " ")}; no payment is due`);
     const before = await this.orderView(order);
-    const amount = this.check(input, before.dueMinor, "this order is already paid", "the amount is more than what is still owed");
+    const amount = this.check(input, before.payableMinor, "this order is already paid", "the amount is more than what is still owed", before.dueMinor);
     await this.repo.addPayment({ tenantId, orderId, branchId: order.branchId, method: input.method, amountMinor: amount, reference: clip(input.reference, 80), note: clip(input.note, 200), createdBy: input.actor });
-    const updated = await this.orders.patch(tenantId, orderId, { paymentStatus: amount >= before.dueMinor ? "paid" : "pending", paymentMethod: input.method });
+    // Paid once the total is covered; an order paid in full stays paid after part of it was given back.
+    const covered = before.paidMinor - before.refundedMinor + amount >= order.totalMinor || (order.paymentStatus === "paid" && before.dueMinor === 0);
+    const updated = await this.orders.patch(tenantId, orderId, { paymentStatus: covered ? "paid" : "pending", paymentMethod: input.method });
     this.hub.emit(tenantId, { type: "order.paid", orderId, branchId: order.branchId });
     return { order: updated, money: await this.orderView(updated) };
   }
@@ -131,7 +136,7 @@ export class MoneyService {
 
   async payPass(tenantId: string, passId: string, input: PayInput): Promise<MoneyView> {
     const before = await this.passMoney(tenantId, passId);
-    const amount = this.check(input, before.dueMinor, "this pass is already paid", "the amount is more than what is still owed");
+    const amount = this.check(input, before.payableMinor, "this pass is already paid", "the amount is more than what is still owed", before.dueMinor);
     await this.repo.addPayment({ tenantId, passId, method: input.method, amountMinor: amount, reference: clip(input.reference, 80), note: clip(input.note, 200), createdBy: input.actor });
     return this.passMoney(tenantId, passId);
   }
@@ -144,13 +149,13 @@ export class MoneyService {
   }
 
   /** Money for several passes at once, for the list of a family's passes. Unknown ids are left out. */
-  async passesMoney(tenantId: string, passIds: string[]): Promise<Record<string, { totalMinor: number; paidMinor: number; dueMinor: number }>> {
-    const out: Record<string, { totalMinor: number; paidMinor: number; dueMinor: number }> = {};
+  async passesMoney(tenantId: string, passIds: string[]): Promise<Record<string, { totalMinor: number; paidMinor: number; refundedMinor: number; dueMinor: number }>> {
+    const out: Record<string, { totalMinor: number; paidMinor: number; refundedMinor: number; dueMinor: number }> = {};
     for (const id of [...new Set(passIds)].slice(0, 200)) {
       const pass = await this.classes.getPass(tenantId, id);
       if (!pass) continue;
       const v = this.view(pass.pricePaidMinor, await this.repo.listPayments(tenantId, { passId: id, kind: "all" }));
-      out[id] = { totalMinor: v.totalMinor, paidMinor: v.paidMinor - v.refundedMinor, dueMinor: v.dueMinor };
+      out[id] = { totalMinor: v.totalMinor, paidMinor: v.paidMinor, refundedMinor: v.refundedMinor, dueMinor: v.dueMinor };
     }
     return out;
   }
@@ -177,7 +182,7 @@ export class MoneyService {
     if (booking.passId) throw new MoneyError("invalid", "this place was taken from a pass; nothing more is due");
     if (booking.status === "cancelled" || booking.status === "waitlisted") throw new MoneyError("invalid", `this place is ${booking.status}; no payment is due`);
     const before = await this.placeMoney(tenantId, bookingId);
-    const amount = this.check(input, before.dueMinor, "this class is already paid", "the amount is more than what is still owed");
+    const amount = this.check(input, before.payableMinor, "this class is already paid", "the amount is more than what is still owed", before.dueMinor);
     await this.repo.addPayment({ tenantId, classBookingId: bookingId, method: input.method, amountMinor: amount, reference: clip(input.reference, 80), note: clip(input.note, 200), createdBy: input.actor });
     return this.placeMoney(tenantId, bookingId);
   }
@@ -190,15 +195,15 @@ export class MoneyService {
   }
 
   /** What each place in one session costs, has paid and still owes, for the roster. Places taken from a pass are left out: they owe nothing. */
-  async sessionMoney(tenantId: string, scheduleId: string, date: string): Promise<Record<string, { feeMinor: number; paidMinor: number; dueMinor: number }>> {
+  async sessionMoney(tenantId: string, scheduleId: string, date: string): Promise<Record<string, { feeMinor: number; paidMinor: number; refundedMinor: number; dueMinor: number }>> {
     const schedule = await this.classes.getSchedule(tenantId, scheduleId);
     if (!schedule) throw new MoneyError("not_found", "class not found");
     const feeMinor = (await this.catalog.getOffering(tenantId, schedule.offeringId))?.priceMinor ?? 0;
-    const out: Record<string, { feeMinor: number; paidMinor: number; dueMinor: number }> = {};
+    const out: Record<string, { feeMinor: number; paidMinor: number; refundedMinor: number; dueMinor: number }> = {};
     for (const b of await this.classes.listBookings(tenantId, { scheduleId, date })) {
       if (b.passId || b.status === "waitlisted" || b.status === "cancelled") continue;
       const v = this.view(feeMinor, await this.repo.listPayments(tenantId, { classBookingId: b.id, kind: "all" }));
-      out[b.id] = { feeMinor, paidMinor: v.paidMinor - v.refundedMinor, dueMinor: v.dueMinor };
+      out[b.id] = { feeMinor, paidMinor: v.paidMinor, refundedMinor: v.refundedMinor, dueMinor: v.dueMinor };
     }
     return out;
   }

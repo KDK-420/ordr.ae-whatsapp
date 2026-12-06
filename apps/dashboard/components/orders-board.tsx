@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, listOrders, type OrderView, type StateMachine, transitionOrder } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { MoneyPanel } from "./money-panel";
 import { age, dayOf, DESTRUCTIVE_EVENTS, EVENT_LABEL, FULFILLMENT_LABEL, label, money, STATUS_LABEL } from "@/lib/format";
 
 /** "Thu 24 Dec → Sun 27 Dec · 3 nights · 2 guests · Palm Lagoon" for a stay, in the tenant's zone. */
@@ -257,8 +258,12 @@ function OrderDetail({ order, states, busy, onAction, onClose }: { order: OrderV
             {order.deliveryFeeMinor ? <Row k={t("Delivery")} v={money(order.deliveryFeeMinor, order.currency)} /> : null}
             {order.vatMinor ? <Row k={t("VAT")} v={money(order.vatMinor, order.currency)} /> : null}
             <Row k={t("Total")} v={money(order.totalMinor, order.currency)} strong />
-            <Row k={t("Payment")} v={`${t(order.paymentMethod ?? "cash")} · ${t(label(STATUS_LABEL, order.paymentStatus))}`} />
           </dl>
+        </section>
+
+        <section className="mt-6">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("Payment")}</h3>
+          <MoneyPanel target="orders" id={order.id} currency={order.currency} />
         </section>
 
         {loc || order.notes ? (

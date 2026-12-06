@@ -189,6 +189,41 @@ Built on branch `claude/restaurant-suite`; see `docs/MODULES_PLAN.md` section 0 
   (`POST /merchant/admin/tenants` with `demoSet: "coffee"`); `AdminService.seedSuite` copies it
   under the new tenant's own ids.
 
+## Money and financial reports (every business type)
+
+Owners (and platform admins) get **Reports** in the dashboard menu. Staff do not see it and the API refuses them.
+
+**The rules the numbers follow**
+
+- A sale counts on the day it was ordered or booked, in the business's own timezone. Amounts include VAT.
+- Cancelled, rejected, failed, no-show, refunded and expired orders are not sales (they are counted as cancelled). An order waiting for an online payment is neither.
+- Sales are orders, bookings, appointments and stays, plus class passes (the price on the pass) and single classes (a class place booked without a pass, at the program's current price).
+- Money counts on the day it was received or given back, by method (cash, card, online, bank transfer, other). A paid online checkout counts as "online" even when no one wrote it down. An order marked paid with nothing written down is trusted as paid in full.
+- "Still unpaid" is the sale total less everything received. Money given back does not make a sale owed again; it comes off the profit and the VAT on the day it was returned.
+- Profit = sales without VAT, less money given back without VAT, less expenses without VAT. It is only as complete as the expenses the owner enters.
+- The VAT card is a summary to check a return against, not a filing: VAT in the sales, less VAT in refunds, less VAT entered on expenses.
+
+**Recording money** (`/merchant/money`, any staff for payments; refunds and expenses are owner-only)
+
+- Orders, bookings, stays: the order drawer on the Orders board has a Payment section (`POST orders/:id/payments`, `POST orders/:id/refunds`).
+- Class passes: Classes, People, on the pass (`passes/:id/payments|refunds`). Adding a pass records the sale; the payment is recorded separately.
+- A single class without a pass: on the session roster (`places/:id/payments|refunds`).
+- Body: `{ method, amountMinor?, reference?, note? }`. Without an amount, a payment takes what is owed and a refund gives back everything received. A payment is refused above what is owed; a refund above what was received.
+- **Refunds only write down what happened.** Nothing is sent to a card or a bank: staff give the money back themselves.
+- Expenses: Reports, Expenses tab (`GET|POST expenses`, `PUT|DELETE expenses/:id`): date, what it was for, amount paid including VAT, and the VAT inside it when the supplier charged it.
+
+**Reports API**
+
+- `GET /merchant/reports/financial?from=YYYY-MM-DD&to=YYYY-MM-DD[&branchId=]`: totals, the same totals for the period before, sales by day, by source, by type, by payment method, top items, and per business type: by branch, by delivery/pickup/dine-in, by staff member/court/coach, classes, stays; expenses by type, the VAT summary and the largest unpaid sales. At most 366 days; the default is this month so far. With a branch filter, class sales and passes are left out (they belong to no branch).
+- `GET /merchant/reports/export?kind=sales|payments|expenses&from=&to=`: a CSV file for the accountant (opens in Excel; text that looks like a formula is neutralised).
+- `GET /merchant/reports/merchants?from=&to=` (platform admins): one line of totals per merchant, shown in Admin under "Sales by merchant".
+
+**Daily summary on WhatsApp**
+
+Settings, Daily summary: on or off, the local time, and up to 3 WhatsApp numbers (`PATCH /merchant/settings` with `dailySummary: { enabled, time: "HH:MM", numbers }`). The maintenance tick sends the day so far once the time has passed: plain text when that number messaged the business in the last 24 hours, otherwise the `ordr_daily_summary` template, which must be approved by Meta first (WhatsApp templates screen). It is marked as sent before sending, so a failure is not retried all day.
+
+**Data** (migration `20261207090000_money_ledger_expenses`): `OrderPayment` is now the ledger for everything (an order, a pass or a class place; `kind` payment or refund; `note`), and `Expense` is new. Existing passes with a price get one payment line (method "other") so old pass sales do not show as unpaid.
+
 ## Product website (`ordr.ae`, `pos.ordr.ae`, `booking.ordr.ae`)
 
 The marketing site is the static files in `website/`, served by Caddy straight from the checkout
