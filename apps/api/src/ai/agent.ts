@@ -65,8 +65,12 @@ export interface AgentTrace {
   model: string;
   tools: ToolTrace[];
   memoryIds: string[];
+  /** Input tokens billed at the full rate: what was not read from the prompt cache. */
   inputTokens: number;
   outputTokens: number;
+  /** Input tokens read from, and written to, the prompt cache. They are billed at their own rates. */
+  cacheReadTokens?: number;
+  cacheWriteTokens?: number;
   durationMs: number;
 }
 

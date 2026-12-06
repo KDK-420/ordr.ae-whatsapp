@@ -21,6 +21,7 @@ import type {
   WebhookReceiptRepository,
   WebSessionRecord,
   WebSessionRepository,
+  ModelUsage,
 } from "../ports";
 
 const overlaps = (aStart: Date, aEnd: Date, bStart: Date, bEnd: Date) => aStart < bEnd && bStart < aEnd;
@@ -302,10 +303,30 @@ export class PrismaAgentRunRepository implements AgentRunRepository {
       memoryIds: (Array.isArray(r.memoryIds) ? r.memoryIds : []) as string[],
       inputTokens: r.inputTokens,
       outputTokens: r.outputTokens,
+      cacheReadTokens: r.cacheReadTokens ?? undefined,
+      cacheWriteTokens: r.cacheWriteTokens ?? undefined,
       durationMs: r.durationMs,
       outcome: r.outcome as AgentRunRecord["outcome"],
       error: r.error ?? undefined,
       createdAt: r.createdAt.toISOString(),
+    }));
+  }
+
+  async usage(tenantId: string, from: Date, to: Date): Promise<ModelUsage[]> {
+    const where = { tenantId, createdAt: { gte: from, lt: to } };
+    const [totals, old] = await Promise.all([
+      this.prisma.agentRun.groupBy({ by: ["model"], where, _count: { _all: true }, _sum: { inputTokens: true, outputTokens: true, cacheReadTokens: true, cacheWriteTokens: true } }),
+      this.prisma.agentRun.groupBy({ by: ["model"], where: { ...where, cacheReadTokens: null }, _count: { _all: true } }),
+    ]);
+    const without = new Map(old.map((o) => [o.model, o._count._all]));
+    return totals.map((t) => ({
+      model: t.model,
+      replies: t._count._all,
+      inputTokens: t._sum.inputTokens ?? 0,
+      outputTokens: t._sum.outputTokens ?? 0,
+      cacheReadTokens: t._sum.cacheReadTokens ?? 0,
+      cacheWriteTokens: t._sum.cacheWriteTokens ?? 0,
+      repliesWithoutCacheCount: without.get(t.model) ?? 0,
     }));
   }
 }

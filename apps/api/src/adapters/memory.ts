@@ -21,6 +21,7 @@ import type {
   TenantRepository,
   UserRecord,
   UserRepository,
+  MessageLogEntry,
 } from "../ports";
 
 let idSeq = 0;
@@ -300,6 +301,13 @@ export class InMemoryConversationRepository implements ConversationRepository {
   async updateMessageStatus(providerMessageId: string, status: string): Promise<void> {
     this.statuses.set(providerMessageId, status);
     for (const m of this.messages) if (m.providerMessageId === providerMessageId) m.status = status;
+  }
+
+  async messageLog(tenantId: string, from: Date, to: Date): Promise<MessageLogEntry[]> {
+    return this.messages
+      .filter((m) => m.tenantId === tenantId && m.createdAt >= from && m.createdAt < to)
+      .map((m) => ({ conversationId: m.conversationId, channelId: this.conversations.get(m.conversationId)?.channelId ?? "", direction: m.direction, kind: m.kind, status: m.status, at: m.createdAt }))
+      .sort((a, b) => a.at.getTime() - b.at.getTime());
   }
 
   async listConversations(tenantId: string, opts: { status?: ConversationStatus; limit?: number } = {}): Promise<ConversationSummary[]> {

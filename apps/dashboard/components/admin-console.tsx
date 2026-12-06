@@ -14,6 +14,7 @@ import {
 } from "@/lib/api";
 import type { SuiteModule } from "@/lib/suite";
 import { ALL_MODULES, ModulePicker, SwatchPicker, TenantSuiteDrawer } from "./admin-suite";
+import { AdminUsage } from "./admin-usage";
 
 const inputCls = "w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand";
 
@@ -142,6 +143,8 @@ export function AdminConsole() {
           </table>
         </div>
       </section>
+
+      <AdminUsage />
 
       <section>
         <h2 className="mb-2 font-semibold">Number pool</h2>

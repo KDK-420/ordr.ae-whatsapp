@@ -174,6 +174,15 @@ describe("Prisma commerce rows", () => {
     await runs.record({ tenantId, conversationId: conversation.id, channel: "web", model: "test", tools: [{ name: "x", input: {}, ok: true, ms: 1 }], memoryIds: [m.id], inputTokens: 1, outputTokens: 2, durationMs: 3, outcome: "replied" });
     expect(await runs.listForConversation(tenantId, conversation.id)).toMatchObject([{ channel: "web", tools: [{ name: "x" }] }]);
     expect(await runs.listForConversation(otherTenantId, conversation.id)).toEqual([]);
+
+    // The usage report: token totals per model in a period, with replies from before cache tokens were kept told apart.
+    await runs.record({ tenantId, conversationId: conversation.id, channel: "web", model: "test", tools: [], memoryIds: [], inputTokens: 10, outputTokens: 20, cacheReadTokens: 300, cacheWriteTokens: 40, durationMs: 3, outcome: "replied" });
+    const since = new Date(Date.now() - 60_000);
+    const soon = new Date(Date.now() + 60_000);
+    expect(await runs.usage(tenantId, since, soon)).toEqual([{ model: "test", replies: 2, inputTokens: 11, outputTokens: 22, cacheReadTokens: 300, cacheWriteTokens: 40, repliesWithoutCacheCount: 1 }]);
+    expect(await runs.usage(tenantId, soon, new Date(soon.getTime() + 60_000))).toEqual([]);
+    expect(await runs.usage(otherTenantId, since, soon)).toEqual([]);
+    expect((await runs.listForConversation(tenantId, conversation.id))[0]).toMatchObject({ cacheReadTokens: 300, cacheWriteTokens: 40 });
     await prisma.message.deleteMany({ where: { conversationId: conversation.id } });
     await prisma.conversation.delete({ where: { id: conversation.id } });
     await prisma.channel.deleteMany({ where: { tenantId } });

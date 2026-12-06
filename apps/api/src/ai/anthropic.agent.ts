@@ -95,6 +95,8 @@ export class AnthropicAgent implements ConversationAgent {
     const system = systemPrompt(input, tz, now, this.deps.memory !== undefined && input.consent !== undefined, classPolicyLine);
     let inputTokens = 0;
     let outputTokens = 0;
+    let cacheReadTokens = 0;
+    let cacheWriteTokens = 0;
     try {
       const runner = this.client.beta.messages.toolRunner({
         model: this.opts.model,
@@ -111,10 +113,12 @@ export class AnthropicAgent implements ConversationAgent {
       for await (const message of runner) {
         inputTokens += message.usage.input_tokens;
         outputTokens += message.usage.output_tokens;
+        cacheReadTokens += message.usage.cache_read_input_tokens ?? 0;
+        cacheWriteTokens += message.usage.cache_creation_input_tokens ?? 0;
         final = message;
       }
       if (!final) throw new Error("no response from the model");
-      const traceOut = { model: final.model, tools: trace, memoryIds: [...memoryIds], inputTokens, outputTokens, durationMs: Date.now() - started };
+      const traceOut = { model: final.model, tools: trace, memoryIds: [...memoryIds], inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, durationMs: Date.now() - started };
       if (final.stop_reason === "refusal") {
         this.logger.warn(`agent declined (${final.stop_details?.category ?? "unknown"})`);
         return { text: "", handoff: true, handoffReason: "the assistant declined to answer", trace: traceOut };

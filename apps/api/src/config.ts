@@ -55,6 +55,15 @@ const EnvSchema = z.object({
   PAYMENT_PROVIDER: z.enum(["mock"]).default("mock"),
   /** Signs and verifies payment webhooks. Falls back to AUTH_SECRET / META_APP_SECRET. */
   PAYMENT_WEBHOOK_SECRET: z.string().min(16).optional(),
+  /**
+   * Usage report: what the platform pays, to turn tokens and WhatsApp messages into a cost in dirhams.
+   * Meta's UAE rates are per delivered message; free-form (service) messages are free up to an
+   * allowance per number per month. Check them against Meta's AED rate card when it changes.
+   */
+  USD_TO_AED: z.coerce.number().positive().default(3.6725),
+  META_SERVICE_RATE_AED: z.coerce.number().min(0).default(0.0576),
+  META_TEMPLATE_RATE_AED: z.coerce.number().min(0).default(0.0576),
+  META_FREE_SERVICE_MESSAGES: z.coerce.number().int().min(0).default(1000),
   /** How long a held slot or a checkout stays reserved. */
   HOLD_MINUTES: z.coerce.number().int().positive().default(10),
   CHECKOUT_MINUTES: z.coerce.number().int().positive().default(30),

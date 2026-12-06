@@ -1,10 +1,11 @@
-import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, Post, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, Post, Query, UseGuards } from "@nestjs/common";
 import { blueprints } from "@ordr/blueprints";
 import { z } from "zod";
 import { DEMO_SETS } from "../actions/demo";
 import { SUITE_MODULES, SWATCHES } from "../suite/types";
 import { AuthGuard, CurrentUser } from "../auth/auth.guard";
 import type { AuthUser } from "../auth/auth.service";
+import { UsageService } from "../usage/usage.service";
 import { AdminError, AdminService } from "./admin.service";
 
 const CreateTenantSchema = z.object({
@@ -58,7 +59,18 @@ function parse<T>(schema: z.ZodType<T>, body: unknown): T {
 @Controller("merchant/admin")
 @UseGuards(AuthGuard)
 export class AdminController {
-  constructor(@Inject(AdminService) private readonly admin: AdminService) {}
+  constructor(
+    @Inject(AdminService) private readonly admin: AdminService,
+    @Inject(UsageService) private readonly usage: UsageService,
+  ) {}
+
+  /** What each business used in a month ("2026-12"; this month when omitted) and what it cost the platform. */
+  @Get("usage")
+  usageReport(@CurrentUser() user: AuthUser, @Query("month") month?: string) {
+    requirePlatformAdmin(user);
+    if (month !== undefined && !UsageService.isMonth(month)) throw new BadRequestException("month must look like 2026-12");
+    return this.usage.report(month);
+  }
 
   @Get("overview")
   async overview(@CurrentUser() user: AuthUser) {
