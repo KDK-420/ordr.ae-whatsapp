@@ -85,6 +85,8 @@ export class AssistantService {
         memoryIds: t?.memoryIds ?? [],
         inputTokens: t?.inputTokens ?? 0,
         outputTokens: t?.outputTokens ?? 0,
+        cacheReadTokens: t?.cacheReadTokens,
+        cacheWriteTokens: t?.cacheWriteTokens,
         durationMs: t?.durationMs ?? Date.now() - started,
         outcome: err ? "error" : reply.handoff ? "handoff" : "replied",
         error: err ? (err instanceof Error ? err.message : String(err)).slice(0, 500) : undefined,

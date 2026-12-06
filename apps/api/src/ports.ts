@@ -156,6 +156,8 @@ export interface ConversationRepository {
   setStaffTyping(conversationId: string, until: Date): Promise<void>;
   recordMessage(message: MessageRecord): Promise<void>;
   updateMessageStatus(providerMessageId: string, status: string): Promise<void>;
+  /** Every message of a tenant from `from` up to (not including) `to`, oldest first, for the usage report. */
+  messageLog(tenantId: string, from: Date, to: Date): Promise<MessageLogEntry[]>;
 }
 
 /** A customer's open question for a person. The bot keeps answering around it; a staff reply resolves it. */
@@ -467,8 +469,12 @@ export interface AgentRunRecord {
   model: string;
   tools: Array<{ name: string; input: unknown; ok: boolean; ms: number; result?: string }>;
   memoryIds: string[];
+  /** Input tokens billed at the full rate (not read from the prompt cache). */
   inputTokens: number;
   outputTokens: number;
+  /** Tokens read from and written to the prompt cache. Missing on replies recorded before they were kept. */
+  cacheReadTokens?: number;
+  cacheWriteTokens?: number;
   durationMs: number;
   outcome: "replied" | "handoff" | "error" | "fallback";
   error?: string;
@@ -478,6 +484,31 @@ export interface AgentRunRecord {
 export interface AgentRunRepository {
   record(run: Omit<AgentRunRecord, "id" | "createdAt">): Promise<AgentRunRecord>;
   listForConversation(tenantId: string, conversationId: string, limit?: number): Promise<AgentRunRecord[]>;
+  /** Token totals per model for a tenant's replies from `from` up to (not including) `to`. */
+  usage(tenantId: string, from: Date, to: Date): Promise<ModelUsage[]>;
+}
+
+/** What one model consumed for a tenant in a period. */
+export interface ModelUsage {
+  model: string;
+  replies: number;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  /** Replies recorded before cache tokens were kept: their cost is understated. */
+  repliesWithoutCacheCount: number;
+}
+
+/** One message of a tenant, as the usage report needs it. */
+export interface MessageLogEntry {
+  conversationId: string;
+  channelId: string;
+  direction: "in" | "out";
+  kind: string;
+  /** Delivery status from the provider, when it reported one. */
+  status?: string;
+  at: Date;
 }
 
 export interface CreateOrderInput {

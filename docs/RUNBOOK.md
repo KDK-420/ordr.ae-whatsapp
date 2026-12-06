@@ -135,6 +135,33 @@ session of a weekly timetable, with limited places.
   is booked on its own), closing several dates at once, attendance and revenue reports, and a
   public timetable page.
 
+## Usage and cost per merchant (Admin, "Usage and cost")
+
+The meter behind plans sold by number of chats. Platform admins see it on the Admin page; the data
+comes from `GET /merchant/admin/usage?month=YYYY-MM` (no month: the current month in Dubai).
+
+- **A chat** is one customer's conversation: it starts with a message from the customer and lasts
+  24 hours. A later message from the same customer starts a new chat. Chats are counted in the month
+  they start, in the merchant's own timezone, on WhatsApp and on the web chat separately.
+- **AI cost** is the tokens of every assistant reply recorded in the month (`AgentRun`: input, output,
+  cache read, cache write) at the price of the model that answered. Prices are in
+  `apps/api/src/usage/prices.ts`, in US dollars per million tokens: update the table when
+  `ANTHROPIC_MODEL` or Anthropic's prices change. A model that is not in the table is reported as
+  "not costed", never guessed. Replies recorded before migration `20261206100000_usage_report` have
+  no cache token counts, so their cost is understated; the screen says how many there are.
+- **Meta cost** is free-form WhatsApp messages sent (assistant and staff) beyond the free allowance of
+  each number in the month, plus every template message, at the rates below. Messages that failed to
+  send and web chat messages are not charged. Meta bills per message since 1 October 2026; check the
+  rates against Meta's rate card for the UAE and correct them when they change.
+- Not included: voice note transcription, replies drafted for staff with "Draft with AI", hosting.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `USD_TO_AED` | `3.6725` | Dirhams per US dollar |
+| `META_SERVICE_RATE_AED` | `0.0576` | Per free-form WhatsApp message beyond the free allowance |
+| `META_TEMPLATE_RATE_AED` | `0.0576` | Per template message (reminders, class notices) |
+| `META_FREE_SERVICE_MESSAGES` | `1000` | Free-form messages Meta does not charge for, per number per month |
+
 ## Customer pages (`<tenant slug>.ordr.ae`)
 
 Every tenant can have a public page built from its catalog, properties and business details.

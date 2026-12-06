@@ -20,6 +20,7 @@ import type {
   WebhookReceiptRepository,
   WebSessionRecord,
   WebSessionRepository,
+  ModelUsage,
 } from "../ports";
 
 let seq = 0;
@@ -250,5 +251,22 @@ export class InMemoryAgentRunRepository implements AgentRunRepository {
       .reverse()
       .slice(0, limit)
       .map((r) => structuredClone(r));
+  }
+
+  async usage(tenantId: string, from: Date, to: Date): Promise<ModelUsage[]> {
+    const byModel = new Map<string, ModelUsage>();
+    for (const r of this.runs) {
+      const at = new Date(r.createdAt);
+      if (r.tenantId !== tenantId || at < from || at >= to) continue;
+      const u = byModel.get(r.model) ?? { model: r.model, replies: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, repliesWithoutCacheCount: 0 };
+      u.replies += 1;
+      u.inputTokens += r.inputTokens;
+      u.outputTokens += r.outputTokens;
+      u.cacheReadTokens += r.cacheReadTokens ?? 0;
+      u.cacheWriteTokens += r.cacheWriteTokens ?? 0;
+      if (r.cacheReadTokens === undefined) u.repliesWithoutCacheCount += 1;
+      byModel.set(r.model, u);
+    }
+    return [...byModel.values()];
   }
 }

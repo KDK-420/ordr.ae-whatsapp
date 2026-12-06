@@ -95,7 +95,7 @@ function fakeApi(script: Turn[]) {
     requests.push(body);
     const turn = script[n++] ?? { text: "(script exhausted)" };
     const content = turn.tool ? [{ type: "tool_use", id: `toolu_${n}`, name: turn.tool.name, input: turn.tool.input }] : [{ type: "text", text: turn.text ?? "" }];
-    const message = { id: `msg_${n}`, type: "message", role: "assistant", model: "claude-opus-5-5", content, stop_reason: turn.stop ?? (turn.tool ? "tool_use" : "end_turn"), stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 } };
+    const message = { id: `msg_${n}`, type: "message", role: "assistant", model: "claude-opus-5-5", content, stop_reason: turn.stop ?? (turn.tool ? "tool_use" : "end_turn"), stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 4000, cache_creation_input_tokens: n === 1 ? 300 : null } };
     return new Response(JSON.stringify(message), { status: 200, headers: { "content-type": "application/json" } });
   };
   /** Tool results in order, read from the last request (which carries the whole exchange). */
@@ -114,6 +114,8 @@ describe("AnthropicAgent", () => {
     const agent = new AnthropicAgent(h.deps, { apiKey: "k", model: "claude-opus-5-5", fetch: api.fetchImpl });
     const reply = await agent.reply({ ...h.input, text: "can I get a haircut this afternoon?", history: [{ role: "customer", text: "hi" }, { role: "bot", text: "Hi Noor! How can I help?" }] });
     expect(reply).toMatchObject({ text: "I can do 12:00 or 12:30 today with Sara. Which one?", handoff: false, startFlow: undefined });
+    // Cached tokens are billed at their own rates, so they are kept apart from the input billed in full.
+    expect(reply.trace).toMatchObject({ cacheReadTokens: 8000, cacheWriteTokens: 300 });
     expect(reply.trace).toMatchObject({ model: "claude-opus-5-5", inputTokens: 20, outputTokens: 10, tools: [{ name: "available_times", ok: true, input: { service_id: "svc_haircut" } }] });
     expect(api.requests).toHaveLength(2);
     const first = api.requests[0]!;

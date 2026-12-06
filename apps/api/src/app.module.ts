@@ -6,6 +6,7 @@ import { demoDataFor } from "./actions/demo";
 import { createActionRegistry } from "./actions";
 import { AdminController } from "./admin/admin.controller";
 import { AdminService } from "./admin/admin.service";
+import { UsageService } from "./usage/usage.service";
 import { type ConversationAgent, NoopAgent } from "./ai/agent";
 import { AnthropicAgent } from "./ai/anthropic.agent";
 import { AnthropicAssistant } from "./ai/anthropic.assistant";
@@ -264,6 +265,7 @@ export class AppModule {
       TemplateService,
       InboxService,
       AdminService,
+      UsageService,
       SimulatorService,
       AssistantService,
       {

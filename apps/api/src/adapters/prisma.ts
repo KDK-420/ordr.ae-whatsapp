@@ -24,6 +24,7 @@ import type {
   UserRecord,
   UserRepository,
   UserRole,
+  MessageLogEntry,
 } from "../ports";
 
 type ChannelRow = Prisma.ChannelGetPayload<{ include: { tenant: true } }>;
@@ -320,6 +321,15 @@ export class PrismaConversationRepository implements ConversationRepository {
 
   async updateMessageStatus(providerMessageId: string, status: string): Promise<void> {
     await this.prisma.message.updateMany({ where: { providerMessageId }, data: { status } });
+  }
+
+  async messageLog(tenantId: string, from: Date, to: Date): Promise<MessageLogEntry[]> {
+    const rows = await this.prisma.message.findMany({
+      where: { tenantId, createdAt: { gte: from, lt: to } },
+      select: { conversationId: true, direction: true, kind: true, status: true, createdAt: true, conversation: { select: { channelId: true } } },
+      orderBy: { createdAt: "asc" },
+    });
+    return rows.map((r) => ({ conversationId: r.conversationId, channelId: r.conversation.channelId, direction: r.direction === "in" ? "in" : "out", kind: r.kind, status: r.status ?? undefined, at: r.createdAt }));
   }
 
   async listConversations(tenantId: string, opts: { status?: ConversationStatus; limit?: number } = {}): Promise<ConversationSummary[]> {

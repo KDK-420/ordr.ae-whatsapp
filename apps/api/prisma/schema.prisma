@@ -163,6 +163,7 @@ model Message {
   conversation Conversation @relation(fields: [conversationId], references: [id])
 
   @@index([conversationId, createdAt])
+  @@index([tenantId, createdAt])
 }
 
 /// Session snapshot used when Redis is not configured.
@@ -553,6 +554,9 @@ model AgentRun {
   memoryIds        Json     @default("[]")
   inputTokens      Int      @default(0)
   outputTokens     Int      @default(0)
+  /// Tokens read from and written to the prompt cache; null on replies recorded before they were kept
+  cacheReadTokens  Int?
+  cacheWriteTokens Int?
   durationMs       Int      @default(0)
   /// replied | handoff | error | fallback
   outcome          String
@@ -560,6 +564,7 @@ model AgentRun {
   createdAt        DateTime @default(now())
 
   @@index([tenantId, conversationId, createdAt])
+  @@index([tenantId, createdAt])
 }
 
 model OrderItem {

@@ -343,6 +343,25 @@ export interface CreateTenantResult {
   channel: { id: string; displayPhone: string } | null;
 }
 export const getAdminOverview = () => call<AdminOverview>("/merchant/admin/overview");
+
+/** One business's month: what it used and what that cost the platform, in dirhams. */
+export interface TenantUsage {
+  tenantId: string;
+  name: string;
+  slug: string;
+  blueprintId: string;
+  chats: { whatsapp: number; web: number; total: number };
+  messages: { inbound: number; service: number; serviceBilled: number; template: number; web: number };
+  ai: { replies: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number; models: string[]; repliesWithoutCacheCount: number; repliesNotPriced: number };
+  cost: { ai: number; meta: number; total: number; perChat: number | null };
+}
+export interface UsageReport {
+  month: string;
+  rates: { usdToAed: number; serviceRateAed: number; templateRateAed: number; freeServiceMessages: number };
+  tenants: TenantUsage[];
+  totals: { chats: TenantUsage["chats"]; replies: number; cost: TenantUsage["cost"] };
+}
+export const getAdminUsage = (month?: string) => call<UsageReport>(`/merchant/admin/usage${month ? `?month=${encodeURIComponent(month)}` : ""}`);
 export const createTenant = (input: { name: string; blueprintId: string; ownerEmail: string; ownerName: string; defaultLanguage?: string; numberId?: string; seedDemo?: boolean; modules?: string[]; swatch?: string; demoSet?: "coffee"; sampleBookings?: boolean }) =>
   call<CreateTenantResult>("/merchant/admin/tenants", { method: "POST", body: JSON.stringify(input) });
 export const resetTenantOwnerPassword = (tenantId: string, userId: string) =>

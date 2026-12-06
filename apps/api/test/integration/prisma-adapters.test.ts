@@ -61,6 +61,19 @@ describe("Prisma adapters", () => {
     const stored = await prisma.message.findUnique({ where: { providerMessageId: `wamid.it.${suffix}` } });
     expect(stored?.status).toBe("delivered");
 
+    // The usage report reads a tenant's messages in a period, oldest first, with the channel of each thread.
+    const earlier = new Date(Date.now() - 3_600_000);
+    await repo.recordMessage({ tenantId, conversationId: conv1.id, direction: "in", kind: "text", payload: { kind: "text", text: "hello" }, createdAt: earlier });
+    const log = await repo.messageLog(tenantId, new Date(earlier.getTime() - 1000), new Date(Date.now() + 1000));
+    expect(log.map((m) => [m.direction, m.kind, m.status, m.channelId, m.conversationId])).toEqual([
+      ["in", "text", undefined, channelId, conv1.id],
+      ["out", "text", "delivered", channelId, conv1.id],
+    ]);
+    expect(log[0]!.at.getTime()).toBe(earlier.getTime());
+    // The end of the period is not included, and another tenant sees nothing.
+    expect(await repo.messageLog(tenantId, new Date(earlier.getTime() - 1000), earlier)).toEqual([]);
+    expect(await repo.messageLog("no-such-tenant", new Date(0), new Date(Date.now() + 1000))).toEqual([]);
+
     await repo.setConversationStatus(conv1.id, "closed");
     const conv3 = await repo.getOrCreateOpenConversation(tenantId, c1.id, channelId);
     expect(conv3.id).not.toBe(conv1.id);
