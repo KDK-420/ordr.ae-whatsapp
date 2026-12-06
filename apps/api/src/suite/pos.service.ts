@@ -59,7 +59,7 @@ export class PosService {
   private async views(tenantId: string, orders: Order[], payments?: OrderPaymentRecord[]): Promise<PosOrderView[]> {
     const all = payments ?? (await Promise.all(orders.map((o) => this.repo.listPayments(tenantId, { orderId: o.id })))).flat();
     const byOrder = new Map<string, OrderPaymentRecord[]>();
-    for (const p of all) byOrder.set(p.orderId, [...(byOrder.get(p.orderId) ?? []), p]);
+    for (const p of all) if (p.orderId) byOrder.set(p.orderId, [...(byOrder.get(p.orderId) ?? []), p]);
     const people = await this.customers.findCustomersByIds([...new Set(orders.map((o) => o.customerId))]);
     const names = new Map<string, Customer>(people.map((c) => [c.id, c]));
     return orders.map((o) => {

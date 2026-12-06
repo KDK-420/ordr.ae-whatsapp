@@ -34,12 +34,21 @@ export interface BranchInput {
   isActive?: boolean;
 }
 
-export type PaymentMethod = "cash" | "card" | "online";
+export type PaymentMethod = "cash" | "card" | "online" | "transfer" | "other";
+export const PAYMENT_METHODS: PaymentMethod[] = ["cash", "card", "online", "transfer", "other"];
 
+/**
+ * One line of the money ledger: money received (a payment) or given back (a refund). It is for
+ * an order or booking, a class pass, or one class place; the amount is always positive.
+ */
 export interface OrderPaymentRecord {
   id: string;
   tenantId: string;
-  orderId: string;
+  orderId?: string;
+  passId?: string;
+  classBookingId?: string;
+  kind: "payment" | "refund";
+  note?: string;
   branchId?: string;
   method: PaymentMethod;
   amountMinor: number;
@@ -49,6 +58,37 @@ export interface OrderPaymentRecord {
   createdBy?: string;
   createdAt: string;
 }
+
+export type NewPayment = Omit<OrderPaymentRecord, "id" | "createdAt" | "kind"> & { kind?: OrderPaymentRecord["kind"] };
+export interface PaymentFilter {
+  orderId?: string;
+  orderIds?: string[];
+  passId?: string;
+  classBookingId?: string;
+  branchId?: string;
+  from?: Date;
+  to?: Date;
+  kind?: OrderPaymentRecord["kind"] | "all";
+}
+
+/** Money the business spent, entered by the owner so the report can show a profit. */
+export interface Expense {
+  id: string;
+  tenantId: string;
+  branchId?: string;
+  /** Local date the expense belongs to, YYYY-MM-DD. */
+  date: string;
+  category: string;
+  /** What was paid, VAT included. */
+  amountMinor: number;
+  /** The VAT inside the amount, when the supplier charged it. */
+  vatMinor: number;
+  vendor?: string;
+  note?: string;
+  createdBy?: string;
+  createdAt: string;
+}
+export type ExpenseInput = Pick<Expense, "date" | "category" | "amountMinor"> & Partial<Pick<Expense, "branchId" | "vatMinor" | "vendor" | "note" | "createdBy">>;
 
 export interface HeldTicketRecord {
   id: string;
@@ -68,8 +108,17 @@ export interface SuiteRepository {
   createBranch(tenantId: string, input: BranchInput): Promise<Branch>;
   updateBranch(tenantId: string, branchId: string, patch: Partial<BranchInput>): Promise<Branch | null>;
 
-  addPayment(input: Omit<OrderPaymentRecord, "id" | "createdAt">): Promise<OrderPaymentRecord>;
-  listPayments(tenantId: string, opts: { orderId?: string; branchId?: string; from?: Date; to?: Date }): Promise<OrderPaymentRecord[]>;
+  /** Adds a line to the money ledger; a payment unless `kind` says refund. */
+  addPayment(input: NewPayment): Promise<OrderPaymentRecord>;
+  /** Ledger lines, oldest first. Payments only unless `kind` asks for refunds or "all". */
+  listPayments(tenantId: string, opts: PaymentFilter): Promise<OrderPaymentRecord[]>;
+
+  /** Expenses dated fromDate to toDate, inclusive, newest first. */
+  listExpenses(tenantId: string, opts: { fromDate: string; toDate: string; branchId?: string }): Promise<Expense[]>;
+  addExpense(tenantId: string, input: ExpenseInput): Promise<Expense>;
+  updateExpense(tenantId: string, id: string, patch: Partial<ExpenseInput>): Promise<Expense | null>;
+  /** True when it existed. */
+  deleteExpense(tenantId: string, id: string): Promise<boolean>;
 
   holdTicket(input: Omit<HeldTicketRecord, "id" | "createdAt">): Promise<HeldTicketRecord>;
   listHeldTickets(tenantId: string, branchId: string): Promise<HeldTicketRecord[]>;

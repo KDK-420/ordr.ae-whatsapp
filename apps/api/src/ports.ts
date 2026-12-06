@@ -336,6 +336,8 @@ export interface PaymentIntentRepository {
   setStatus(id: string, status: PaymentIntentStatus, patch?: { providerRef?: string; paidAt?: Date }): Promise<PaymentIntentRecord | null>;
   /** Pending intents whose deadline passed, for the expiry job. */
   listExpired(now: Date, limit?: number): Promise<PaymentIntentRecord[]>;
+  /** Online payments that went through in [from, to), for the financial report. */
+  listPaid(tenantId: string, from: Date, to: Date): Promise<PaymentIntentRecord[]>;
 }
 
 /** A browser's Web Push subscription, stored per dashboard user. */
@@ -575,6 +577,8 @@ export interface OrderRepository {
   listByStatus(tenantId: string, statuses: string[], limit?: number): Promise<Order[]>;
   /** Newest first, optionally restricted to one customer or branch, to statuses, to orders updated after `since` or created after `createdSince`. */
   listRecent(tenantId: string, opts?: { customerId?: string; branchId?: string; statuses?: string[]; since?: Date; createdSince?: Date; limit?: number }): Promise<Order[]>;
+  /** Every order and booking placed in [from, to), oldest first, whatever became of it: the financial report reads these. */
+  listCreated(tenantId: string, opts: { from: Date; to: Date; branchId?: string }): Promise<Order[]>;
   /** Changes order fields and line kitchen fields in one write; no status change, no event. */
   patch(tenantId: string, orderId: string, patch: OrderPatch, items?: OrderItemPatch[]): Promise<Order>;
   findByPublicToken(token: string): Promise<Order | null>;

@@ -26,8 +26,10 @@ describe("TemplateService", () => {
       "ordr_booking_reminder/ar:pending",
       "ordr_handoff_alert/en:pending",
       "ordr_handoff_alert/ar:pending",
+      "ordr_daily_summary/en:pending",
+      "ordr_daily_summary/ar:pending",
     ]);
-    expect(api.created.map((c) => c.wabaId)).toEqual([wabaId, wabaId, wabaId, wabaId, wabaId, wabaId]);
+    expect(api.created.map((c) => c.wabaId)).toEqual([wabaId, wabaId, wabaId, wabaId, wabaId, wabaId, wabaId, wabaId]);
     expect(api.created[0]!.definition.body).toContain("{{1}}");
 
     // Submitting again does not resubmit templates already under review.

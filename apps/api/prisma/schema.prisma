@@ -386,6 +386,7 @@ model Order {
 
   @@unique([tenantId, number])
   @@unique([tenantId, clientRef])
+  @@index([tenantId, createdAt])
   @@index([tenantId, branchId, createdAt])
   @@index([tenantId, status, createdAt])
   @@index([tenantId, customerId, createdAt])
@@ -674,23 +675,53 @@ model Branch {
 
 /// Money taken against an order. Several per order: split tender, deposits.
 model OrderPayment {
-  id            String   @id @default(cuid())
-  tenantId      String
-  orderId       String
-  branchId      String?
-  /// cash | card | online
-  method        String
-  amountMinor   Int
-  tenderedMinor Int?
-  changeMinor   Int?
-  reference     String?
-  createdBy     String?
-  createdAt     DateTime @default(now())
+  id             String   @id @default(cuid())
+  tenantId       String
+  /// What the money is for: an order or booking, a class pass, or one class place. Exactly one is set.
+  orderId        String?
+  passId         String?
+  classBookingId String?
+  /// payment | refund. Amounts are always positive.
+  kind           String   @default("payment")
+  branchId       String?
+  /// cash | card | online | transfer | other
+  method         String
+  amountMinor    Int
+  tenderedMinor  Int?
+  changeMinor    Int?
+  reference      String?
+  note           String?
+  createdBy      String?
+  createdAt      DateTime @default(now())
 
-  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order Order? @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, branchId, createdAt])
+  @@index([tenantId, createdAt])
   @@index([orderId])
+  @@index([passId])
+  @@index([classBookingId])
+}
+
+/// Money the business spent: rent, salaries, supplies. Entered by the owner for the profit figure.
+model Expense {
+  id          String   @id @default(cuid())
+  tenantId    String
+  branchId    String?
+  /// Local date the expense belongs to, YYYY-MM-DD
+  date        String
+  category    String
+  /// What was paid, VAT included
+  amountMinor Int
+  /// The VAT inside the amount, when the supplier charged it
+  vatMinor    Int      @default(0)
+  vendor      String?
+  note        String?
+  createdBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId, date])
 }
 
 /// A POS ticket put aside before it becomes an order ("Hold Order").
@@ -871,7 +902,7 @@ model ClassException {
 
 /// A participant's place in one session.
 model ClassBooking {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   tenantId       String
   scheduleId     String
   /// Local date of the session, YYYY-MM-DD
@@ -887,8 +918,8 @@ model ClassBooking {
   createdBy      String?
   /// When the place came off the waiting list
   promotedAt     DateTime?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   @@index([tenantId, scheduleId, date])
   @@index([tenantId, customerId, startAt])
@@ -935,6 +966,7 @@ model ClassPass {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
+  @@index([tenantId, createdAt])
   @@index([tenantId, participantId])
   @@index([tenantId, customerId])
 }

@@ -10,6 +10,9 @@ export const HANDOFF_ALERT_PURPOSE = "handoff_alert";
 /** A change to a class place the customer did not ask for: moved up from the waiting list, or the session was called off. */
 export const CLASS_UPDATE_PURPOSE = "class_update";
 
+/** The day's sales, sent to the owner once a day when they turn it on. */
+export const DAILY_SUMMARY_PURPOSE = "daily_summary";
+
 /**
  * Templates tenants need. Bodies use Meta's positional placeholders. One with a `module` is only
  * for verticals that have that dashboard module, so a restaurant never submits class messages.
@@ -59,6 +62,17 @@ export const DEFAULT_TEMPLATES: Array<{ purpose: string; name: string; category:
       ar: "تحديث من {{1}} بخصوص {{2}} في {{3}}: {{4}}",
     } as Record<string, string>,
     examples: ["Demo Academy", "Kids Foil Beginners", "Mon 7 Dec, 17:00", "this session is cancelled and Adam's place is released."],
+  },
+  {
+    purpose: DAILY_SUMMARY_PURPOSE,
+    name: "ordr_daily_summary",
+    category: "UTILITY",
+    parameters: ["tenant", "date", "sales", "count", "collected", "unpaid"],
+    bodies: {
+      en: "Here is the daily summary for {{1}} on {{2}}. Total sales were {{3}} from {{4}} sales. Money collected was {{5}} and the amount still unpaid is {{6}}. Open the Reports page in your dashboard for the full details.",
+      ar: "هذا هو الملخص اليومي لـ {{1}} بتاريخ {{2}}. إجمالي المبيعات {{3}} من {{4}} عملية بيع. المبلغ المحصّل {{5}} والمبلغ غير المدفوع حتى الآن {{6}}. افتح صفحة التقارير في لوحة التحكم لعرض التفاصيل الكاملة.",
+    } as Record<string, string>,
+    examples: ["Demo Salon", "Mon 7 Dec", "AED 1,250.00", "14", "AED 980.00", "AED 270.00"],
   },
 ];
 

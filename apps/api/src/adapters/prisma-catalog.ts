@@ -660,6 +660,11 @@ export class PrismaOrderRepository implements OrderRepository {
     return rows.map(toOrder);
   }
 
+  async listCreated(tenantId: string, opts: { from: Date; to: Date; branchId?: string }): Promise<Order[]> {
+    const rows = await this.prisma.order.findMany({ where: { tenantId, createdAt: { gte: opts.from, lt: opts.to }, ...(opts.branchId ? { branchId: opts.branchId } : {}) }, orderBy: [{ createdAt: "asc" }, { number: "asc" }], include: { items: true } });
+    return rows.map(toOrder);
+  }
+
   async listRecent(tenantId: string, opts: { customerId?: string; branchId?: string; statuses?: string[]; since?: Date; createdSince?: Date; limit?: number } = {}): Promise<Order[]> {
     const rows = await this.prisma.order.findMany({
       where: {

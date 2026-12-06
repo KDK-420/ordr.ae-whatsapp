@@ -79,6 +79,10 @@ export class InMemoryPaymentIntentRepository implements PaymentIntentRepository 
   async listExpired(now: Date, limit = 100): Promise<PaymentIntentRecord[]> {
     return this.intents.filter((x) => x.status === "pending" && new Date(x.expiresAt) < now).slice(0, limit).map((x) => structuredClone(x));
   }
+
+  async listPaid(tenantId: string, from: Date, to: Date): Promise<PaymentIntentRecord[]> {
+    return this.intents.filter((x) => x.tenantId === tenantId && x.status === "paid" && !!x.paidAt && new Date(x.paidAt) >= from && new Date(x.paidAt) < to).map((x) => structuredClone(x));
+  }
 }
 
 export class InMemoryPushSubscriptionRepository implements PushSubscriptionRepository {

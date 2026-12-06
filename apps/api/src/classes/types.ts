@@ -139,6 +139,9 @@ export interface SeatFilter {
   /** Sessions starting in [from, to). */
   from?: Date;
   to?: Date;
+  /** Places booked in [createdFrom, createdTo), whenever the session is. */
+  createdFrom?: Date;
+  createdTo?: Date;
   customerId?: string;
   participantId?: string;
   statuses?: SeatStatus[];

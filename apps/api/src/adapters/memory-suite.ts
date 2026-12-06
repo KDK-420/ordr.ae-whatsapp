@@ -1,10 +1,14 @@
 import type {
   Branch,
   BranchInput,
+  Expense,
+  ExpenseInput,
   HeldTicketRecord,
   InventoryRepository,
   MovementType,
+  NewPayment,
   OrderPaymentRecord,
+  PaymentFilter,
   PurchaseOrder,
   RecipeLine,
   StockItem,
@@ -20,6 +24,7 @@ const nextId = (p: string) => `${p}_${Date.now().toString(36)}_${++seq}`;
 export class InMemorySuiteRepository implements SuiteRepository {
   readonly payments: OrderPaymentRecord[] = [];
   readonly held: HeldTicketRecord[] = [];
+  readonly expenses: Expense[] = [];
 
   constructor(readonly branches: Branch[] = []) {}
 
@@ -53,20 +58,51 @@ export class InMemorySuiteRepository implements SuiteRepository {
     return structuredClone(b);
   }
 
-  async addPayment(input: Omit<OrderPaymentRecord, "id" | "createdAt">): Promise<OrderPaymentRecord> {
-    const p: OrderPaymentRecord = { ...input, id: nextId("pay"), createdAt: new Date().toISOString() };
+  async addPayment(input: NewPayment): Promise<OrderPaymentRecord> {
+    const p: OrderPaymentRecord = { ...input, kind: input.kind ?? "payment", id: nextId("pay"), createdAt: new Date().toISOString() };
     this.payments.push(p);
     return { ...p };
   }
 
-  async listPayments(tenantId: string, opts: { orderId?: string; branchId?: string; from?: Date; to?: Date }): Promise<OrderPaymentRecord[]> {
+  async listPayments(tenantId: string, opts: PaymentFilter): Promise<OrderPaymentRecord[]> {
+    const kind = opts.kind ?? "payment";
     return this.payments
-      .filter((p) => p.tenantId === tenantId)
+      .filter((p) => p.tenantId === tenantId && (kind === "all" || p.kind === kind))
       .filter((p) => !opts.orderId || p.orderId === opts.orderId)
+      .filter((p) => !opts.orderIds || (!!p.orderId && opts.orderIds.includes(p.orderId)))
+      .filter((p) => !opts.passId || p.passId === opts.passId)
+      .filter((p) => !opts.classBookingId || p.classBookingId === opts.classBookingId)
       .filter((p) => !opts.branchId || p.branchId === opts.branchId)
       .filter((p) => !opts.from || new Date(p.createdAt) >= opts.from)
       .filter((p) => !opts.to || new Date(p.createdAt) < opts.to)
       .map((p) => ({ ...p }));
+  }
+
+  async listExpenses(tenantId: string, opts: { fromDate: string; toDate: string; branchId?: string }): Promise<Expense[]> {
+    return this.expenses
+      .filter((e) => e.tenantId === tenantId && e.date >= opts.fromDate && e.date <= opts.toDate && (!opts.branchId || e.branchId === opts.branchId))
+      .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+      .map((e) => ({ ...e }));
+  }
+
+  async addExpense(tenantId: string, input: ExpenseInput): Promise<Expense> {
+    const e: Expense = { ...input, vatMinor: input.vatMinor ?? 0, tenantId, id: nextId("exp"), createdAt: new Date().toISOString() };
+    this.expenses.push(e);
+    return { ...e };
+  }
+
+  async updateExpense(tenantId: string, id: string, patch: Partial<ExpenseInput>): Promise<Expense | null> {
+    const e = this.expenses.find((x) => x.tenantId === tenantId && x.id === id);
+    if (!e) return null;
+    for (const [k, v] of Object.entries(patch)) if (v !== undefined) (e as unknown as Record<string, unknown>)[k] = v === "" ? undefined : v;
+    return { ...e };
+  }
+
+  async deleteExpense(tenantId: string, id: string): Promise<boolean> {
+    const i = this.expenses.findIndex((x) => x.tenantId === tenantId && x.id === id);
+    if (i < 0) return false;
+    this.expenses.splice(i, 1);
+    return true;
   }
 
   async holdTicket(input: Omit<HeldTicketRecord, "id" | "createdAt">): Promise<HeldTicketRecord> {
