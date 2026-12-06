@@ -5,7 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, listBookings, me, type OrderView, type Resource, type StateMachine, transitionOrder } from "@/lib/api";
 import { listSessions, type SessionView } from "@/lib/classes";
 import { useT } from "@/lib/i18n";
-import { teamWords } from "@/lib/vertical";
+import { orderWords, teamWords } from "@/lib/vertical";
+import { EventBadges } from "./events/event-panel";
 import { DESTRUCTIVE_EVENTS, EVENT_LABEL, formatLocale, label, localized, money, STATUS_LABEL, timeOf } from "@/lib/format";
 
 const POLL_MS = 15000;
@@ -29,6 +30,21 @@ const STATUS_STYLE: Record<string, string> = {
 function dateKey(d: Date, timeZone: string): string {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
   return parts;
+}
+
+const toMin = (hhmm: string): number => {
+  const [h, m] = hhmm.split(":").map(Number) as [number, number];
+  return h * 60 + m;
+};
+
+/**
+ * How far past midnight the working day runs, in minutes: 180 when someone is open "08:00 to 03:00".
+ * Such a day is drawn as one piece, so an evening that ends at 1 AM is not cut in two.
+ */
+function lateMinutes(resources: Resource[]): number {
+  let late = 0;
+  for (const r of resources) for (const ranges of Object.values(r.hours)) for (const range of ranges ?? []) if (toMin(range.end) <= toMin(range.start)) late = Math.max(late, toMin(range.end));
+  return Math.ceil(late / 60) * 60;
 }
 
 /** Minutes since midnight of an instant in a zone. */
@@ -66,11 +82,15 @@ export function Calendar() {
   /** Group classes on this day, for businesses that run them: drawn on the coach's column so their day is complete. */
   const [hasClasses, setHasClasses] = useState(false);
   const [sessions, setSessions] = useState<SessionView[]>([]);
+  const [blueprintId, setBlueprintId] = useState<string | undefined>(undefined);
+  /** Minutes the working day runs past midnight (0 for a business that closes the same day). */
+  const [late, setLate] = useState(0);
 
   useEffect(() => {
     me()
       .then((s) => {
         const tz = s.tenant?.timezone || "Asia/Dubai";
+        setBlueprintId(s.tenant?.blueprintId);
         setEmptyHint(teamWords(s.tenant?.blueprintId).calendarEmpty);
         setHasClasses(s.tenant?.modules.includes("classes") ?? false);
         setTimeZone(tz);
@@ -83,9 +103,12 @@ export function Calendar() {
     if (!day) return;
     const { from, to } = dayBounds(day, timeZone);
     try {
-      const data = await listBookings(from, to);
-      setBookings(data.bookings);
+      // A day that runs past midnight is read to its real end; what started before that end the night before belongs to yesterday.
+      const data = await listBookings(from, late ? new Date(Date.parse(to) + late * 60_000).toISOString() : to);
+      const startOf = (b: OrderView) => (b.scheduledAt ? (Date.parse(b.scheduledAt) - Date.parse(from)) / 60_000 : 0);
+      setBookings(late ? data.bookings.filter((b) => startOf(b) >= late) : data.bookings);
       setResources(data.resources);
+      setLate(lateMinutes(data.resources));
       setStates(data.states);
       setTimeZone(data.timezone);
       if (hasClasses) setSessions((await listSessions(day, day).catch(() => ({ sessions: [] }))).sessions.filter((x) => !x.cancelled));
@@ -95,7 +118,7 @@ export function Calendar() {
     } finally {
       setLoaded(true);
     }
-  }, [day, timeZone, hasClasses]);
+  }, [day, timeZone, hasClasses, late]);
 
   useEffect(() => {
     void refresh();
@@ -104,7 +127,8 @@ export function Calendar() {
   }, [refresh]);
 
   async function apply(order: OrderView, event: string) {
-    if (DESTRUCTIVE_EVENTS.has(event) && !window.confirm(`${label(EVENT_LABEL, event)} booking #${order.number}?`)) return;
+    if (DESTRUCTIVE_EVENTS.has(event) && !window.confirm(order.event ? t(orderWords(blueprintId).confirmAction, { action: t(label(EVENT_LABEL, event)), n: order.number }) : `${label(EVENT_LABEL, event)} booking #${order.number}?`)) return;
+    if (event === "confirm" && order.event && order.event.depositMinor > 0 && !order.event.depositPaid && !window.confirm(t("The advance payment for event #{n} has not been recorded yet. Confirm it anyway?", { n: order.number }))) return;
     setBusy(order.id);
     try {
       const updated = await transitionOrder(order.id, event);
@@ -126,8 +150,10 @@ export function Calendar() {
   }, [resources, bookings, sessions]);
   const places = useMemo(() => sessions.reduce((n, x) => n + x.booked, 0), [sessions]);
 
-  const hours = useMemo(() => Array.from({ length: DAY_END - DAY_START + 1 }, (_, i) => DAY_START + i), []);
-  const gridHeight = (DAY_END - DAY_START) * 60 * PX_PER_MIN;
+  const dayEnd = late ? 24 + late / 60 : DAY_END;
+  const hours = useMemo(() => Array.from({ length: dayEnd - DAY_START + 1 }, (_, i) => DAY_START + i), [dayEnd]);
+  const gridHeight = (dayEnd - DAY_START) * 60 * PX_PER_MIN;
+  const dayStartMs = day ? Date.parse(dayBounds(day, timeZone).from) : 0;
   const current = selected ? bookings.find((b) => b.id === selected) ?? null : null;
   const today = dateKey(new Date(), timeZone);
   const title = day ? new Intl.DateTimeFormat(formatLocale(), { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`)) : "";
@@ -170,7 +196,7 @@ export function Calendar() {
             <div className="relative" style={{ height: gridHeight }}>
               {hours.map((h) => (
                 <div key={h} className="absolute end-2 -translate-y-1/2 text-[11px] text-slate-400" style={{ top: (h - DAY_START) * 60 * PX_PER_MIN }}>
-                  {String(h).padStart(2, "0")}:00
+                  {String(h % 24).padStart(2, "0")}:00
                 </div>
               ))}
             </div>
@@ -185,7 +211,7 @@ export function Calendar() {
                 {hours.map((h) => (
                   <div key={h} className="absolute inset-x-0 border-t border-slate-100" style={{ top: (h - DAY_START) * 60 * PX_PER_MIN }} />
                 ))}
-                {col.resource ? <OffHours resource={col.resource} day={day} /> : null}
+                {col.resource ? <OffHours resource={col.resource} day={day} dayEnd={dayEnd} /> : null}
                 {sessions
                   .filter((x) => (col.resource ? x.coach?.id === col.resource.id : !x.coach || !columns.some((c) => c.resource?.id === x.coach?.id)))
                   .map((x) => {
@@ -209,21 +235,27 @@ export function Calendar() {
                     );
                   })}
                 {col.bookings.map((b) => {
-                  const start = b.scheduledAt ? minutesInDay(b.scheduledAt, timeZone) : DAY_START * 60;
+                  // Counted from the day's own midnight, so 00:30 after an evening shift sits below 23:00, not at the top.
+                  const start = b.scheduledAt ? (late ? (Date.parse(b.scheduledAt) - dayStartMs) / 60_000 : minutesInDay(b.scheduledAt, timeZone)) : DAY_START * 60;
                   const top = Math.max(0, (start - DAY_START * 60) * PX_PER_MIN);
-                  const height = Math.max(22, (b.durationMinutes ?? 30) * PX_PER_MIN - 2);
+                  const height = Math.max(22, Math.min((b.durationMinutes ?? 30) * PX_PER_MIN - 2, gridHeight - top));
                   return (
                     <button
                       key={b.id}
                       type="button"
                       onClick={() => setSelected(b.id)}
-                      className={`absolute inset-x-1 overflow-hidden rounded-md border px-2 py-1 text-start text-xs shadow-sm ${STATUS_STYLE[b.status] ?? "border-slate-300 bg-white"} ${selected === b.id ? "ring-2 ring-slate-900" : ""}`}
+                      className={`absolute inset-x-1 flex flex-col justify-start overflow-hidden rounded-md border px-2 py-1 text-start text-xs shadow-sm ${STATUS_STYLE[b.status] ?? "border-slate-300 bg-white"} ${selected === b.id ? "ring-2 ring-slate-900" : ""}`}
                       style={{ top, height }}
                     >
                       <div className="truncate font-medium">
                         {b.scheduledAt ? timeOf(b.scheduledAt, timeZone) : ""} {b.items[0]?.title ?? t("Booking")}
                       </div>
                       <div className="truncate">{b.customer?.name ?? (b.customer?.waId ? `+${b.customer.waId}` : t("Customer"))}</div>
+                      {b.event ? (
+                        <div className="truncate">
+                          <bdi>{[b.event.venue, b.event.emirate].filter(Boolean).join(", ")}</bdi>
+                        </div>
+                      ) : null}
                     </button>
                   );
                 })}
@@ -233,29 +265,26 @@ export function Calendar() {
         </div>
       </div>
 
-      {current ? <BookingDetail booking={current} states={states} timeZone={timeZone} resources={resources} busy={busy} onAction={apply} onClose={() => setSelected(null)} /> : null}
+      {current ? <BookingDetail booking={current} states={states} timeZone={timeZone} resources={resources} blueprintId={blueprintId} busy={busy} onAction={apply} onClose={() => setSelected(null)} /> : null}
     </div>
   );
 }
 
 /** Greys out the hours a person does not work on this weekday. */
-function OffHours({ resource, day }: { resource: Resource; day: string | null }) {
+function OffHours({ resource, day, dayEnd }: { resource: Resource; day: string | null; dayEnd: number }) {
   if (!day) return null;
   const weekday = (["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const)[new Date(`${day}T12:00:00Z`).getUTCDay()]!;
   const ranges = resource.hours[weekday] ?? [];
-  const toMin = (t: string) => {
-    const [h, m] = t.split(":").map(Number) as [number, number];
-    return h * 60 + m;
-  };
   const gaps: Array<[number, number]> = [];
   let cursor = DAY_START * 60;
   for (const r of [...ranges].sort((a, b) => a.start.localeCompare(b.start))) {
     const s = toMin(r.start);
-    const e = toMin(r.end);
+    // An end before the start is on the next morning.
+    const e = toMin(r.end) <= s ? toMin(r.end) + 24 * 60 : toMin(r.end);
     if (s > cursor) gaps.push([cursor, s]);
     cursor = Math.max(cursor, e);
   }
-  if (cursor < DAY_END * 60) gaps.push([cursor, DAY_END * 60]);
+  if (cursor < dayEnd * 60) gaps.push([cursor, dayEnd * 60]);
   return (
     <>
       {gaps.map(([s, e]) => (
@@ -270,6 +299,7 @@ function BookingDetail({
   states,
   timeZone,
   resources,
+  blueprintId,
   busy,
   onAction,
   onClose,
@@ -278,6 +308,7 @@ function BookingDetail({
   states: StateMachine | null;
   timeZone: string;
   resources: Resource[];
+  blueprintId?: string;
   busy: string | null;
   onAction: (o: OrderView, e: string) => void;
   onClose: () => void;
@@ -291,7 +322,7 @@ function BookingDetail({
       <div className="h-full w-full max-w-md overflow-y-auto bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()} onKeyDown={() => undefined} role="presentation">
         <div className="flex items-start justify-between">
           <div>
-            <h2 className="text-lg font-semibold">{t("Booking #{n}", { n: booking.number })}</h2>
+            <h2 className="text-lg font-semibold">{booking.event ? t(orderWords(blueprintId).one, { n: booking.number }) : t("Booking #{n}", { n: booking.number })}</h2>
             <p className="text-sm text-slate-500">{t(label(STATUS_LABEL, booking.status))}</p>
           </div>
           <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-700" aria-label={t("Close")}>
@@ -307,14 +338,22 @@ function BookingDetail({
             </dd>
           </div>
           <div className="flex justify-between gap-4">
-            <dt className="text-slate-500">{t("With")}</dt>
+            <dt className="text-slate-500">{t(booking.event ? "Station" : "With")}</dt>
             <dd>{resource ? localized(resource.name) : t("Unassigned")}</dd>
           </div>
+          {booking.event ? (
+            <div className="flex justify-between gap-4">
+              <dt className="text-slate-500">{t("Place")}</dt>
+              <dd className="text-end">
+                <bdi>{[booking.event.venue, booking.event.emirate].filter(Boolean).join(", ")}</bdi>
+              </dd>
+            </div>
+          ) : null}
           <div className="flex justify-between gap-4">
             <dt className="text-slate-500">{t("Customer")}</dt>
             <dd className="text-end">
               {booking.customer?.name ?? t("Customer")}
-              {booking.customer?.waId ? (
+              {booking.customer?.waId && !booking.customer.waId.startsWith("000") ? (
                 <a href={`https://wa.me/${booking.customer.waId}`} target="_blank" rel="noreferrer" className="block text-xs text-slate-500 underline">
                   +{booking.customer.waId}
                 </a>
@@ -322,7 +361,7 @@ function BookingDetail({
             </dd>
           </div>
           <div className="flex justify-between gap-4">
-            <dt className="text-slate-500">Service</dt>
+            <dt className="text-slate-500">{t(booking.event ? "Package" : "Service")}</dt>
             <dd className="text-end">
               {booking.items.map((i) => (
                 <div key={i.title}>
@@ -336,6 +375,16 @@ function BookingDetail({
             <dd>{money(booking.totalMinor, booking.currency)}</dd>
           </div>
         </dl>
+        {booking.event && !booking.isTerminal ? (
+          <>
+            <EventBadges event={booking.event} />
+            <p className="mt-2 text-xs text-slate-500">
+              <Link href="/orders" className="underline">
+                {t("The team and the advance payment are under Events.")}
+              </Link>
+            </p>
+          </>
+        ) : null}
         {booking.allowedEvents.length ? (
           <div className="mt-6 flex flex-wrap gap-2">
             {booking.allowedEvents.map((e) => (

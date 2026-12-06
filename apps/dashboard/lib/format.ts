@@ -45,6 +45,7 @@ export const EVENT_LABEL: Record<string, string> = {
   reject: "Reject",
   cancel: "Cancel",
   start: "Start preparing",
+  begin: "Start event",
   ready: "Mark ready",
   dispatch: "Out for delivery",
   deliver: "Delivered",
@@ -58,7 +59,7 @@ export const EVENT_LABEL: Record<string, string> = {
 /** Events that end an order; rendered as secondary buttons so they are harder to hit by accident. */
 export const DESTRUCTIVE_EVENTS = new Set(["reject", "cancel", "no_show"]);
 
-export const FULFILLMENT_LABEL: Record<string, string> = { delivery: "Delivery", pickup: "Pickup", dine_in: "Dine in", in_store: "In store", at_home: "At home", stay: "Stay" };
+export const FULFILLMENT_LABEL: Record<string, string> = { delivery: "Delivery", pickup: "Pickup", dine_in: "Dine in", in_store: "In store", at_home: "At home", at_venue: "At the venue", stay: "Stay" };
 
 /** "Thu 24 Dec" in the tenant's zone. */
 export function dayOf(iso: string, timeZone: string): string {

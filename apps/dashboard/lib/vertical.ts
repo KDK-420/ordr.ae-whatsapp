@@ -44,10 +44,35 @@ const WORDS: Record<string, TeamWords> = {
   },
 };
 
+WORDS.events = {
+  title: "Stations and hours",
+  card: "The stations or setups you send to events, with the hours they can be out. Each one can be at one event at a time.",
+  intro: "What you send to an event: a station, a cart, a setup. Each one can be at one event at a time, so the number of stations is how many events you can serve at once. Hours are in your business's timezone; an end time earlier than the start runs past midnight.",
+  newOne: "New station",
+  empty: "No stations yet. Add your first station.",
+  calendarEmpty: "No stations yet. Add them under Settings › Stations and hours so customers can book events.",
+};
+
 export const teamWords = (blueprintId?: string | null): TeamWords => WORDS[blueprintId ?? ""] ?? SALON;
 
 /** Where an order is fulfilled, in the business's own words: an academy's lessons are "At the academy", not "In store". */
 const PLACE: Record<string, Record<string, string>> = { academy: { in_store: "At the academy" } };
+
+/** What the business calls the things on its board: an events business has events, everyone else orders. */
+export interface OrderWords {
+  /** Navigation entry and page title. */
+  title: string;
+  /** "Order #{n}" */
+  one: string;
+  /** The list of what was bought. */
+  items: string;
+  loadError: string;
+  confirmAction: string;
+  ended: string;
+}
+const ORDER_WORDS: OrderWords = { title: "Orders", one: "Order #{n}", items: "Items", loadError: "Could not load orders", confirmAction: "{action} order #{n}?", ended: "This order is {status}." };
+const EVENT_WORDS: OrderWords = { title: "Events", one: "Event #{n}", items: "Package", loadError: "Could not load events", confirmAction: "{action} event #{n}?", ended: "This event is {status}." };
+export const orderWords = (blueprintId?: string | null): OrderWords => (blueprintId === "events" ? EVENT_WORDS : ORDER_WORDS);
 export const fulfillmentLabel = (blueprintId: string | null | undefined, type: string): string => PLACE[blueprintId ?? ""]?.[type] ?? label(FULFILLMENT_LABEL, type);
 
 export type OfferingKind = "product" | "service" | "stay" | "class";
@@ -70,6 +95,7 @@ const KINDS: Record<string, KindOption[]> = {
   salon: [{ value: "service", label: "Service" }],
   sports: [{ value: "service", label: "Session (booked by the hour)" }],
   resort: [{ value: "stay", label: "Room type (per night)" }],
+  events: [{ value: "service", label: "Package (per event)" }],
   academy: [
     { value: "service", label: "Lesson with a coach (by appointment)" },
     { value: "class", label: "Group class (per session)" },
@@ -95,6 +121,10 @@ export interface DemoExamples {
 }
 const SALON_EXAMPLES: DemoExamples = { en: "“can I get a haircut tomorrow afternoon?”, “what do you charge for colour?”, “cancel my booking”" };
 const DEMO_EXAMPLES: Record<string, DemoExamples> = {
+  events: {
+    en: "“I need a coffee station for a wedding in Dubai on 20 December at 6 PM, around 100 cups”, “how much is the 50 cup package?”, “is my booking confirmed?”",
+    ar: "«أحتاج ركن قهوة لحفل زفاف في دبي يوم 20 ديسمبر الساعة 6 مساءً، حوالي 100 كوب»، «كم سعر باقة 50 كوباً؟»، «هل تم تأكيد حجزي؟»",
+  },
   academy: {
     en: "“can I book a trial session this Saturday morning?”, “how much is a 60-minute private lesson?”, “cancel my booking for Monday”",
     ar: "«هل يمكنني حجز حصة تجريبية صباح يوم السبت؟»، «كم تبلغ تكلفة الدرس الخاص لمدة ستين دقيقة؟»، «أود إلغاء حجزي ليوم الاثنين»",

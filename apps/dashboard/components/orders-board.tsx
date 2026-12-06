@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, listOrders, me, type OrderView, type StateMachine, transitionOrder } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { EventBadges, EventPanel, eventTimeLine } from "./events/event-panel";
 import { MoneyPanel } from "./money-panel";
 import { age, dayOf, DESTRUCTIVE_EVENTS, EVENT_LABEL, label, money, STATUS_LABEL } from "@/lib/format";
-import { fulfillmentLabel } from "@/lib/vertical";
+import { fulfillmentLabel, orderWords } from "@/lib/vertical";
 
 /** "Thu 24 Dec → Sun 27 Dec · 3 nights · 2 guests · Palm Lagoon" for a stay, in the tenant's zone. */
 function stayLine(order: OrderView, t: (en: string, v?: Record<string, string | number>) => string, tz = "Asia/Dubai"): string | null {
@@ -55,10 +56,15 @@ export function OrdersBoard() {
   const [tick, setTick] = useState(0);
   /** The kind of business, for its own words on the cards ("At the academy"). */
   const [blueprintId, setBlueprintId] = useState<string | undefined>(undefined);
+  const [tz, setTz] = useState("Asia/Dubai");
+  const words = orderWords(blueprintId);
 
   useEffect(() => {
     me()
-      .then((s) => setBlueprintId(s.tenant?.blueprintId))
+      .then((s) => {
+        setBlueprintId(s.tenant?.blueprintId);
+        if (s.tenant?.timezone) setTz(s.tenant.timezone);
+      })
       .catch(() => undefined);
   }, []);
 
@@ -69,7 +75,7 @@ export function OrdersBoard() {
       setStates(data.states);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not load orders"));
+      setError(err instanceof Error ? err.message : t(words.loadError));
     } finally {
       setLoaded(true);
     }
@@ -86,7 +92,9 @@ export function OrdersBoard() {
   }, [refresh]);
 
   async function apply(order: OrderView, event: string) {
-    if (DESTRUCTIVE_EVENTS.has(event) && !window.confirm(t("{action} order #{n}?", { action: t(label(EVENT_LABEL, event)), n: order.number }))) return;
+    if (DESTRUCTIVE_EVENTS.has(event) && !window.confirm(t(words.confirmAction, { action: t(label(EVENT_LABEL, event)), n: order.number }))) return;
+    // Confirming an event promises it to the customer: the office is asked twice when the advance has not been written down.
+    if (event === "confirm" && order.event && order.event.depositMinor > 0 && !order.event.depositPaid && !window.confirm(t("The advance payment for event #{n} has not been recorded yet. Confirm it anyway?", { n: order.number }))) return;
     setBusy(`${order.id}:${event}`);
     try {
       const updated = await transitionOrder(order.id, event);
@@ -103,7 +111,9 @@ export function OrdersBoard() {
     const layout = columnsFor(states);
     const known = new Set(layout.flatMap((c) => c.statuses));
     const other = orders.filter((o) => !known.has(o.status));
-    const cols = layout.map((c) => ({ ...c, orders: orders.filter((o) => c.statuses.includes(o.status)) }));
+    // Events are read by their date: the next one first. Everything else keeps the order it arrived in.
+    const byDate = (rows: OrderView[]) => (rows.some((o) => o.event) ? [...rows].sort((a, b) => (a.scheduledAt ?? "").localeCompare(b.scheduledAt ?? "")) : rows);
+    const cols = layout.map((c) => ({ ...c, orders: byDate(orders.filter((o) => c.statuses.includes(o.status))) }));
     return other.length ? [...cols, { key: "other", title: "Other", statuses: [], orders: other }] : cols;
   }, [orders, states]);
 
@@ -113,7 +123,7 @@ export function OrdersBoard() {
   return (
     <div>
       <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-xl font-semibold">{t("Orders")}</h1>
+        <h1 className="text-xl font-semibold">{t(words.title)}</h1>
         <div className="text-sm text-slate-500">
           {error ? <span className="text-red-600">{error}</span> : loaded ? t("Refreshes every {n}s", { n: POLL_MS / 1000 }) : t("Loading…")}
         </div>
@@ -129,14 +139,14 @@ export function OrdersBoard() {
             <div className="space-y-3">
               {col.orders.length === 0 ? <p className="py-6 text-center text-xs text-slate-400">{t("Nothing here")}</p> : null}
               {col.orders.map((o) => (
-                <OrderCard key={o.id} order={o} blueprintId={blueprintId} busy={busy} onAction={apply} onOpen={() => setSelected(o.id)} />
+                <OrderCard key={o.id} order={o} blueprintId={blueprintId} tz={tz} busy={busy} onAction={apply} onOpen={() => setSelected(o.id)} />
               ))}
             </div>
           </section>
         ))}
       </div>
 
-      {current ? <OrderDetail order={current} states={states} blueprintId={blueprintId} busy={busy} onAction={apply} onClose={() => setSelected(null)} /> : null}
+      {current ? <OrderDetail order={current} states={states} blueprintId={blueprintId} tz={tz} busy={busy} onAction={apply} onChanged={refresh} onClose={() => setSelected(null)} /> : null}
     </div>
   );
 }
@@ -173,7 +183,7 @@ function ActionButtons({ order, busy, onAction, size = "sm" }: { order: OrderVie
   );
 }
 
-function OrderCard({ order, blueprintId, busy, onAction, onOpen }: { order: OrderView; blueprintId?: string; busy: string | null; onAction: (o: OrderView, e: string) => void; onOpen: () => void }) {
+function OrderCard({ order, blueprintId, tz, busy, onAction, onOpen }: { order: OrderView; blueprintId?: string; tz: string; busy: string | null; onAction: (o: OrderView, e: string) => void; onOpen: () => void }) {
   const t = useT();
   const summary = order.items.map((i) => `${i.quantity}× ${i.title}`).join(", ");
   return (
@@ -188,6 +198,17 @@ function OrderCard({ order, blueprintId, busy, onAction, onOpen }: { order: Orde
       <div className="mt-1 text-sm">{order.customer?.name || order.customer?.waId || t("Customer")}</div>
       <div className="mt-1 line-clamp-2 text-xs text-slate-600">{summary}</div>
       {stayLine(order, t) ? <div className="mt-1 text-xs font-medium text-slate-700">{stayLine(order, t)}</div> : null}
+      {order.event ? (
+        <>
+          <div className="mt-1 text-xs font-medium text-slate-700" dir="ltr">
+            {eventTimeLine(order, tz, t)}
+          </div>
+          <div className="mt-0.5 line-clamp-1 text-xs text-slate-600">
+            <bdi>{[order.event.venue, order.event.emirate].filter(Boolean).join(", ")}</bdi>
+          </div>
+          {order.isTerminal ? null : <EventBadges event={order.event} />}
+        </>
+      ) : null}
       <div className="mt-2 flex items-center justify-between text-xs">
         <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">{t(fulfillmentLabel(blueprintId, order.fulfillmentType))}</span>
         <span className="font-medium">{money(order.totalMinor, order.currency)}</span>
@@ -203,8 +224,17 @@ function OrderCard({ order, blueprintId, busy, onAction, onOpen }: { order: Orde
   );
 }
 
-function OrderDetail({ order, states, blueprintId, busy, onAction, onClose }: { order: OrderView; states: StateMachine | null; blueprintId?: string; busy: string | null; onAction: (o: OrderView, e: string) => void; onClose: () => void }) {
+/** "5 min ago", or "just now" on its own. */
+function sinceLabel(iso: string, t: (en: string, vars?: Record<string, string | number>) => string): string {
+  const a = age(iso, Date.now(), t);
+  return a === t("just now") ? a : t("{age} ago", { age: a });
+}
+
+function OrderDetail({ order, states, blueprintId, tz, busy, onAction, onChanged, onClose }: { order: OrderView; states: StateMachine | null; blueprintId?: string; tz: string; busy: string | null; onAction: (o: OrderView, e: string) => void; onChanged: () => void; onClose: () => void }) {
   const t = useT();
+  const words = orderWords(blueprintId);
+  // Counts the payments written down while the panel is open, so the event's advance is read again.
+  const [moneyVersion, setMoneyVersion] = useState(0);
   const loc = order.deliveryLocation;
   const mapLink = loc ? `https://maps.google.com/?q=${loc.latitude},${loc.longitude}` : null;
   const waLink = order.customer?.waId ? `https://wa.me/${order.customer.waId}` : null;
@@ -214,9 +244,9 @@ function OrderDetail({ order, states, blueprintId, busy, onAction, onClose }: { 
       <aside className="h-full w-full max-w-md overflow-y-auto bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between">
           <div>
-            <h2 className="text-lg font-semibold">{t("Order #{n}", { n: order.number })}</h2>
+            <h2 className="text-lg font-semibold">{t(words.one, { n: order.number })}</h2>
             <p className="text-sm text-slate-500">
-              {t(label(STATUS_LABEL, order.status))} · {t(fulfillmentLabel(blueprintId, order.fulfillmentType))} · {t("{age} ago", { age: age(order.createdAt, Date.now(), t) })}
+              {t(label(STATUS_LABEL, order.status))} · {t(fulfillmentLabel(blueprintId, order.fulfillmentType))} · {sinceLabel(order.createdAt, t)}
             </p>
           </div>
           <button type="button" onClick={onClose} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label={t("Close")}>
@@ -228,10 +258,13 @@ function OrderDetail({ order, states, blueprintId, busy, onAction, onClose }: { 
           <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("Customer")}</h3>
           <p className="mt-1 text-sm">
             {order.customer?.name || t("Unknown name")}
-            {order.customer?.waId ? (
+            {order.customer?.waId?.startsWith("000") ? (
+              // A demo customer: the number is made up, so there is nothing to open in WhatsApp.
+              <span className="ms-2 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">{t("Example")}</span>
+            ) : order.customer?.waId ? (
               <>
                 {" · "}
-                <a href={waLink ?? "#"} target="_blank" rel="noreferrer" className="text-brand underline">
+                <a href={waLink ?? "#"} target="_blank" rel="noreferrer" className="text-brand underline" dir="ltr">
                   +{order.customer.waId}
                 </a>
               </>
@@ -246,8 +279,10 @@ function OrderDetail({ order, states, blueprintId, busy, onAction, onClose }: { 
           </section>
         ) : null}
 
+        {order.event ? <EventPanel order={order} tz={tz} moneyVersion={moneyVersion} onChanged={onChanged} /> : null}
+
         <section className="mt-6">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("Items")}</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t(words.items)}</h3>
           <ul className="mt-2 divide-y divide-slate-100 text-sm">
             {order.items.map((item, idx) => (
               <li key={idx} className="flex justify-between py-2">
@@ -272,12 +307,22 @@ function OrderDetail({ order, states, blueprintId, busy, onAction, onClose }: { 
 
         <section className="mt-6">
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("Payment")}</h3>
-          <MoneyPanel target="orders" id={order.id} currency={order.currency} />
+          <MoneyPanel
+            target="orders"
+            id={order.id}
+            currency={order.currency}
+            timezone={tz}
+            firstPartMinor={order.event?.depositMinor}
+            onChanged={() => {
+              setMoneyVersion((v) => v + 1);
+              onChanged();
+            }}
+          />
         </section>
 
         {loc || order.notes ? (
           <section className="mt-6">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t(order.kind === "stay" ? "Guest notes" : "Delivery")}</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t(order.kind === "stay" ? "Guest notes" : loc ? "Delivery" : order.event ? "Customer's wishes" : "Notes")}</h3>
             {loc ? (
               <p className="mt-1 text-sm">
                 {loc.address || loc.name || `${loc.latitude.toFixed(5)}, ${loc.longitude.toFixed(5)}`}
@@ -297,7 +342,7 @@ function OrderDetail({ order, states, blueprintId, busy, onAction, onClose }: { 
 
         <section className="mt-8">
           <ActionButtons order={order} busy={busy} onAction={onAction} size="md" />
-          {order.isTerminal ? <p className="text-sm text-slate-500">{t("This order is {status}.", { status: t(label(STATUS_LABEL, order.status)).toLowerCase() })}</p> : null}
+          {order.isTerminal ? <p className="text-sm text-slate-500">{t(words.ended, { status: t(label(STATUS_LABEL, order.status)).toLowerCase() })}</p> : null}
         </section>
       </aside>
     </div>

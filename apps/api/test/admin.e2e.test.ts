@@ -194,19 +194,24 @@ describe("platform admin: tenants and the number pool", () => {
     expect(Object.keys(rules.staffing).some((id) => id.startsWith("pkg_"))).toBe(false);
     expect(rules.staffing[packages.find((p) => p.name === "200 cups")!.id]).toEqual({ barista: 3, assistant: 2 });
     const team = (await request(server()).get("/merchant/events/team").set("authorization", owner.auth)).body as { staff: Array<{ name: string; phone: string }> };
-    expect(team.staff).toHaveLength(8);
-    // Demo numbers only: nothing can reach a real phone.
-    expect(team.staff.every((p) => p.phone.startsWith("000"))).toBe(true);
-    // Without the tick there are no made-up requests: a real business starts with its own.
+    // Without the tick there are no made-up people or requests: a real business starts with its own.
+    expect(team.staff).toEqual([]);
     expect((await request(server()).get("/merchant/orders?scope=all").set("authorization", owner.auth)).body.orders).toEqual([]);
 
     const demo = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Demo Coffee Cart", blueprintId: "events", ownerEmail: "owner@democart.test", ownerName: "Demo", sampleBookings: true });
     expect(demo.status).toBe(201);
     const demoOwner = await login("owner@democart.test", demo.body.owner.temporaryPassword);
-    type Row = { status: string; customer: { name: string; waId: string }; event: { depositPaid: boolean; venue: string; staffing: { status: string } } };
+    const demoTeam = (await request(server()).get("/merchant/events/team").set("authorization", demoOwner.auth)).body as { staff: Array<{ name: string; phone: string }> };
+    expect(demoTeam.staff).toHaveLength(8);
+    // Demo numbers only: nothing can reach a real phone.
+    expect(demoTeam.staff.every((p) => p.phone.startsWith("000"))).toBe(true);
+    type Row = { status: string; customer: { name: string; waId: string }; event: { depositPaid: boolean; venue: string; staffing: { status: string; assignments: Array<{ sendError?: string }> } } };
     const orders = (await request(server()).get("/merchant/orders?scope=all").set("authorization", demoOwner.auth)).body.orders as Row[];
     expect(orders).toHaveLength(5);
     expect(orders.every((o) => o.customer.waId.startsWith("000") && o.event.venue)).toBe(true);
+    // No WhatsApp number is connected yet, but the example people have nobody to reach: the demo shows no failed messages.
+    expect(orders.flatMap((o) => o.event.staffing.assignments).some((a) => a.sendError)).toBe(false);
+    expect(orders.flatMap((o) => o.event.staffing.assignments).length).toBeGreaterThan(5);
     const by = (name: string) => orders.find((o) => o.customer.name === name)!;
     expect(by("Noura Al Suwaidi")).toMatchObject({ status: "confirmed", event: { depositPaid: true, staffing: { status: "fully_staffed" } } });
     expect(by("Faisal Al Hammadi")).toMatchObject({ status: "requested", event: { depositPaid: true, staffing: { status: "fully_staffed" } } });

@@ -231,7 +231,8 @@ export class AdminService {
   /** The team side of an events demo: the people, the head count each package needs, and what the assistant and the public page say. */
   private async seedEvents(tenant: Tenant, demo: EventsDemo, offeringIds: Map<string, string>, withSample = false): Promise<Tenant> {
     if (!this.staffingRepo) return tenant;
-    for (const person of demo.staff) await this.staffingRepo.createStaff(tenant.id, { name: person.name, phone: person.phone, roles: person.roles, language: person.language ?? null });
+    // The example team is for demos only: a real business adds its own people, so nobody is ever asked on a made-up number.
+    if (withSample) for (const person of demo.staff) await this.staffingRepo.createStaff(tenant.id, { name: person.name, phone: person.phone, roles: person.roles, language: person.language ?? null });
     // The head counts are kept per package: follow the demo's package ids to the stored ones.
     const rules = (demo.settings.events ?? {}) as { staffing?: Record<string, Record<string, number>> };
     const staffing = Object.fromEntries(Object.entries(rules.staffing ?? {}).flatMap(([demoId, need]) => (offeringIds.has(demoId) ? [[offeringIds.get(demoId)!, need]] : [])));

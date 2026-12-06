@@ -135,6 +135,48 @@ session of a weekly timetable, with limited places.
   is booked on its own), closing several dates at once, attendance and revenue reports, and a
   public timetable page.
 
+## Events and catering (blueprint `events`)
+
+For a business that takes its service to the customer's venue: a mobile coffee station, a
+catering team, a photo booth. The first customer is RAZAT Cafe.
+
+- **What is sold.** Packages priced per event, each with its hours of service (Catalog). A
+  station (Settings › Stations and hours) can be at one event at a time, so the number of
+  stations is how many events can run at once. Hours such as 08:00 to 03:00 run past midnight.
+  The gap kept between two events on one station is setup plus pack-up time (Settings › Event
+  rules).
+- **A request.** The customer picks a package, the date and time, the emirate, the venue and the
+  kind of event, in conversation or from the menu (`book_event` flow). The request holds the
+  station and is **not** a confirmed booking: the customer is told the price and the advance
+  payment (50% by default) and that the team will confirm. The assistant never says an event is
+  confirmed and never accepts a claim that money was sent.
+- **Confirming.** The office records the advance on the event (Events › the event › Payment),
+  then presses Confirm. Confirming without a recorded advance asks twice. States:
+  `requested → confirmed → in_progress → completed`, or rejected / cancelled.
+- **The team.** Team (in the menu) lists the people who work events, with their roles, WhatsApp
+  numbers, language and days off. They do not sign in. Event rules say how many people each
+  package needs per role. When an event comes in (or once it is confirmed, the owner chooses)
+  everyone who can do a needed role and is free is asked on WhatsApp with Yes / No buttons; the
+  first to say yes get the places and the others are told the place is taken. Nobody can be on
+  two events whose times overlap, including setup and pack-up. This part is fixed rules, never
+  the assistant. The office is alerted on its handoff numbers when places stay open, and can ask
+  again, put someone on an event by hand, record an answer taken by phone, or take someone off.
+  Accepted people get a reminder the day before, and are told when an event moves or is cancelled.
+- **WhatsApp templates.** Outside the 24 hour window the team is reached with `ordr_staff_invite`
+  and `ordr_staff_update`. Both must be approved under Settings › WhatsApp templates before the
+  first real event; until then someone who has not written to the business number in the last
+  day is shown as "message did not go out" on the event, so the office calls them.
+- **A demo.** Admin › New merchant › Events, with "Add an example team and sample event requests"
+  ticked, gives six cup packages, two stations, eight example people and five requests at
+  different stages. Example people and customers have numbers that start with 000: nothing is
+  ever sent to them. Untick it for a real business, which then starts with its packages and
+  stations and adds its own team. On the server the same demo is created by the VPS workflow's
+  `demo_merchant` input (`node dist/cli/demo-merchant.js`); it never touches a merchant that
+  already exists, and it never prints the owner's password: set one under Admin › reset password.
+- **Not built:** paying the advance online, a second price list, events entered by staff from
+  the dashboard (they come from WhatsApp, the web chat or the demo screen), standby staff,
+  travel time between venues, payroll and stock.
+
 ## Customer pages (`<tenant slug>.ordr.ae`)
 
 Every tenant can have a public page built from its catalog, properties and business details.

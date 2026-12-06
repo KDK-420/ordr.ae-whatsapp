@@ -49,6 +49,14 @@ on:
         type: choice
         options: ["no", restaurant, salon, retail, resort, sports]
         default: "no"
+      demo_merchant:
+        description: Name of an extra demo merchant to create with sample data, e.g. RAZAT Cafe (empty = none; an existing one is left alone)
+        default: ""
+      demo_merchant_vertical:
+        description: Business type of that demo merchant
+        type: choice
+        options: [events, academy, salon, sports, resort, retail, restaurant]
+        default: events
 
 concurrency:
   group: vps-${{ inputs.host || '200.141.6.31' }}
@@ -64,6 +72,8 @@ jobs:
       MODE: ${{ inputs.mode || 'setup' }}
       DISABLE_PASSWORD_AUTH: ${{ inputs.disable_password_auth || 'false' }}
       SEED_VERTICAL: ${{ inputs.seed || 'no' }}
+      DEMO_MERCHANT: ${{ inputs.demo_merchant || '' }}
+      DEMO_MERCHANT_VERTICAL: ${{ inputs.demo_merchant_vertical || 'events' }}
       BRANCH: ${{ github.ref_name }}
       SSHPASS: ${{ secrets.VPS_PASSWORD }}
       SSH_OPTS: -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20
@@ -236,6 +246,25 @@ jobs:
           flags="--no-pull"
           if [ "$MODE" = "setup" ] || [ "$SEED_VERTICAL" != "no" ]; then flags="--no-pull --seed"; fi
           $SSH "root@$HOST" "cd /opt/ordr && git fetch --quiet origin '$BRANCH' && git checkout --quiet '$BRANCH' && git reset --quiet --hard 'origin/$BRANCH' && chmod +x deploy/*.sh && ./deploy/deploy.sh $flags"
+
+      # A second merchant next to the seeded one, with its vertical's demo data and sample requests,
+      # made the same way the Admin screen makes it. The owner's password is never printed here:
+      # a platform admin sets one under Admin, reset password.
+      - name: Create demo merchant
+        if: env.DEMO_MERCHANT != ''
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$DEMO_MERCHANT" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9 ._-]{1,48}$'; then
+            echo "::error::demo_merchant may only use letters, digits, spaces, dots, dashes and underscores (2 to 49 characters)."
+            exit 1
+          fi
+          $SSH "root@$HOST" "cd /opt/ordr/deploy && docker compose exec -T -e DEMO_MERCHANT_NAME='$DEMO_MERCHANT' -e DEMO_MERCHANT_VERTICAL='$DEMO_MERCHANT_VERTICAL' api sh -c 'cd /app/apps/api && node dist/cli/demo-merchant.js'" | tee /tmp/demo-merchant.txt
+          slug="$(printf '%s' "$DEMO_MERCHANT" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]\+/-/g; s/^-//; s/-$//')"
+          # Its public page must answer from the first minute.
+          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://$DOMAIN/v1/sites/$slug" || true)"
+          echo "public page data for $slug -> HTTP $code"
+          { echo "### Demo merchant"; echo "- $(tail -1 /tmp/demo-merchant.txt)"; echo "- Public page data: HTTP $code"; } >> "$GITHUB_STEP_SUMMARY"
+          [ "$code" = "200" ] || { echo "::error::The public page of $slug does not answer (HTTP $code)."; exit 1; }
 
       - name: Disable SSH password login
         if: env.DISABLE_PASSWORD_AUTH == 'true'

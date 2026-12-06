@@ -10,6 +10,7 @@
     "start": "node dist/main.js",
     "simulate": "tsx src/cli/simulate.ts",
     "push:keys": "tsx src/cli/web-push-keys.ts",
+    "demo:merchant": "tsx src/cli/demo-merchant.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "dotenv -e ../../.env -- prisma migrate dev",
     "prisma:deploy": "dotenv -e ../../.env -- prisma migrate deploy",

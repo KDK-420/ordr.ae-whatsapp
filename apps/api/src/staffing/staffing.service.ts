@@ -167,6 +167,13 @@ export class StaffingService implements OnModuleInit {
     }
   }
 
+  /** Removes someone added by mistake. A person who was ever asked to an event stays on record and can only be made inactive. */
+  async removeStaff(tenantId: string, id: string): Promise<void> {
+    await this.required(tenantId);
+    if (!(await this.repo.getStaff(tenantId, id))) throw new StaffingError("not_found", "team member not found");
+    if (!(await this.repo.deleteStaff(tenantId, id))) throw new StaffingError("conflict", "this person has been asked to events, so they stay on record; make them inactive instead");
+  }
+
   listLeave(tenantId: string, fromDate?: string): Promise<StaffLeave[]> {
     return this.repo.listLeave(tenantId, { onOrAfter: fromDate });
   }
@@ -612,8 +619,9 @@ export class StaffingService implements OnModuleInit {
    */
   private async tell(tenant: Tenant, to: Recipient, notice: Notice): Promise<{ ok: boolean; error?: string }> {
     const ctx = await this.tenants.findContextById(tenant.id);
-    if (!ctx || ctx.channel.provider === "web") return { ok: false, error: "no WhatsApp number is connected yet" };
     const phone = phoneDigits(to.phone);
+    // An example person has a made-up number: there is nobody to reach, with or without a WhatsApp number, so nothing is missing.
+    if (!ctx || ctx.channel.provider === "web") return isDemoWaId(phone) ? { ok: true } : { ok: false, error: "no WhatsApp number is connected yet" };
     const language = to.language ?? tenant.defaultLanguage;
     try {
       const lastInbound = isDemoWaId(phone) ? this.now() : (await this.conversations.lastInboundAtByWaId(tenant.id, [phone])).get(phone);

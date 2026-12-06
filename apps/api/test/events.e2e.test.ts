@@ -214,6 +214,10 @@ describe("events: requests, the team and the advance payment", () => {
     expect(created).toMatchObject({ name: "Sami Aziz", phone: "971501112233", roles: ["barista"], isActive: true });
     await post("/merchant/events/team", { name: "Twin", phone: "971501112233", roles: ["barista"] }).expect(409);
     await post("/merchant/events/team", { name: "No role", phone: "971501112244", roles: [] }).expect(400);
+    // Someone added by mistake can be removed; someone who was ever asked to an event stays on record.
+    const mistake = (await post("/merchant/events/team", { name: "Wrong Person", phone: "971501112255", roles: ["driver"] }).expect(201)).body;
+    await request(server()).delete(`/merchant/events/team/${mistake.id}`).set(auth).expect(204);
+    expect((await get("/merchant/events/team")).staff).toHaveLength(9);
     await post(`/merchant/events/team/stf_2/leave`, { fromDate: "2026-12-19", toDate: "2026-12-21", note: "Family trip" }).expect(201);
 
     const order = await ask("pkg_30", "2026-12-20", "18:00");
@@ -250,6 +254,7 @@ describe("events: requests, the team and the advance payment", () => {
     await post(`/merchant/events/assignments/${v.event.staffing.assignments.find((a) => a.staffPhone === KHALID)!.id}/respond`, { accept: true, orderId: order.id }).expect(200);
     expect((await view(order.id)).event.staffing.status).toBe("fully_staffed");
 
+    await request(server()).delete("/merchant/events/team/stf_3").set(auth).expect(409);
     // The place and the head count can be corrected; a bigger team reopens the search.
     const changed = (await patch(`/merchant/events/orders/${order.id}`, { venue: "Example Garden, Al Barsha", requirements: [{ role: "barista", count: 1 }, { role: "driver", count: 1 }] }).expect(200)).body;
     expect(changed.event).toMatchObject({ venue: "Example Garden, Al Barsha" });

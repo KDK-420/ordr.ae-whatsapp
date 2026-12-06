@@ -15,6 +15,8 @@ function sections(tenant: Me["tenant"]): Array<{ href: string; title: string; bo
     { href: "/settings/website", title: "Website", body: "Your public page: publish it, set the headline, the description and the main photo." },
     { href: "/settings/templates", title: "WhatsApp templates", body: "Approved templates let the bot update customers after their 24 hour window closes." },
     { href: "/settings/team", title: team.title, body: team.card, module: "resources" },
+    { href: "/settings/events", title: "Event rules", body: "The advance payment, setup and pack-up time, how long an invitation waits, and how many people each package needs.", module: "staffing" },
+    { href: "/team", title: "Event team", body: "The people who work your events: their roles, WhatsApp numbers and days off. They are invited to events on WhatsApp.", module: "staffing" },
     { href: "/classes", title: "Classes", body: "The weekly timetable, who is in each session, participants, passes and the booking rules.", module: "classes" },
     { href: "/properties", title: "Resorts", body: "The properties you run from this number: address, check-in times, amenities and photos. Room types live in the catalog.", module: "properties" },
     { href: "/settings/summary", title: "Daily summary", body: "The day's sales, money collected and what is still unpaid, sent to you on WhatsApp once a day." },

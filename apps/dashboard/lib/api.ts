@@ -37,6 +37,8 @@ export interface OrderView {
   createdAt: string;
   updatedAt: string;
   customer: { id: string; name?: string; waId?: string; language?: string } | null;
+  /** Events at a customer's venue: the place, the advance payment and the team. */
+  event?: import("./events").EventView;
   allowedEvents: string[];
   isTerminal: boolean;
 }

@@ -22,6 +22,8 @@ export default function TeamPage() {
   const [editing, setEditing] = useState<Resource | "new" | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [words, setWords] = useState(() => teamWords(null));
+  // An events business has stations, not people: the form drops what only fits a salon chair or a coach.
+  const [stations, setStations] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -38,7 +40,10 @@ export default function TeamPage() {
   useEffect(() => {
     void refresh();
     me()
-      .then((s) => setWords(teamWords(s.tenant?.blueprintId)))
+      .then((s) => {
+        setWords(teamWords(s.tenant?.blueprintId));
+        setStations(s.tenant?.blueprintId === "events");
+      })
       .catch(() => undefined);
   }, [refresh]);
 
@@ -71,9 +76,9 @@ export default function TeamPage() {
           <thead className="bg-slate-50 text-start text-xs uppercase tracking-wide text-slate-500">
             <tr>
               <th className="px-4 py-2">{t("Name")}</th>
-              <th className="px-4 py-2">{t("Type")}</th>
+              {stations ? null : <th className="px-4 py-2">{t("Type")}</th>}
               <th className="px-4 py-2">{t("Hours")}</th>
-              <th className="px-4 py-2">{t("Services")}</th>
+              <th className="px-4 py-2">{t(stations ? "Packages" : "Services")}</th>
               <th className="px-4 py-2">{t("Active")}</th>
             </tr>
           </thead>
@@ -95,10 +100,10 @@ export default function TeamPage() {
                     </span>
                   ) : null}
                 </td>
-                <td className="px-4 py-3">{t(TYPE_LABEL[r.type] ?? r.type)}</td>
+                {stations ? null : <td className="px-4 py-3">{t(TYPE_LABEL[r.type] ?? r.type)}</td>}
                 <td className="px-4 py-3 text-xs text-slate-500">{summarizeHours(r.hours, t)}</td>
                 <td className="px-4 py-3 text-xs text-slate-500">
-                  {r.skills.length ? r.skills.map((id) => localized(services.find((s) => s.id === id)?.name ?? { en: id })).join(", ") : t("All services")}
+                  {r.skills.length ? r.skills.map((id) => localized(services.find((s) => s.id === id)?.name ?? { en: id })).join(", ") : t(stations ? "All packages" : "All services")}
                 </td>
                 <td className="px-4 py-3" onClick={(e) => e.stopPropagation()} onKeyDown={() => undefined}>
                   <input type="checkbox" checked={r.isActive} onChange={() => void toggle(r)} aria-label={t("Active")} />
@@ -112,6 +117,7 @@ export default function TeamPage() {
       {editing ? (
         <ResourceDrawer
           newTitle={t(words.newOne)}
+          stations={stations}
           item={editing === "new" ? null : editing}
           services={services}
           onClose={() => setEditing(null)}
@@ -126,10 +132,12 @@ export default function TeamPage() {
   );
 }
 
-function ResourceDrawer({ item, services, newTitle, onClose, onSaved, onForbidden }: { item: Resource | null; services: Offering[]; newTitle: string; onClose: () => void; onSaved: () => Promise<void>; onForbidden: () => void }) {
+function ResourceDrawer({ item, services, newTitle, stations, onClose, onSaved, onForbidden }: { item: Resource | null; services: Offering[]; newTitle: string; stations: boolean; onClose: () => void; onSaved: () => Promise<void>; onForbidden: () => void }) {
   const t = useT();
   const [name, setName] = useState<LocalizedText>(item?.name ?? {});
-  const [type, setType] = useState<Resource["type"]>(item?.type ?? "staff");
+  const [type, setType] = useState<Resource["type"]>(item?.type ?? (stations ? "asset" : "staff"));
+  // A station goes out for whole evenings: a new day starts open from the morning until 3 AM.
+  const fresh = stations ? { start: "08:00", end: "03:00" } : { start: "10:00", end: "20:00" };
   const [hours, setHours] = useState<WeeklyHours>(item?.hours ?? {});
   const [skills, setSkills] = useState<string[]>(item?.skills ?? []);
   const [sortOrder, setSortOrder] = useState(String(item?.sortOrder ?? 0));
@@ -185,15 +193,17 @@ function ResourceDrawer({ item, services, newTitle, onClose, onSaved, onForbidde
               <input dir="rtl" value={name.ar ?? ""} onChange={(e) => setName({ ...name, ar: e.target.value })} className={`${inputCls} mt-1`} />
             </label>
           </div>
-          <div className="grid grid-cols-3 gap-3">
-            <label className="block text-sm font-medium">
-              {t("Type")}
-              <select value={type} onChange={(e) => setType(e.target.value as Resource["type"])} className={`${inputCls} mt-1`}>
-                <option value="staff">{t("Staff")}</option>
-                <option value="room">{t("Room")}</option>
-                <option value="asset">{t("Chair / asset")}</option>
-              </select>
-            </label>
+          <div className={`grid gap-3 ${stations ? "grid-cols-2" : "grid-cols-3"}`}>
+            {stations ? null : (
+              <label className="block text-sm font-medium">
+                {t("Type")}
+                <select value={type} onChange={(e) => setType(e.target.value as Resource["type"])} className={`${inputCls} mt-1`}>
+                  <option value="staff">{t("Staff")}</option>
+                  <option value="room">{t("Room")}</option>
+                  <option value="asset">{t("Chair / asset")}</option>
+                </select>
+              </label>
+            )}
             <label className="block text-sm font-medium">
               {t("Order")}
               <input type="number" min={0} value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} className={`${inputCls} mt-1`} />
@@ -205,16 +215,16 @@ function ResourceDrawer({ item, services, newTitle, onClose, onSaved, onForbidde
 
           <fieldset>
             <legend className="text-sm font-medium">{t("Weekly hours")}</legend>
-            <p className="text-xs text-slate-500">{t("Untick a day to close it. \"Anyone available\" picks the first person in order who is free.")}</p>
+            <p className="text-xs text-slate-500">{stations ? t("Untick a day to close it. An end time earlier than the start runs past midnight.") : t("Untick a day to close it. \"Anyone available\" picks the first person in order who is free.")}</p>
             <div className="mt-2 space-y-1.5">
               {WEEKDAYS.map((d) => {
                 const ranges = hours[d] ?? [];
                 const open = ranges.length > 0;
-                const first = ranges[0] ?? { start: "10:00", end: "20:00" };
+                const first = ranges[0] ?? fresh;
                 return (
                   <div key={d} className="flex items-center gap-2 text-sm">
                     <label className="flex w-16 items-center gap-2">
-                      <input type="checkbox" checked={open} onChange={(e) => setDay(d, e.target.checked ? [{ start: "10:00", end: "20:00" }] : null)} />
+                      <input type="checkbox" checked={open} onChange={(e) => setDay(d, e.target.checked ? [fresh] : null)} />
                       {t(DAY_LABEL[d])}
                     </label>
                     <input type="time" disabled={!open} value={first.start} onChange={(e) => setDay(d, [{ ...first, start: e.target.value }])} className="rounded-md border border-slate-300 px-2 py-1 text-sm disabled:opacity-40" />
@@ -227,8 +237,8 @@ function ResourceDrawer({ item, services, newTitle, onClose, onSaved, onForbidde
           </fieldset>
 
           <fieldset>
-            <legend className="text-sm font-medium">{t("Services")}</legend>
-            <p className="text-xs text-slate-500">{t("Leave everything unticked to offer every service.")}</p>
+            <legend className="text-sm font-medium">{t(stations ? "Packages" : "Services")}</legend>
+            <p className="text-xs text-slate-500">{t(stations ? "Leave everything unticked to send this station to any package." : "Leave everything unticked to offer every service.")}</p>
             <div className="mt-2 grid grid-cols-2 gap-1.5">
               {services.map((s) => (
                 <label key={s.id} className="flex items-center gap-2 text-sm">
@@ -237,7 +247,7 @@ function ResourceDrawer({ item, services, newTitle, onClose, onSaved, onForbidde
                   {s.durationMinutes ? <span className="text-xs text-slate-400">{t("{n} min", { n: s.durationMinutes })}</span> : null}
                 </label>
               ))}
-              {services.length === 0 ? <p className="text-xs text-slate-400">{t("No services in the catalog yet.")}</p> : null}
+              {services.length === 0 ? <p className="text-xs text-slate-400">{t(stations ? "No packages in the catalog yet." : "No services in the catalog yet.")}</p> : null}
             </div>
           </fieldset>
 

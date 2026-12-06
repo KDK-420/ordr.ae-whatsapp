@@ -43,6 +43,14 @@ export class PrismaStaffingRepository implements StaffingRepository {
     }
   }
 
+  async deleteStaff(tenantId: string, id: string): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      if ((await tx.staffAssignment.count({ where: { tenantId, staffId: id } })) > 0) return false;
+      await tx.staffLeave.deleteMany({ where: { tenantId, staffId: id } });
+      return (await tx.staffMember.deleteMany({ where: { tenantId, id } })).count > 0;
+    });
+  }
+
   async updateStaff(tenantId: string, id: string, patch: Partial<StaffInput>): Promise<StaffMember | null> {
     if (!(await this.prisma.staffMember.findFirst({ where: { tenantId, id }, select: { id: true } }))) return null;
     const data: Prisma.StaffMemberUpdateInput = {};

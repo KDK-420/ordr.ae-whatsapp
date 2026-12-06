@@ -115,6 +115,8 @@ export interface StaffingRepository {
   createStaff(tenantId: string, input: StaffInput): Promise<StaffMember>;
   updateStaff(tenantId: string, id: string, patch: Partial<StaffInput>): Promise<StaffMember | null>;
 
+  /** Removes a person who was never asked to an event, with their days off. False when they have any history. */
+  deleteStaff(tenantId: string, id: string): Promise<boolean>;
   listLeave(tenantId: string, opts?: { staffId?: string; onOrAfter?: string }): Promise<StaffLeave[]>;
   addLeave(tenantId: string, input: { staffId: string; fromDate: string; toDate: string; note?: string }): Promise<StaffLeave>;
   removeLeave(tenantId: string, id: string): Promise<boolean>;

@@ -99,6 +99,13 @@ export class StaffingController {
     return this.staffing.saveStaff(user.tenantId, id, parse(StaffSchema.partial(), body)).catch(rethrow);
   }
 
+  @Delete("team/:id")
+  @HttpCode(204)
+  async removeStaff(@CurrentUser() user: AuthUser, @Param("id") id: string) {
+    this.owner(user);
+    await this.staffing.removeStaff(user.tenantId, id).catch(rethrow);
+  }
+
   @Post("team/:id/leave")
   @HttpCode(201)
   addLeave(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {

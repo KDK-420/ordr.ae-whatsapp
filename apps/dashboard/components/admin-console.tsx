@@ -312,6 +312,8 @@ function NewTenantDrawer({ overview, onClose, onCreated }: { overview: AdminOver
   const restaurant = form.blueprintId === "restaurant";
   // Academy demos can come with made-up families, passes and class places, so the screens are not empty.
   const academy = form.blueprintId === "academy";
+  // Events demos can come with an example team and event requests at every stage.
+  const events = form.blueprintId === "events";
   const [sampleBookings, setSampleBookings] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -321,7 +323,7 @@ function NewTenantDrawer({ overview, onClose, onCreated }: { overview: AdminOver
     setBusy(true);
     setError(null);
     try {
-      await onCreated(await createTenant({ ...form, numberId: form.numberId || undefined, ...(restaurant ? { modules, swatch, ...(form.seedDemo && demoSet ? { demoSet } : {}) } : {}), ...(academy && form.seedDemo && sampleBookings ? { sampleBookings: true } : {}) }));
+      await onCreated(await createTenant({ ...form, numberId: form.numberId || undefined, ...(restaurant ? { modules, swatch, ...(form.seedDemo && demoSet ? { demoSet } : {}) } : {}), ...((academy || events) && form.seedDemo && sampleBookings ? { sampleBookings: true } : {}) }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create the merchant");
     } finally {
@@ -417,6 +419,15 @@ function NewTenantDrawer({ overview, onClose, onCreated }: { overview: AdminOver
               <span>
                 Add sample families, passes and class bookings
                 <span className="mt-0.5 block text-xs text-slate-500">For demos only: untick for a real academy. The sample families have no phone number, so no message is ever sent to them.</span>
+              </span>
+            </label>
+          ) : null}
+          {events && form.seedDemo ? (
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" checked={sampleBookings} onChange={(e) => setSampleBookings(e.target.checked)} />
+              <span>
+                Add an example team and sample event requests
+                <span className="mt-0.5 block text-xs text-slate-500">For demos only: untick for a real business, which adds its own team. The example people and customers have made-up numbers, so no message ever reaches a real phone.</span>
               </span>
             </label>
           ) : null}

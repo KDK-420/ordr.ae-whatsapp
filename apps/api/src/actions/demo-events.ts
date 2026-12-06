@@ -49,8 +49,8 @@ export function demoEvents(tenantId: string): EventsDemo {
     type: "service",
     name: { en: `${cups} cups`, ar: `${cups} كوب` },
     description: {
-      en: `${hours} hours of service. Hot and iced specialty coffee and mojitos, served by our baristas.`,
-      ar: `${hours} ساعات خدمة. قهوة مختصة ساخنة وباردة وموهيتو يقدمها فريق الباريستا.`,
+      en: "Hot and iced specialty coffee and mojitos, served by our baristas.",
+      ar: "قهوة مختصة ساخنة وباردة وموهيتو يقدمها فريق الباريستا.",
     },
     priceMinor,
     currency: "AED",
@@ -99,9 +99,9 @@ export function demoEvents(tenantId: string): EventsDemo {
         pkg_200: { barista: 3, assistant: 2 },
       },
     },
-    profile: { hours: "Events every day, from 08:00 until late" },
     facts: [
       "We bring a specialty coffee station with professional baristas to weddings and other events, anywhere in the UAE.",
+      "Events can be booked for any day of the week, starting from 08:00 in the morning until late at night.",
       "A booking is confirmed once 50% of the price is paid in advance. The rest is paid on the day of the event.",
       "Hours after midnight cost AED 100 for each extra hour, not including drinks.",
       "Hot coffee: Americano, Espresso, Flat White, Latte, Cappuccino, Cortado, Piccolo, Macchiato, Spanish Latte, Spanish Cortado, Matcha, Hot Chocolate, White Mocha, Dark Mocha, Salted Caramel, Saffron Latte.",

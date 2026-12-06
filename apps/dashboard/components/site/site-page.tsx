@@ -32,7 +32,17 @@ export interface PublicSite {
 type Words = { en: string; ar: string };
 
 /** Each kind of business gets its own colour and its own words; the layout stays the same. */
-const VERTICALS: Record<string, { accent: string; soft: string; offer: Words; cta: Words; headline: Words; greeting: Words }> = {
+const VERTICALS: Record<string, { accent: string; soft: string; offer: Words; cta: Words; headline: Words; greeting: Words; visit?: Words }> = {
+  events: {
+    accent: "#6b4423",
+    soft: "#f6efe7",
+    offer: { en: "Packages and prices", ar: "الباقات والأسعار" },
+    cta: { en: "Book for your event", ar: "احجز لمناسبتك" },
+    headline: { en: "Your event, arranged in one chat.", ar: "مناسبتك في محادثة واحدة." },
+    greeting: { en: "Hi, I'd like to book for an event", ar: "مرحباً، أود الحجز لمناسبة" },
+    // We go to the customer, so nobody is invited to visit.
+    visit: { en: "Get in touch", ar: "تواصل معنا" },
+  },
   sports: {
     accent: "#0f766e",
     soft: "#e6f4f1",
@@ -92,6 +102,7 @@ const LABELS = {
   directions: { en: "Get directions", ar: "الاتجاهات" },
   good: { en: "Good to know", ar: "معلومات مفيدة" },
   min: { en: "min", ar: "دقيقة" },
+  hoursOf: { en: "hours of service", ar: "ساعات خدمة" },
   sleeps: { en: "Sleeps", ar: "يتسع لـ" },
   perNight: { en: "per night", ar: "لليلة" },
   checkIn: { en: "Check-in from", ar: "تسجيل الوصول من" },
@@ -187,18 +198,18 @@ export function SitePage({ site }: { site: PublicSite }) {
               {site.categories.map((c) => (
                 <div key={c.id}>
                   {c.name && site.categories.length > 1 ? <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-[var(--accent)]">{c.name}</h3> : null}
-                  <Items items={c.items} say={say} />
+                  <Items items={c.items} say={say} hours={site.vertical === "events"} />
                 </div>
               ))}
             </div>
           </Section>
         )}
 
-        {/* Live: what can be booked in the next seven days. Resorts book by the night, not by the hour. */}
-        {site.vertical !== "resort" ? <AvailabilitySection slug={site.slug} language={site.language} chatHref={chatHref} /> : null}
+        {/* Live: what can be booked in the next seven days. Resorts book by the night and events by the date, not by the hour. */}
+        {site.vertical !== "resort" && site.vertical !== "events" ? <AvailabilitySection slug={site.slug} language={site.language} chatHref={chatHref} /> : null}
 
         {hasVisit ? (
-          <Section title={say(LABELS.visit)}>
+          <Section title={say(v.visit ?? LABELS.visit)}>
             <dl className="grid gap-6 rounded-2xl bg-[var(--soft)] p-6 sm:grid-cols-3">
               {site.profile.address ? <Fact label={say(LABELS.address)}>{site.profile.address}</Fact> : null}
               {site.profile.hours ? <Fact label={say(LABELS.hours)}>{site.profile.hours}</Fact> : null}
@@ -273,7 +284,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Items({ items, say, stay = false }: { items: SiteItem[]; say: (w: Words) => string; stay?: boolean }) {
+function Items({ items, say, stay = false, hours = false }: { items: SiteItem[]; say: (w: Words) => string; stay?: boolean; hours?: boolean }) {
   if (items.length === 0) return null;
   return (
     <ul className={`grid gap-3 sm:grid-cols-2 ${stay ? "mt-5" : ""}`}>
@@ -294,7 +305,7 @@ function Items({ items, say, stay = false }: { items: SiteItem[]; say: (w: Words
             <p className="mt-1 text-xs text-slate-500">
               {stay ? say(LABELS.perNight) : null}
               {stay && i.maxGuests ? ` · ${say(LABELS.sleeps)} ${i.maxGuests}` : null}
-              {!stay && i.durationMinutes ? `${i.durationMinutes} ${say(LABELS.min)}` : null}
+              {!stay && i.durationMinutes ? (hours ? `${Math.round(i.durationMinutes / 6) / 10} ${say(LABELS.hoursOf)}` : `${i.durationMinutes} ${say(LABELS.min)}`) : null}
               {i.schedule ? `${!stay && i.durationMinutes ? " · " : ""}${i.schedule}` : null}
             </p>
           </div>

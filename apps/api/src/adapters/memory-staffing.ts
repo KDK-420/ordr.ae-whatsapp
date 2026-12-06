@@ -35,6 +35,15 @@ export class InMemoryStaffingRepository implements StaffingRepository {
     return copy(row);
   }
 
+  async deleteStaff(tenantId: string, id: string): Promise<boolean> {
+    if (this.assignments.some((a) => a.tenantId === tenantId && a.staffId === id)) return false;
+    const at = this.staff.findIndex((s) => s.tenantId === tenantId && s.id === id);
+    if (at < 0) return false;
+    this.staff.splice(at, 1);
+    for (let i = this.leave.length - 1; i >= 0; i--) if (this.leave[i]!.staffId === id) this.leave.splice(i, 1);
+    return true;
+  }
+
   async updateStaff(tenantId: string, id: string, patch: Partial<StaffInput>): Promise<StaffMember | null> {
     const row = this.staff.find((s) => s.tenantId === tenantId && s.id === id);
     if (!row) return null;

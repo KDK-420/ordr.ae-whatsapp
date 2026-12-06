@@ -12,7 +12,7 @@ const field = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:bord
  * What a sale has been paid, and the form to write a payment down (any staff) or a refund
  * (owners). It records what happened at the desk: it does not charge or refund a card.
  */
-export function MoneyPanel({ target, id, currency, timezone = "Asia/Dubai", onChanged, compact = false }: { target: MoneyTarget; id: string; currency: string; timezone?: string; onChanged?: (view: MoneyView) => void; compact?: boolean }) {
+export function MoneyPanel({ target, id, currency, timezone = "Asia/Dubai", onChanged, compact = false, firstPartMinor }: { target: MoneyTarget; id: string; currency: string; timezone?: string; onChanged?: (view: MoneyView) => void; compact?: boolean; /** An advance asked before the rest: offered as the amount while it has not fully arrived. */ firstPartMinor?: number }) {
   const t = useT();
   // Giving money back is the owner's to record; the API refuses anyone else.
   const canRefund = useIsOwner();
@@ -30,14 +30,15 @@ export function MoneyPanel({ target, id, currency, timezone = "Asia/Dubai", onCh
     try {
       const v = await getMoney(target, id);
       setView(v);
-      setAmount(v.dueMinor ? fromMinor(v.dueMinor) : "");
+      const advanceLeft = firstPartMinor ? Math.min(firstPartMinor - v.paidMinor + v.refundedMinor, v.dueMinor) : 0;
+      setAmount(advanceLeft > 0 ? fromMinor(advanceLeft) : v.dueMinor ? fromMinor(v.dueMinor) : "");
       setMode("payment");
       setAgain(false);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("Could not load the payments"));
     }
-  }, [target, id, t]);
+  }, [target, id, t, firstPartMinor]);
   useEffect(() => {
     setView(null);
     void load();

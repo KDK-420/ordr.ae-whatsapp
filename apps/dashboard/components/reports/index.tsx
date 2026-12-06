@@ -33,7 +33,7 @@ function rangeOf(preset: Exclude<Preset, "custom">, today: string): { from: stri
 const dayText = (date: string): string => new Intl.DateTimeFormat(formatLocale(), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`));
 
 /** Who a sale's place is with, in the business's own words. */
-const RESOURCE_TITLE: Record<string, string> = { salon: "By staff member", sports: "By court", academy: "By coach" };
+const RESOURCE_TITLE: Record<string, string> = { salon: "By staff member", sports: "By court", academy: "By coach", events: "By station" };
 
 /** Financial reports for the owner: what was sold, collected, still owed and spent in a period. */
 export function Reports() {

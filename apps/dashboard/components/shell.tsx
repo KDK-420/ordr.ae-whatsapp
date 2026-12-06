@@ -6,6 +6,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { listConversations, logout, me, type Me } from "@/lib/api";
 import { tenantLogo } from "@/lib/brand";
 import { useI18n } from "@/lib/i18n";
+import { orderWords } from "@/lib/vertical";
 
 /** How often the nav re-counts threads waiting for a person. */
 const HUMAN_COUNT_POLL_MS = 15000;
@@ -16,6 +17,7 @@ const NAV: Array<{ href: string; label: string; module?: string; admin?: boolean
   { href: "/orders", label: "Orders" },
   { href: "/calendar", label: "Calendar", module: "calendar" },
   { href: "/classes", label: "Classes", module: "classes" },
+  { href: "/team", label: "Team", module: "staffing" },
   { href: "/properties", label: "Resorts", module: "properties" },
   { href: "/inbox", label: "Inbox" },
   { href: "/catalog", label: "Catalog" },
@@ -71,7 +73,7 @@ export function Shell({ children }: { children: ReactNode }) {
         aria-current={active ? "page" : undefined}
         className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 ${active ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}
       >
-        {t(item.label)}
+        {t(item.href === "/orders" ? orderWords(session?.tenant?.blueprintId).title : item.label)}
         {item.href === "/inbox" && waiting > 0 ? (
           <span className={`ms-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${active ? "bg-amber-400 text-slate-900" : "bg-amber-100 text-amber-800"}`} title={t("{n} waiting for a person", { n: waiting })}>
             {waiting}
