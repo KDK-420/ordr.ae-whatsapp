@@ -6,6 +6,7 @@ import { SUITE_MODULES, SWATCHES } from "../suite/types";
 import { AuthGuard, CurrentUser } from "../auth/auth.guard";
 import type { AuthUser } from "../auth/auth.service";
 import { AdminError, AdminService } from "./admin.service";
+import { displayPhoneInput } from "../phone-input";
 
 const CreateTenantSchema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -28,7 +29,7 @@ const CreateTenantSchema = z.object({
 const AddNumberSchema = z.object({
   phoneNumberId: z.string().trim().min(5).max(40),
   wabaId: z.string().trim().min(5).max(40),
-  displayPhone: z.string().trim().regex(/^\+?[0-9 ]{7,20}$/, "international format, e.g. +971500000000"),
+  displayPhone: displayPhoneInput("enter the number with its country code, like +971 50 123 4567"),
   accessToken: z.string().trim().min(20).max(1000),
   label: z.string().trim().max(80).optional(),
 });

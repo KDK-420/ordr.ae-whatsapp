@@ -8,6 +8,7 @@ import { TOKENS } from "../tokens";
 import { EventService } from "./event.service";
 import { StaffingService } from "./staffing.service";
 import { StaffingError } from "./types";
+import { phoneInput } from "../phone-input";
 
 function parse<T>(schema: z.ZodType<T>, body: unknown): T {
   const res = schema.safeParse(body);
@@ -29,7 +30,7 @@ const DateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "use YYYY-MM-DD");
 const Role = z.string().trim().min(1).max(40);
 const StaffSchema = z.object({
   name: z.string().trim().min(2).max(80),
-  phone: z.string().trim().regex(/^\+?[\d\s-]{8,20}$/, "must be a phone number in international format"),
+  phone: phoneInput("must be a phone number in international format"),
   roles: z.array(Role).min(1).max(10),
   language: z.enum(["en", "ar"]).nullable().optional(),
   notes: z.string().trim().max(300).nullable().optional(),

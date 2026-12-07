@@ -11,6 +11,7 @@ import type { BlueprintRegistry, TenantRepository } from "../ports";
 import { businessProfile } from "../tenant-profile";
 import { siteSettings } from "../site/site.service";
 import { TOKENS } from "../tokens";
+import { phoneInput } from "../phone-input";
 
 const optionalText = (max: number) => z.string().trim().max(max).optional();
 
@@ -37,13 +38,13 @@ const PatchSchema = z.object({
     })
     .optional(),
   /** Staff WhatsApp numbers (E.164 digits, "+" and spaces tolerated) alerted when the bot hands a thread over. An empty list clears them. */
-  handoffNumbers: z.array(z.string().trim().regex(/^\+?[\d\s-]{8,20}$/, "must be a phone number in international format")).max(MAX_HANDOFF_NUMBERS).optional(),
+  handoffNumbers: z.array(phoneInput("must be a phone number in international format")).max(MAX_HANDOFF_NUMBERS).optional(),
   /** The day's sales, sent to these WhatsApp numbers once a day at this local time. */
   dailySummary: z
     .object({
       enabled: z.boolean(),
       time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "must be a time like 21:00"),
-      numbers: z.array(z.string().trim().regex(/^\+?[\d\s-]{8,20}$/, "must be a phone number in international format")).max(MAX_SUMMARY_NUMBERS),
+      numbers: z.array(phoneInput("must be a phone number in international format")).max(MAX_SUMMARY_NUMBERS),
     })
     .optional(),
 });

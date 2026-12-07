@@ -81,6 +81,14 @@ describe("platform admin: tenants and the number pool", () => {
     expect(added.body.accessToken).toBeUndefined();
     expect((await request(server()).post("/merchant/admin/numbers").set("authorization", auth).send({ ...added.body, accessToken: "EAAB-a-long-enough-system-user-token" })).status).toBe(409);
 
+    // A number pasted from WhatsApp or Meta comes with hidden marks, dashes and brackets: it is tidied, not refused.
+    const pasted = await request(server()).post("/merchant/admin/numbers").set("authorization", auth).send({ phoneNumberId: "300000000000002", wabaId: "400000000000001", displayPhone: "\u202a00971 (50) 222-2222\u202c", accessToken: "EAAB-a-long-enough-system-user-token" });
+    expect(pasted.status).toBe(201);
+    expect(pasted.body.displayPhone).toBe("+971 50 222 2222");
+    const wrong = await request(server()).post("/merchant/admin/numbers").set("authorization", auth).send({ phoneNumberId: "300000000000003", wabaId: "400000000000001", displayPhone: "050 call me", accessToken: "EAAB-a-long-enough-system-user-token" });
+    expect(wrong.status).toBe(400);
+    expect(wrong.body.message).toBe("displayPhone: enter the number with its country code, like +971 50 123 4567");
+
     const created = await request(server())
       .post("/merchant/admin/tenants")
       .set("authorization", auth)
