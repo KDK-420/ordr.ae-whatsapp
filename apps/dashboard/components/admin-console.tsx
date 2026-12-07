@@ -62,7 +62,14 @@ export function AdminConsole() {
           New merchant
         </button>
       </div>
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+      {error ? (
+        <div role="alert" className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-xl items-start justify-between gap-3 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 shadow-lg">
+          <span>{error}</span>
+          <button type="button" onClick={() => setError(null)} className="shrink-0 font-medium underline underline-offset-2">
+            Close
+          </button>
+        </div>
+      ) : null}
 
       {reveal ? (
         <div className="rounded-md border border-amber-300 bg-amber-50 p-4 text-sm">
@@ -153,7 +160,6 @@ export function AdminConsole() {
           onAdded={async () => {
             await refresh();
           }}
-          onError={setError}
         />
         <div className="mt-4 overflow-hidden rounded-lg border border-slate-200 bg-white">
           <table className="w-full text-sm">
@@ -224,26 +230,36 @@ export function AdminConsole() {
   );
 }
 
-function AddNumberForm({ onAdded, onError }: { onAdded: () => Promise<void>; onError: (e: string | null) => void }) {
+/** The server names the field that is wrong ("displayPhone: …"); the form says it in its own words. */
+const NUMBER_FIELDS: Record<string, string> = { displayPhone: "Phone number", phoneNumberId: "Phone number ID", wabaId: "WABA ID", accessToken: "Access token", label: "Label" };
+const numberError = (message: string): string => message.replace(/\b(displayPhone|phoneNumberId|wabaId|accessToken|label): /g, (_, field: string) => `${NUMBER_FIELDS[field]}: `);
+
+function AddNumberForm({ onAdded }: { onAdded: () => Promise<void> }) {
   const [form, setForm] = useState({ displayPhone: "", phoneNumberId: "", wabaId: "", accessToken: "", label: "" });
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    onError(null);
+    setError(null);
     try {
       await addPooledNumber({ ...form, label: form.label || undefined });
       setForm({ displayPhone: "", phoneNumberId: "", wabaId: "", accessToken: "", label: "" });
       await onAdded();
     } catch (err) {
-      onError(err instanceof Error ? err.message : "Could not add the number");
+      setError(err instanceof Error && err.message ? numberError(err.message) : "Could not add the number");
     } finally {
       setBusy(false);
     }
   }
   return (
     <form onSubmit={submit} className="grid gap-2 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-[1fr_1fr_1fr_1.5fr_1fr_auto]">
-      <input required placeholder="+971 50 …" value={form.displayPhone} onChange={(e) => setForm({ ...form, displayPhone: e.target.value })} className={inputCls} />
+      {error ? (
+        <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-full">
+          {error}. The number was not added.
+        </p>
+      ) : null}
+      <input required placeholder="+971 50 123 4567" aria-label="Phone number" value={form.displayPhone} onChange={(e) => setForm({ ...form, displayPhone: e.target.value })} className={inputCls} />
       <input required placeholder="Phone number ID" value={form.phoneNumberId} onChange={(e) => setForm({ ...form, phoneNumberId: e.target.value })} className={inputCls} />
       <input required placeholder="WABA ID" value={form.wabaId} onChange={(e) => setForm({ ...form, wabaId: e.target.value })} className={inputCls} />
       <input required type="password" placeholder="System user access token" value={form.accessToken} onChange={(e) => setForm({ ...form, accessToken: e.target.value })} className={inputCls} />
