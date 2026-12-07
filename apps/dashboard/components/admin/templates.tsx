@@ -106,7 +106,7 @@ export function TemplatesPanel({ tenant, onClose, onChanged }: { tenant: { id: s
                           <span>{LANGUAGE[t.language] ?? t.language}</span>
                           <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${s.cls}`}>{s.label}</span>
                         </div>
-                        {t.rejectedReason ? <p className="mt-1 break-words text-xs text-red-700">Meta said: {t.rejectedReason}</p> : null}
+                        {t.rejectedReason && t.status !== "approved" && t.status !== "pending" ? <p className="mt-1 break-words text-xs text-red-700">Meta said: {t.rejectedReason}</p> : null}
                       </li>
                     );
                   })}

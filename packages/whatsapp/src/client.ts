@@ -158,7 +158,7 @@ export class CloudApiClient implements MessageSender {
     return { id: res.id, name: definition.name, language: definition.language, status: res.status, category: res.category ?? definition.category };
   }
 
-  /** Every template on the WhatsApp Business Account with its review status. */
+  /** Every template on the WhatsApp Business Account with its review status. Meta answers "NONE" as the reason for one it did not reject; that is left out. */
   async listTemplates(wabaId: string, accessToken: string): Promise<TemplateSummary[]> {
     const fields = "id,name,language,status,category,rejected_reason";
     const out: TemplateSummary[] = [];
@@ -166,7 +166,7 @@ export class CloudApiClient implements MessageSender {
     while (path) {
       const res: TemplateListResponse = await this.request<TemplateListResponse>("GET", path, accessToken);
       for (const t of res.data ?? []) {
-        out.push({ id: t.id, name: t.name, language: t.language, status: t.status, category: t.category, rejectedReason: t.rejected_reason });
+        out.push({ id: t.id, name: t.name, language: t.language, status: t.status, category: t.category, rejectedReason: t.rejected_reason && t.rejected_reason !== "NONE" ? t.rejected_reason : undefined });
       }
       const next = res.paging?.next;
       path = next ? next.replace(`${this.baseUrl}/`, "") : undefined;
@@ -285,11 +285,14 @@ export class CloudApiClient implements MessageSender {
         signal: controller.signal,
       });
       const json = (await res.json().catch(() => ({}))) as {
-        error?: { message: string; code?: number; error_subcode?: number; fbtrace_id?: string };
+        error?: { message: string; code?: number; error_subcode?: number; fbtrace_id?: string; error_user_title?: string; error_user_msg?: string };
       } & T;
       if (!res.ok || json.error) {
         const e = json.error;
-        throw new CloudApiError(res.status, e?.code, e?.error_subcode, e?.message ?? `HTTP ${res.status}`, e?.fbtrace_id);
+        // "Invalid parameter" alone says nothing: Meta puts what is actually wrong in the text meant for people.
+        const detail = [e?.error_user_title, e?.error_user_msg].filter(Boolean).join(": ");
+        const message = e?.message ? (detail && !e.message.includes(detail) ? `${e.message}: ${detail}` : e.message) : `HTTP ${res.status}`;
+        throw new CloudApiError(res.status, e?.code, e?.error_subcode, message, e?.fbtrace_id);
       }
       return json;
     } finally {

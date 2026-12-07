@@ -101,7 +101,7 @@ export default function TemplatesPage() {
                 <td className="px-4 py-3">{tpl.language}</td>
                 <td className="px-4 py-3">
                   <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[tpl.status]}`}>{t(STATUS_LABEL[tpl.status])}</span>
-                  {tpl.rejectedReason ? <div className="mt-1 text-xs text-red-600">{tpl.rejectedReason}</div> : null}
+                  {tpl.rejectedReason && tpl.status !== "approved" && tpl.status !== "pending" ? <div className="mt-1 text-xs text-red-600">{tpl.rejectedReason}</div> : null}
                 </td>
                 <td className="px-4 py-3 text-slate-600" dir="auto">
                   {tpl.body}

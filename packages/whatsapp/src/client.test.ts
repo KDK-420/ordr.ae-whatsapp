@@ -70,6 +70,18 @@ describe("CloudApiClient", () => {
     expect(calls[2]!.url).toContain("after=abc");
   });
 
+  it("passes on what Meta says is wrong, and leaves out the reason \"NONE\"", async () => {
+    let n = 0;
+    const impl = (async () => {
+      n++;
+      if (n === 1) return new Response(JSON.stringify({ error: { message: "Invalid parameter", code: 100, error_subcode: 2388299, error_user_title: "Message template format is incorrect", error_user_msg: "Variables can't be at the start or end of the template." } }), { status: 400, headers: { "content-type": "application/json" } });
+      return new Response(JSON.stringify({ data: [{ id: "t1", name: "a", language: "en", status: "APPROVED", rejected_reason: "NONE" }] }), { status: 200, headers: { "content-type": "application/json" } });
+    }) as typeof fetch;
+    const client = new CloudApiClient({ fetchImpl: impl, graphVersion: "v23.0" });
+    await expect(client.createTemplate("waba", "tok", { name: "a", language: "en", category: "UTILITY", body: "{{1}} hello", examples: ["x"] })).rejects.toThrow("Invalid parameter: Message template format is incorrect: Variables can't be at the start or end of the template.");
+    expect((await client.listTemplates("waba", "tok"))[0]!.rejectedReason).toBeUndefined();
+  });
+
   it("adds answer buttons to a template when it has them", async () => {
     const bodies: unknown[] = [];
     const impl = (async (_url: string | URL | Request, init?: RequestInit) => {

@@ -4,7 +4,7 @@ import { InMemoryTenantRepository } from "../adapters/memory";
 import { FakeTemplateApi, InMemoryTemplateRepository } from "../adapters/templates";
 import { seedTenantFromConfig } from "../app.module";
 import { loadConfig } from "../config";
-import { TemplateService } from "./template.service";
+import { DEFAULT_TEMPLATES, TemplateService } from "./template.service";
 
 function setup(blueprintId?: string) {
   const config = loadConfig({ META_APP_SECRET: "s", META_VERIFY_TOKEN: "v", STORAGE: "memory", ...(blueprintId ? { SEED_BLUEPRINT_ID: blueprintId } : {}) });
@@ -135,6 +135,24 @@ describe("TemplateService", () => {
     expect((await tenants.list()).find((t) => t.tenant.id === cafe.id)!.channel!.provider).toBe("web");
     await service.tick(new Date(Date.UTC(2026, 11, 7, 8, 1)));
     expect(repo.rows.filter((r) => r.tenantId === cafe.id && r.status === "approved").length).toBeGreaterThan(0);
+  });
+
+  it("never starts or ends a template with a placeholder, which Meta refuses", () => {
+    for (const def of DEFAULT_TEMPLATES) {
+      for (const [language, body] of Object.entries(def.bodies)) {
+        expect(/^\{\{\d+\}\}|\{\{\d+\}\}$/.test(body.trim()), `${def.name}/${language}`).toBe(false);
+        expect(def.parameters.every((_, i) => body.includes(`{{${i + 1}}}`)), `${def.name}/${language} placeholders`).toBe(true);
+      }
+    }
+  });
+
+  it("drops a refusal reason once Meta approves", async () => {
+    const { service, api, repo, tenantId } = setup();
+    await service.submitDefaults(tenantId, ["en"]);
+    await repo.setStatus(repo.rows[0]!.id, "approved", { rejectedReason: "NONE" });
+    await service.ensure(tenantId);
+    expect(repo.rows[0]).toMatchObject({ status: "approved", rejectedReason: undefined });
+    expect(api.created).toHaveLength(4);
   });
 
   it("says so when the business has no WhatsApp number", async () => {

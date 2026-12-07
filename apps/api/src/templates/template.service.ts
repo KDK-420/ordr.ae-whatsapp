@@ -24,7 +24,8 @@ const REVIEW_CHECK_MS = 5 * 60_000;
 const RETRY_MS = 60 * 60_000;
 
 /**
- * Templates tenants need. Bodies use Meta's positional placeholders. One with a `module` is only
+ * Templates tenants need. Bodies use Meta's positional placeholders, and never start or end with
+ * one: Meta refuses such a body with a bare "Invalid parameter". One with a `module` is only
  * for verticals that have that dashboard module, so a restaurant never submits class messages.
  * `buttons` are answer buttons under the message, per language; a tap is read instead of typed words.
  */
@@ -57,8 +58,8 @@ export const DEFAULT_TEMPLATES: Array<{ purpose: string; name: string; category:
     category: "UTILITY",
     parameters: ["customer", "preview", "url"],
     bodies: {
-      en: "{{1}} needs a person: \"{{2}}\". Reply in the inbox: {{3}}",
-      ar: "{{1}} يحتاج إلى شخص: \"{{2}}\". الرد من صندوق الوارد: {{3}}",
+      en: "A chat is waiting for the team. {{1}} needs a person: \"{{2}}\". Open {{3}} to reply.",
+      ar: "محادثة بانتظار الفريق. {{1}} يحتاج إلى شخص: \"{{2}}\". افتح {{3}} للرد.",
     } as Record<string, string>,
     examples: ["Sara (+971500000000)", "I want to speak to someone", "https://app.ordr.ae/inbox"],
   },
@@ -69,8 +70,8 @@ export const DEFAULT_TEMPLATES: Array<{ purpose: string; name: string; category:
     category: "UTILITY",
     parameters: ["tenant", "className", "when", "message"],
     bodies: {
-      en: "Update from {{1}} about {{2}} on {{3}}: {{4}}",
-      ar: "تحديث من {{1}} بخصوص {{2}} في {{3}}: {{4}}",
+      en: "Update from {{1}} about {{2}} on {{3}}: {{4}} Reply here if you have a question.",
+      ar: "تحديث من {{1}} بخصوص {{2}} في {{3}}: {{4}} راسلنا هنا إذا كان لديك أي سؤال.",
     } as Record<string, string>,
     examples: ["Demo Academy", "Kids Foil Beginners", "Mon 7 Dec, 17:00", "this session is cancelled and Adam's place is released."],
   },
@@ -174,7 +175,7 @@ export class TemplateService {
         const known = remote.find((r) => r.name === def.name && r.language === language);
         if (known) {
           const status = normalizeStatus(known.status);
-          if (status !== record.status || (known.id && known.id !== record.metaId)) await this.templates.setStatus(record.id, status, { metaId: known.id, rejectedReason: known.rejectedReason });
+          if (status !== record.status || (known.id && known.id !== record.metaId) || known.rejectedReason !== record.rejectedReason) await this.templates.setStatus(record.id, status, { metaId: known.id, rejectedReason: known.rejectedReason });
           continue;
         }
         if (record.status === "approved" || record.status === "pending") continue;
@@ -246,7 +247,7 @@ export class TemplateService {
       const match = remote.find((r) => r.name === t.name && r.language === t.language);
       if (!match) continue;
       const status = normalizeStatus(match.status);
-      if (status !== t.status || (match.id && match.id !== t.metaId)) {
+      if (status !== t.status || (match.id && match.id !== t.metaId) || match.rejectedReason !== t.rejectedReason) {
         await this.templates.setStatus(t.id, status, { metaId: match.id, rejectedReason: match.rejectedReason });
       }
     }
