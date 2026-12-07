@@ -135,6 +135,7 @@ export const AR_SETTINGS: Record<string, string> = {
   "Language": "اللغة",
   "Status": "الحالة",
   "Body": "النص",
+  "Buttons": "الأزرار",
   "No templates submitted yet.": "لم تُرسَل قوالب بعد.",
   "Approved": "معتمد",
   "Pending": "قيد المراجعة",

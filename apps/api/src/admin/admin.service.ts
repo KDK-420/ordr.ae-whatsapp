@@ -14,7 +14,7 @@ import { type InventoryRepository, SUITE_MODULES, type SuiteModule, type SuiteRe
 import { EventService } from "../staffing/event.service";
 import { StaffingService } from "../staffing/staffing.service";
 import type { StaffingRepository } from "../staffing/types";
-import { TemplateService } from "../templates/template.service";
+import { templateButtons, TemplateService } from "../templates/template.service";
 import { TOKENS } from "../tokens";
 
 export interface TenantOverview {
@@ -31,6 +31,8 @@ export interface TemplateLine {
   language: string;
   purpose: string;
   body: string;
+  /** Answer buttons under the message, in order. */
+  buttons: string[];
   status: string;
   rejectedReason?: string;
   updatedAt: string;
@@ -81,7 +83,7 @@ export class AdminError extends Error {
   }
 }
 
-const templateLine = (t: MessageTemplateRecord): TemplateLine => ({ name: t.name, language: t.language, purpose: t.purpose, body: t.body, status: t.status, ...(t.rejectedReason ? { rejectedReason: t.rejectedReason } : {}), updatedAt: t.updatedAt });
+const templateLine = (t: MessageTemplateRecord): TemplateLine => ({ name: t.name, language: t.language, purpose: t.purpose, body: t.body, buttons: templateButtons(t.name, t.language), status: t.status, ...(t.rejectedReason ? { rejectedReason: t.rejectedReason } : {}), updatedAt: t.updatedAt });
 
 /** Platform operations: create merchants and hand them WhatsApp numbers from the pool. */
 @Injectable()

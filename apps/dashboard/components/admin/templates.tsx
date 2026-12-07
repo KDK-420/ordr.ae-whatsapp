@@ -114,6 +114,15 @@ export function TemplatesPanel({ tenant, onClose, onChanged }: { tenant: { id: s
                 <p dir="auto" className="mt-2 whitespace-pre-line rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-600">
                   {rows[0]!.body}
                 </p>
+                {rows[0]!.buttons?.length ? (
+                  <div className="mt-2 flex flex-wrap gap-2" aria-label="Buttons">
+                    {rows[0]!.buttons.map((b) => (
+                      <span key={b} className="rounded-md border border-slate-300 px-3 py-1 text-xs font-medium text-brand">
+                        {b}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
               </section>
             );
           })}

@@ -3,7 +3,7 @@ import { AuthGuard, CurrentUser } from "../auth/auth.guard";
 import type { AuthUser } from "../auth/auth.service";
 import { OrderService } from "../orders/order.service";
 import type { BlueprintRegistry } from "../ports";
-import { TemplateError, TemplateService } from "../templates/template.service";
+import { TemplateError, TemplateService, withButtons } from "../templates/template.service";
 import { TOKENS } from "../tokens";
 
 @Controller("merchant/templates")
@@ -18,7 +18,7 @@ export class MerchantTemplatesController {
   @Get()
   async list(@CurrentUser() user: AuthUser) {
     const languages = await this.languages(user.tenantId);
-    return { templates: await this.templates.list(user.tenantId), defaults: (await this.templates.defaultsFor(user.tenantId)).map((d) => ({ purpose: d.purpose, name: d.name, bodies: d.bodies })), languages };
+    return { templates: (await this.templates.list(user.tenantId)).map(withButtons), defaults: (await this.templates.defaultsFor(user.tenantId)).map((d) => ({ purpose: d.purpose, name: d.name, bodies: d.bodies })), languages };
   }
 
   /** Submits the default templates to Meta for review in each of the tenant's languages. */
@@ -28,7 +28,7 @@ export class MerchantTemplatesController {
     try {
       const languages = await this.languages(user.tenantId);
       await this.templates.submitDefaults(user.tenantId, languages);
-      return { templates: await this.templates.list(user.tenantId) };
+      return { templates: (await this.templates.list(user.tenantId)).map(withButtons) };
     } catch (err) {
       if (err instanceof TemplateError) throw new BadGatewayException(err.message);
       throw err;
@@ -39,7 +39,7 @@ export class MerchantTemplatesController {
   @HttpCode(200)
   async sync(@CurrentUser() user: AuthUser) {
     try {
-      return { templates: await this.templates.sync(user.tenantId) };
+      return { templates: (await this.templates.sync(user.tenantId)).map(withButtons) };
     } catch (err) {
       if (err instanceof TemplateError) throw new BadGatewayException(err.message);
       throw new BadGatewayException(`Meta did not answer: ${err instanceof Error ? err.message : String(err)}`);

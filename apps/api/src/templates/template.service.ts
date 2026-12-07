@@ -113,6 +113,12 @@ export const DEFAULT_TEMPLATES: Array<{ purpose: string; name: string; category:
   },
 ];
 
+/** The answer buttons under a template, in order; none for most. They are part of what Meta reviews. */
+export const templateButtons = (name: string, language: string): string[] => DEFAULT_TEMPLATES.find((d) => d.name === name)?.buttons?.[language] ?? [];
+
+/** A template with its answer buttons, for the screens that show it. */
+export const withButtons = <T extends { name: string; language: string }>(t: T): T & { buttons: string[] } => ({ ...t, buttons: templateButtons(t.name, t.language) });
+
 export class TemplateError extends Error {
   constructor(message: string) {
     super(message);
@@ -270,8 +276,7 @@ export class TemplateService {
   render(t: MessageTemplateRecord, values: Record<string, string | number>, replies: string[] = []): OutboundMessage {
     const parameters = t.parameters.map((key) => ({ type: "text", text: String(values[key] ?? "") }));
     const components: Array<Record<string, unknown>> = parameters.length ? [{ type: "body", parameters }] : [];
-    const labels = DEFAULT_TEMPLATES.find((d) => d.name === t.name)?.buttons?.[t.language] ?? [];
-    labels.forEach((label, index) => components.push({ type: "button", sub_type: "quick_reply", index: String(index), parameters: [{ type: "payload", payload: replies[index] ?? label }] }));
+    templateButtons(t.name, t.language).forEach((label, index) => components.push({ type: "button", sub_type: "quick_reply", index: String(index), parameters: [{ type: "payload", payload: replies[index] ?? label }] }));
     return templateMessage(t.name, t.language, components.length ? components : undefined);
   }
 }

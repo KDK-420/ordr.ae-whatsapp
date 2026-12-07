@@ -265,7 +265,11 @@ describe("events: requests, the team and the advance payment", () => {
   it("asks someone who has not written in with a template that has Yes and No buttons, and takes the tap as the answer", async () => {
     const SAMI = "971501112233";
     await post("/merchant/events/team", { name: "Sami Aziz", phone: SAMI, roles: ["barista"] }).expect(201);
-    await post("/merchant/templates/submit").expect(200);
+    // The page that lists the templates shows the invitation's buttons with it.
+    const shown = (await post("/merchant/templates/submit").expect(200)).body.templates as Array<{ name: string; language: string; buttons: string[] }>;
+    expect(shown.find((t) => t.name === "ordr_staff_invite" && t.language === "en")!.buttons).toEqual(["Yes, accept", "No, decline"]);
+    expect(shown.find((t) => t.name === "ordr_staff_invite" && t.language === "ar")!.buttons).toEqual(["نعم، أقبل", "لا، أعتذر"]);
+    expect(shown.find((t) => t.name === "ordr_staff_update")!.buttons).toEqual([]);
 
     const order = await ask("pkg_30", "2026-12-20", "18:00");
     const invite = last(SAMI) as unknown as { type: string; template: { name: string; components: Array<{ type: string; index?: string; parameters: Array<{ payload?: string }> }> } };

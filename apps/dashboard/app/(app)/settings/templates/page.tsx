@@ -105,6 +105,15 @@ export default function TemplatesPage() {
                 </td>
                 <td className="px-4 py-3 text-slate-600" dir="auto">
                   {tpl.body}
+                  {tpl.buttons?.length ? (
+                    <div className="mt-2 flex flex-wrap gap-2" aria-label={t("Buttons")}>
+                      {tpl.buttons.map((b) => (
+                        <span key={b} className="rounded-md border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-brand">
+                          {b}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
                 </td>
               </tr>
             ))}

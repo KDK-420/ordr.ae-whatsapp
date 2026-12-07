@@ -102,6 +102,8 @@ export interface MessageTemplate {
   purpose: string;
   body: string;
   parameters: string[];
+  /** Answer buttons under the message, in order. */
+  buttons?: string[];
   status: "draft" | "pending" | "approved" | "rejected" | "paused" | "disabled";
   metaId?: string;
   rejectedReason?: string;
@@ -366,7 +368,7 @@ export const releasePooledNumber = (id: string) => call<PooledNumber>(`/merchant
 /** A merchant's WhatsApp templates and where each stands with Meta. */
 export interface TenantTemplates {
   connected: boolean;
-  templates: Array<{ name: string; language: string; purpose: string; body: string; status: string; rejectedReason?: string; updatedAt: string }>;
+  templates: Array<{ name: string; language: string; purpose: string; body: string; buttons?: string[]; status: string; rejectedReason?: string; updatedAt: string }>;
   /** Why nothing could be sent, when that is the case. */
   error?: string;
 }
