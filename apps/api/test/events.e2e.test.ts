@@ -265,6 +265,10 @@ describe("events: requests, the team and the advance payment", () => {
   it("asks someone who has not written in with a template that has Yes and No buttons, and takes the tap as the answer", async () => {
     const SAMI = "971501112233";
     await post("/merchant/events/team", { name: "Sami Aziz", phone: SAMI, roles: ["barista"] }).expect(201);
+    // Asked before Meta approved the template: the message cannot go out, and the office sees why.
+    const early = await ask("pkg_30", "2026-12-22", "18:00");
+    expect((await view(early.id)).event.staffing.assignments.find((a) => a.staffPhone === SAMI)!.sendError).toContain("template is not approved yet");
+    expect(sender.to(SAMI)).toHaveLength(0);
     // The page that lists the templates shows the invitation's buttons with it.
     const shown = (await post("/merchant/templates/submit").expect(200)).body.templates as Array<{ name: string; language: string; buttons: string[] }>;
     expect(shown.find((t) => t.name === "ordr_staff_invite" && t.language === "en")!.buttons).toEqual(["Yes, accept", "No, decline"]);
@@ -278,6 +282,14 @@ describe("events: requests, the team and the advance payment", () => {
     expect(sami.sendError).toBeFalsy();
     const taps = invite.template.components.filter((c) => c.type === "button").map((c) => c.parameters[0]!.payload);
     expect(taps).toEqual([`staff:yes:${sami.id}`, `staff:no:${sami.id}`]);
+
+    // Once the template is approved, "Ask the team again" sends the message that never left.
+    expect((await post(`/merchant/events/orders/${early.id}/invite`).expect(200)).body.invited).toBe(1);
+    expect(sender.to(SAMI)).toHaveLength(2);
+    expect((await view(early.id)).event.staffing.assignments.find((a) => a.staffPhone === SAMI)!.sendError).toBeFalsy();
+    // Asking again does not send it twice.
+    expect((await post(`/merchant/events/orders/${early.id}/invite`).expect(200)).body.invited).toBe(0);
+    expect(sender.to(SAMI)).toHaveLength(2);
 
     await inbound(fixtures.templateButtonWebhook(taps[0]!, "Yes, accept", from(SAMI, "Sami")));
     expect(await statusOf(order.id, SAMI)).toBe("accepted");

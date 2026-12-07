@@ -248,7 +248,8 @@ export class StaffingService implements OnModuleInit {
   /**
    * Invites everyone who is free for each role that still has a place. Safe to call again: people
    * already asked or on the event are skipped, and those who said no are not asked twice.
-   * `again` also re-asks people whose invitation ran out or was closed.
+   * `again` also re-asks people whose invitation ran out or was closed, and sends the message
+   * once more to someone it never reached (no approved template at the time, say).
    */
   async allocate(tenantId: string, orderId: string, opts: { again?: boolean } = {}): Promise<{ invited: number }> {
     const scope = await this.scope(tenantId);
@@ -272,6 +273,10 @@ export class StaffingService implements OnModuleInit {
       for (const person of staff) {
         if (!person.roles.includes(need.role)) continue;
         const before = asked.get(person.id);
+        if (before === "invited" && opts.again) {
+          const unsent = mine.find((a) => a.staffId === person.id && a.role === need.role && a.status === "invited" && a.sendError);
+          if (unsent && (await this.sendInvitation(scope.tenant, person, unsent, brief))) invited += 1;
+        }
         if (before === "invited" || before === "accepted" || before === "declined" || before === "released") continue;
         if ((before === "expired" || before === "closed") && !opts.again) continue;
         if (onLeave(leave, person.id, day) || busy.some((a) => a.staffId === person.id && a.orderId !== orderId)) continue;
@@ -591,7 +596,8 @@ export class StaffingService implements OnModuleInit {
     return { purpose: STAFF_UPDATE_PURPOSE, values: { tenant: tenant.name, number: brief.number, when: dayOf(brief, language), message } };
   }
 
-  private async sendInvitation(tenant: Tenant, person: StaffMember, assignment: StaffAssignment, brief: EventBrief): Promise<void> {
+  /** Sends the invitation and records whether it went out. Returns whether it did. */
+  private async sendInvitation(tenant: Tenant, person: StaffMember, assignment: StaffAssignment, brief: EventBrief): Promise<boolean> {
     const result = await this.tell(tenant, person, {
       body: STAFF_COPY.invite(brief, assignment.role, person.language),
       buttons: [
@@ -601,6 +607,7 @@ export class StaffingService implements OnModuleInit {
       template: { purpose: STAFF_INVITE_PURPOSE, values: { tenant: tenant.name, number: brief.number, when: dayOf(brief, person.language), place: placeOf(brief), times: timesLine(brief, person.language), role: roleLabel(assignment.role, person.language) } },
     });
     await this.repo.markSent(tenant.id, assignment.id, result.ok ? { sentAt: this.now(), sendError: null } : { sendError: result.error ?? "could not be sent" });
+    return result.ok;
   }
 
   /** Tells the office numbers (the same ones alerted when the assistant hands a chat over). */
