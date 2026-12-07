@@ -115,6 +115,34 @@ export interface FinancialReport {
   unpaid: Array<{ key: string; ref: string; type: string; at: string; customerId: string; customerName?: string; dueMinor: number }>;
 }
 export const getFinancialReport = (from: string, to: string) => call<FinancialReport>(`/merchant/reports/financial?from=${from}&to=${to}`);
+/** One payment or refund of the period, with who it was from. */
+export interface PaymentRow {
+  id: string;
+  at: string;
+  kind: "payment" | "refund";
+  /** "#12" for an order or booking, "Pass" or "Class" for class money. */
+  ref: string;
+  orderId?: string;
+  customerName?: string;
+  method: PaymentMethod;
+  amountMinor: number;
+  reference?: string;
+  note?: string;
+  createdBy?: string;
+}
+export interface PaymentsView {
+  from: string;
+  to: string;
+  timezone: string;
+  currency: string;
+  receivedMinor: number;
+  refundedMinor: number;
+  count: number;
+  refundCount: number;
+  /** Newest first. */
+  payments: PaymentRow[];
+}
+export const getPayments = (from: string, to: string) => call<PaymentsView>(`/merchant/reports/payments?from=${from}&to=${to}`);
 /** A same-origin link the browser downloads: sales, payments or expenses of the period as a spreadsheet. */
 export const exportUrl = (kind: "sales" | "payments" | "expenses", from: string, to: string) => `/merchant/reports/export?kind=${kind}&from=${from}&to=${to}`;
 export interface MerchantSales {

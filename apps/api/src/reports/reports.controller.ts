@@ -25,6 +25,13 @@ export class ReportsController {
     return this.reports.report(user.tenantId, { from: from || undefined, to: to || undefined, branchId: branchId || undefined }).catch(rethrow);
   }
 
+  /** Every payment and refund of the period, newest first. */
+  @Get("payments")
+  payments(@CurrentUser() user: AuthUser, @Query("from") from?: string, @Query("to") to?: string, @Query("branchId") branchId?: string) {
+    ownerOnly(user);
+    return this.reports.payments(user.tenantId, { from: from || undefined, to: to || undefined, branchId: branchId || undefined }).catch(rethrow);
+  }
+
   /** Every business's totals for a period, largest sales first. Platform admins only. */
   @Get("merchants")
   merchants(@CurrentUser() user: AuthUser, @Query("from") from?: string, @Query("to") to?: string) {

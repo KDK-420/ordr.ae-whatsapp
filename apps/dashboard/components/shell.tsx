@@ -21,7 +21,7 @@ const NAV: Array<{ href: string; label: string; module?: string; admin?: boolean
   { href: "/properties", label: "Resorts", module: "properties" },
   { href: "/inbox", label: "Inbox" },
   { href: "/catalog", label: "Catalog" },
-  { href: "/reports", label: "Reports", owner: true },
+  { href: "/financials", label: "Financials", owner: true },
   { href: "/settings", label: "Settings" },
   { href: "/demo", label: "Demo" },
   { href: "/admin", label: "Admin", admin: true },

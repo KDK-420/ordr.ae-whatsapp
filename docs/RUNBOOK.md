@@ -236,7 +236,12 @@ Built on branch `claude/restaurant-suite`; see `docs/MODULES_PLAN.md` section 0 
 
 ## Money and financial reports (every business type)
 
-Owners (and platform admins) get **Reports** in the dashboard menu. Staff do not see it and the API refuses them.
+Owners (and platform admins) get **Financials** in the dashboard menu (`/financials`; the old `/reports` address redirects there). Staff do not see it and the API refuses them. It has four tabs, all for the period chosen at the top:
+
+- **Overview**: sales, money collected, still unpaid and profit; sales and money collected by day; rings for how customers paid, where sales came from and expenses by type; top items and the business type's own lists (coach, station, branch, classes, stays).
+- **Payments**: every payment and refund with the customer, the method and the note, a filter by method and a search.
+- **Expenses**: what the business spent, entered by the owner.
+- **Accounting**: profit and loss, money in and out, the VAT summary, what customers still owe, and the spreadsheets for the accountant.
 
 **The rules the numbers follow**
 
@@ -255,11 +260,12 @@ Owners (and platform admins) get **Reports** in the dashboard menu. Staff do not
 - A single class without a pass: on the session roster (`places/:id/payments|refunds`).
 - Body: `{ method, amountMinor?, reference?, note? }`. Without an amount, a payment takes what is owed and a refund gives back everything received. A payment is refused above what is owed; a refund above what was received.
 - **Refunds only write down what happened.** Nothing is sent to a card or a bank: staff give the money back themselves.
-- Expenses: Reports, Expenses tab (`GET|POST expenses`, `PUT|DELETE expenses/:id`): date, what it was for, amount paid including VAT, and the VAT inside it when the supplier charged it.
+- Expenses: Financials, Expenses tab (`GET|POST expenses`, `PUT|DELETE expenses/:id`): date, what it was for, amount paid including VAT, and the VAT inside it when the supplier charged it.
 
 **Reports API**
 
 - `GET /merchant/reports/financial?from=YYYY-MM-DD&to=YYYY-MM-DD[&branchId=]`: totals, the same totals for the period before, sales by day, by source, by type, by payment method, top items, and per business type: by branch, by delivery/pickup/dine-in, by staff member/court/coach, classes, stays; expenses by type, the VAT summary and the largest unpaid sales. At most 366 days; the default is this month so far. With a branch filter, class sales and passes are left out (they belong to no branch).
+- `GET /merchant/reports/payments?from=&to=[&branchId=]`: every payment and refund of the period, newest first, with the order number or "Pass"/"Class", the customer, method, amount, reference and note, plus the totals received and given back.
 - `GET /merchant/reports/export?kind=sales|payments|expenses&from=&to=`: a CSV file for the accountant (opens in Excel; text that looks like a formula is neutralised).
 - `GET /merchant/reports/merchants?from=&to=` (platform admins): one line of totals per merchant, shown in Admin under "Sales by merchant".
 

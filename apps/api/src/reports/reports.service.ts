@@ -3,9 +3,9 @@ import { addDays, localDateKey, localized, type Tenant, zonedToUtc } from "@ordr
 import type { ClassRepository } from "../classes/types";
 import { OrderService } from "../orders/order.service";
 import type { CatalogRepository, ConversationRepository, OrderRepository, PaymentIntentRepository, PropertyRepository, ResourceRepository, TenantRepository } from "../ports";
-import type { SuiteRepository } from "../suite/types";
+import type { PaymentMethod, SuiteRepository } from "../suite/types";
 import { TOKENS } from "../tokens";
-import { amount, buildReport, csv, type FinancialReport, type Lookup, METHOD_LABEL, moneyOf, type PeriodData, type ReportTotals, salesOf, totalsFor } from "./report";
+import { amount, buildReport, csv, type FinancialReport, type Lookup, METHOD_LABEL, moneyOf, type PeriodData, type ReportTotals, type Sale, salesOf, totalsFor } from "./report";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** The longest period one report covers. */
@@ -149,6 +149,32 @@ export class ReportsService {
     return { from: fromDate, to: toDate, tenants: rows };
   }
 
+  /** Every payment and refund of the period, newest first, with who it was from: the Payments screen. */
+  async payments(tenantId: string, opts: { from?: string; to?: string; branchId?: string } = {}): Promise<PaymentsView> {
+    const tenant = await this.tenant(tenantId);
+    const { fromDate, toDate } = this.period(tenant, opts.from, opts.to);
+    const bounds = this.bounds(tenant, fromDate, toDate);
+    const [look, data] = await Promise.all([this.lookup(tenant, true), this.load(tenantId, bounds, fromDate, toDate, opts.branchId)]);
+    const { sales } = salesOf(data, look, moneyOf(data, bounds.from, bounds.to).paid);
+    const lines = paymentLines(data, bounds, sales).reverse();
+    const people = await this.conversations.findCustomersByIds([...new Set(lines.flatMap((l) => (l.customerId ? [l.customerId] : [])))]);
+    const names = new Map(people.map((c) => [c.id, c.name || (c.waId ? `+${c.waId}` : "")]));
+    const received = lines.filter((l) => l.kind === "payment");
+    const refunds = lines.filter((l) => l.kind === "refund");
+    const sum = (rows: PaymentLine[]) => rows.reduce((n, l) => n + l.amountMinor, 0);
+    return {
+      from: fromDate,
+      to: toDate,
+      timezone: tenant.timezone || "Asia/Dubai",
+      currency: look.currency,
+      receivedMinor: sum(received),
+      refundedMinor: sum(refunds),
+      count: received.length,
+      refundCount: refunds.length,
+      payments: lines.map((l) => ({ id: l.id, at: l.at.toISOString(), kind: l.kind, ref: l.ref, orderId: l.orderId, customerName: l.customerId ? names.get(l.customerId) || undefined : undefined, method: l.method, amountMinor: l.amountMinor, reference: l.reference, note: l.note, createdBy: l.createdBy })),
+    };
+  }
+
   /** A spreadsheet of the period for the accountant: every sale, every payment and refund, or every expense. */
   async export(tenantId: string, kind: "sales" | "payments" | "expenses", opts: { from?: string; to?: string; branchId?: string } = {}): Promise<{ filename: string; body: string }> {
     const tenant = await this.tenant(tenantId);
@@ -165,23 +191,8 @@ export class ReportsService {
 
     const { sales } = salesOf(data, look, moneyOf(data, bounds.from, bounds.to).paid);
     if (kind === "payments") {
-      const refs = new Map(sales.map((s) => [s.key, s.ref]));
-      const lines: Array<{ at: Date; row: Array<string | number | undefined> }> = [];
-      const online = new Set(data.ledger.filter((p) => p.orderId && p.method === "online" && p.kind === "payment").map((p) => p.orderId));
-      for (const p of data.ledger) {
-        const at = new Date(p.createdAt);
-        if (at < bounds.from || at >= bounds.to) continue;
-        const key = p.orderId ? `o:${p.orderId}` : p.passId ? `p:${p.passId}` : `c:${p.classBookingId}`;
-        lines.push({ at, row: [localDateKey(at, tz), time(at), p.kind === "refund" ? "Refund" : "Payment", refs.get(key) ?? (p.orderId ? "Order" : p.passId ? "Pass" : "Class"), METHOD_LABEL[p.method] ?? p.method, amount(p.kind === "refund" ? -p.amountMinor : p.amountMinor), p.reference, p.note, p.createdBy] });
-      }
-      for (const i of data.intents) {
-        if (online.has(i.orderId) || !i.paidAt) continue;
-        const at = new Date(i.paidAt);
-        if (at < bounds.from || at >= bounds.to) continue;
-        lines.push({ at, row: [localDateKey(at, tz), time(at), "Payment", refs.get(`o:${i.orderId}`) ?? "Order", "Online", amount(i.amountMinor), i.providerRef, undefined, undefined] });
-      }
-      lines.sort((a, b) => a.at.getTime() - b.at.getTime());
-      return { filename, body: csv(["Date", "Time", "Kind", "For", "Method", `Amount (${look.currency})`, "Reference", "Note", "Recorded by"], lines.map((l) => l.row)) };
+      const lines = paymentLines(data, bounds, sales);
+      return { filename, body: csv(["Date", "Time", "Kind", "For", "Method", `Amount (${look.currency})`, "Reference", "Note", "Recorded by"], lines.map((l) => [localDateKey(l.at, tz), time(l.at), l.kind === "refund" ? "Refund" : "Payment", l.ref, METHOD_LABEL[l.method] ?? l.method, amount(l.kind === "refund" ? -l.amountMinor : l.amountMinor), l.reference, l.note, l.createdBy])) };
     }
 
     const people = await this.conversations.findCustomersByIds([...new Set(sales.map((s) => s.customerId))]);
@@ -196,4 +207,58 @@ export class ReportsService {
       ),
     };
   }
+}
+
+interface PaymentLine {
+  id: string;
+  at: Date;
+  kind: "payment" | "refund";
+  /** "#42", "Pass" or "Class". */
+  ref: string;
+  orderId?: string;
+  customerId?: string;
+  method: PaymentMethod;
+  amountMinor: number;
+  reference?: string;
+  note?: string;
+  createdBy?: string;
+}
+
+export interface PaymentsView {
+  from: string;
+  to: string;
+  timezone: string;
+  currency: string;
+  receivedMinor: number;
+  refundedMinor: number;
+  count: number;
+  refundCount: number;
+  payments: Array<Omit<PaymentLine, "at" | "customerId"> & { at: string; customerName?: string }>;
+}
+
+/** The money that moved in the period, oldest first: what the desk wrote down, and online checkouts that went through without a desk entry. */
+function paymentLines(data: PeriodData, bounds: { from: Date; to: Date }, sales: Sale[]): PaymentLine[] {
+  const bySale = new Map(sales.map((s) => [s.key, s]));
+  const orders = new Map(data.orders.map((o) => [o.id, o]));
+  const lines: PaymentLine[] = [];
+  const online = new Set(data.ledger.filter((p) => p.orderId && p.method === "online" && p.kind === "payment").map((p) => p.orderId));
+  // Money for an order that was later cancelled is still money that moved: its number and customer come from the order itself.
+  const who = (key: string, orderId?: string) => {
+    const sale = bySale.get(key);
+    const order = orderId ? orders.get(orderId) : undefined;
+    return { ref: sale?.ref ?? (order ? `#${order.number}` : key.startsWith("p:") ? "Pass" : key.startsWith("c:") ? "Class" : "Order"), customerId: sale?.customerId ?? order?.customerId };
+  };
+  for (const p of data.ledger) {
+    const at = new Date(p.createdAt);
+    if (at < bounds.from || at >= bounds.to) continue;
+    const key = p.orderId ? `o:${p.orderId}` : p.passId ? `p:${p.passId}` : `c:${p.classBookingId}`;
+    lines.push({ id: p.id, at, kind: p.kind, ...who(key, p.orderId), orderId: p.orderId, method: p.method, amountMinor: p.amountMinor, reference: p.reference, note: p.note, createdBy: p.createdBy });
+  }
+  for (const i of data.intents) {
+    if (online.has(i.orderId) || !i.paidAt) continue;
+    const at = new Date(i.paidAt);
+    if (at < bounds.from || at >= bounds.to) continue;
+    lines.push({ id: `intent:${i.id}`, at, kind: "payment", ...who(`o:${i.orderId}`, i.orderId), orderId: i.orderId, method: "online", amountMinor: i.amountMinor, reference: i.providerRef });
+  }
+  return lines.sort((a, b) => a.at.getTime() - b.at.getTime());
 }

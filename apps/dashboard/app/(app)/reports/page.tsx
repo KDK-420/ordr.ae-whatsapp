@@ -1,7 +1,6 @@
-import { Reports } from "@/components/reports";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Reports" };
-
+/** Reports moved into Financials; old links and bookmarks still land in the right place. */
 export default function ReportsPage() {
-  return <Reports />;
+  redirect("/financials");
 }

@@ -52,6 +52,27 @@ body {
 }
 
 /*
+ * Chart colours: one fixed order, never cycled. Each has its own step for the dark theme, checked
+ * against the card behind it (lightness, colour-blind separation, contrast).
+ */
+:root {
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+  --chart-5: #ee7fac;
+  --chart-6: #008a17;
+}
+html.dark {
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --chart-3: #00a888;
+  --chart-4: #d28e05;
+  --chart-5: #e24d8b;
+  --chart-6: #0aac23;
+}
+
+/*
  * Dark theme (merchant dashboard). Tailwind colours are CSS variables, so the dark theme remaps each
  * scale (light shades become dark and the reverse) and sets white, which cards and inputs use, to a
  * slate lighter than the columns and page behind them. Slate keeps its mid greys readable (text-slate-400

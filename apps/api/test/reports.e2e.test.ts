@@ -171,6 +171,13 @@ describe("money records and financial reports", () => {
     expect((await get(`/merchant/reports/export?kind=expenses&from=${from}&to=${to}`).expect(200)).text).toContain("Rent,Landlord,,105.00,5.00,100.00");
     await get("/merchant/reports/export?kind=everything").expect(400);
 
+    // The Payments screen: the same money, newest first, with who it was from.
+    const view = (await get(`/merchant/reports/payments?from=${from}&to=${to}`).expect(200)).body;
+    expect(view).toMatchObject({ from, to, currency: "AED", receivedMinor: 70000, refundedMinor: 0, count: 2, refundCount: 0 });
+    expect(view.payments.map((p: { kind: string; ref: string; method: string; amountMinor: number }) => [p.kind, p.ref, p.method, p.amountMinor])).toEqual([["payment", "#1", "card", 20000], ["payment", "Pass", "transfer", 50000]]);
+    expect(view.payments[0].customerName).toBeTruthy();
+    await get("/merchant/reports/payments?from=yesterday").expect(400);
+
     await request(server()).delete(`/merchant/money/expenses/${salary.id}`).set(auth).expect(204);
     await request(server()).delete(`/merchant/money/expenses/${salary.id}`).set(auth).expect(404);
   });
