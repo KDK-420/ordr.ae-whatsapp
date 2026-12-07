@@ -36,6 +36,47 @@ interface TemplateListResponse {
   paging?: { next?: string };
 }
 
+/** A business phone number as Meta sees it. Every field is as Meta reports it, in capitals ("CONNECTED", "APPROVED"). */
+export interface PhoneNumberInfo {
+  /** "CONNECTED" once the number is registered and can send and receive; "PENDING" before that. */
+  status?: string;
+  displayPhone?: string;
+  /** The display name on the number. `nameStatus` says whether Meta approved it. */
+  verifiedName?: string;
+  nameStatus?: string;
+  /** A name change waiting for Meta's review, and where that review stands. */
+  newDisplayName?: string;
+  newNameStatus?: string;
+  /** "VERIFIED" once the code sent to the SIM was entered. */
+  codeVerificationStatus?: string;
+  qualityRating?: string;
+}
+
+/** What customers see when they open the business in WhatsApp. */
+export interface BusinessProfile {
+  about?: string;
+  address?: string;
+  description?: string;
+  email?: string;
+  websites?: string[];
+  vertical?: string;
+  pictureUrl?: string;
+}
+
+export type BusinessProfilePatch = Omit<BusinessProfile, "pictureUrl"> & {
+  /** From `uploadProfilePicture`. */
+  pictureHandle?: string;
+};
+
+interface RequestOptions {
+  /** Meta's upload endpoint wants "OAuth" where everything else takes "Bearer". */
+  auth?: "Bearer" | "OAuth";
+  headers?: Record<string, string>;
+  /** Bytes sent as they are, in place of a JSON body. */
+  raw?: Uint8Array;
+  timeoutMs?: number;
+}
+
 /** Minimal Meta WhatsApp Cloud API client. One instance serves every tenant; tokens travel with each call. */
 export class CloudApiClient implements MessageSender {
   private readonly baseUrl: string;
@@ -132,18 +173,113 @@ export class CloudApiClient implements MessageSender {
     return out;
   }
 
+  /** How the number stands with Meta: registered or not, its display name and that name's review, its quality. */
+  async numberInfo(phoneNumberId: string, accessToken: string): Promise<PhoneNumberInfo> {
+    const fields = "status,display_phone_number,verified_name,name_status,new_display_name,new_name_status,code_verification_status,quality_rating";
+    const r = await this.request<{
+      status?: string;
+      display_phone_number?: string;
+      verified_name?: string;
+      name_status?: string;
+      new_display_name?: string;
+      new_name_status?: string;
+      code_verification_status?: string;
+      quality_rating?: string;
+    }>("GET", `${encodeURIComponent(phoneNumberId)}?fields=${fields}`, accessToken);
+    return {
+      status: r.status,
+      displayPhone: r.display_phone_number,
+      verifiedName: r.verified_name,
+      nameStatus: r.name_status,
+      newDisplayName: r.new_display_name,
+      newNameStatus: r.new_name_status,
+      codeVerificationStatus: r.code_verification_status,
+      qualityRating: r.quality_rating,
+    };
+  }
+
+  /** Sends the verification code to the SIM by SMS or a voice call. Meta refuses when the number is already verified. */
+  async requestCode(phoneNumberId: string, accessToken: string, method: "SMS" | "VOICE", language = "en_US"): Promise<void> {
+    await this.request("POST", `${encodeURIComponent(phoneNumberId)}/request_code?code_method=${method}&language=${encodeURIComponent(language)}`, accessToken);
+  }
+
+  async verifyCode(phoneNumberId: string, accessToken: string, code: string): Promise<void> {
+    await this.request("POST", `${encodeURIComponent(phoneNumberId)}/verify_code`, accessToken, { code });
+  }
+
+  /**
+   * Connects a verified number to the Cloud API. The six-digit PIN becomes the number's two-step
+   * verification PIN, or must match the one it already has. Also what applies an approved display
+   * name. Meta allows ten tries per number in 72 hours.
+   */
+  async registerNumber(phoneNumberId: string, accessToken: string, pin: string): Promise<void> {
+    await this.request("POST", `${encodeURIComponent(phoneNumberId)}/register`, accessToken, { messaging_product: "whatsapp", pin });
+  }
+
+  /** Asks Meta to review a new display name. Once approved, the number is registered again to show it. */
+  async setDisplayName(phoneNumberId: string, accessToken: string, name: string): Promise<void> {
+    await this.request("POST", `${encodeURIComponent(phoneNumberId)}?new_display_name=${encodeURIComponent(name)}`, accessToken);
+  }
+
+  async businessProfile(phoneNumberId: string, accessToken: string): Promise<BusinessProfile> {
+    const fields = "about,address,description,email,profile_picture_url,websites,vertical";
+    const r = await this.request<{ data?: Array<{ about?: string; address?: string; description?: string; email?: string; profile_picture_url?: string; websites?: string[]; vertical?: string }> }>(
+      "GET",
+      `${encodeURIComponent(phoneNumberId)}/whatsapp_business_profile?fields=${fields}`,
+      accessToken,
+    );
+    const p = r.data?.[0] ?? {};
+    return { about: p.about, address: p.address, description: p.description, email: p.email, websites: p.websites, vertical: p.vertical, pictureUrl: p.profile_picture_url };
+  }
+
+  /** Changes only the fields given. */
+  async updateBusinessProfile(phoneNumberId: string, accessToken: string, patch: BusinessProfilePatch): Promise<void> {
+    const { pictureHandle, ...rest } = patch;
+    await this.request("POST", `${encodeURIComponent(phoneNumberId)}/whatsapp_business_profile`, accessToken, {
+      messaging_product: "whatsapp",
+      ...rest,
+      ...(pictureHandle ? { profile_picture_handle: pictureHandle } : {}),
+    });
+  }
+
+  /** The Meta app a token belongs to: uploads are made under the app, not the number. */
+  async appId(accessToken: string): Promise<string> {
+    try {
+      const app = await this.request<{ id?: string }>("GET", "app?fields=id", accessToken);
+      if (app.id) return app.id;
+    } catch {
+      // Some tokens cannot read /app: ask what the token itself says.
+    }
+    const info = await this.request<{ data?: { app_id?: string } }>("GET", `debug_token?input_token=${encodeURIComponent(accessToken)}`, accessToken);
+    if (!info.data?.app_id) throw new CloudApiError(200, undefined, undefined, "Meta did not say which app this token belongs to");
+    return info.data.app_id;
+  }
+
+  /**
+   * Uploads a JPEG or PNG through Meta's resumable upload and returns its handle, which
+   * `updateBusinessProfile` then sets as the profile picture.
+   */
+  async uploadProfilePicture(appId: string, accessToken: string, file: { data: Uint8Array; mimeType: string }): Promise<string> {
+    const name = file.mimeType === "image/png" ? "profile.png" : "profile.jpg";
+    const session = await this.request<{ id?: string }>("POST", `${encodeURIComponent(appId)}/uploads?file_name=${name}&file_length=${file.data.byteLength}&file_type=${encodeURIComponent(file.mimeType)}`, accessToken);
+    if (!session.id) throw new CloudApiError(200, undefined, undefined, "Meta did not open an upload");
+    const done = await this.request<{ h?: string }>("POST", session.id, accessToken, undefined, { auth: "OAuth", headers: { file_offset: "0", "content-type": "application/octet-stream" }, raw: file.data, timeoutMs: Math.max(this.timeoutMs, 60_000) });
+    if (!done.h) throw new CloudApiError(200, undefined, undefined, "Meta did not return the uploaded picture");
+    return done.h;
+  }
+
   private post<T>(phoneNumberId: string, accessToken: string, body: unknown): Promise<T> {
     return this.request<T>("POST", `${phoneNumberId}/messages`, accessToken, body);
   }
 
-  private async request<T>(method: "GET" | "POST", path: string, accessToken: string, body?: unknown): Promise<T> {
+  private async request<T>(method: "GET" | "POST", path: string, accessToken: string, body?: unknown, opts: RequestOptions = {}): Promise<T> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? this.timeoutMs);
     try {
       const res = await this.fetchImpl(`${this.baseUrl}/${path}`, {
         method,
-        headers: { "content-type": "application/json", authorization: `Bearer ${accessToken}` },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        headers: { "content-type": "application/json", authorization: `${opts.auth ?? "Bearer"} ${accessToken}`, ...opts.headers },
+        body: opts.raw ?? (body === undefined ? undefined : JSON.stringify(body)),
         signal: controller.signal,
       });
       const json = (await res.json().catch(() => ({}))) as {

@@ -361,6 +361,22 @@ export const addPooledNumber = (input: { phoneNumberId: string; wabaId: string; 
 export const assignPooledNumber = (id: string, tenantId: string) => call<PooledNumber>(`/merchant/admin/numbers/${encodeURIComponent(id)}/assign`, { method: "POST", body: JSON.stringify({ tenantId }) });
 export const releasePooledNumber = (id: string) => call<PooledNumber>(`/merchant/admin/numbers/${encodeURIComponent(id)}/release`, { method: "POST" });
 
+/** A pool number as Meta sees it. Values are Meta's own, in capitals ("CONNECTED", "APPROVED"). */
+export interface NumberSetup {
+  number: { status?: string; displayPhone?: string; verifiedName?: string; nameStatus?: string; newDisplayName?: string; newNameStatus?: string; codeVerificationStatus?: string; qualityRating?: string };
+  /** Null when Meta would not show it, which is usual before the number is registered. */
+  profile: { about?: string; address?: string; description?: string; email?: string; websites?: string[]; vertical?: string; pictureUrl?: string } | null;
+}
+export type NumberProfileInput = { about?: string; description?: string; address?: string; email?: string; websites?: string[] };
+const numberSetup = <T>(id: string, path = "", body?: unknown) => call<T>(`/merchant/admin/numbers/${encodeURIComponent(id)}/whatsapp${path}`, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) });
+export const getNumberSetup = (id: string) => numberSetup<NumberSetup>(id);
+export const requestNumberCode = (id: string, method: "SMS" | "VOICE") => numberSetup<void>(id, "/request-code", { method });
+export const verifyNumberCode = (id: string, code: string) => numberSetup<NumberSetup>(id, "/verify-code", { code });
+export const registerNumber = (id: string, pin: string) => numberSetup<NumberSetup>(id, "/register", { pin });
+export const setNumberDisplayName = (id: string, name: string) => numberSetup<NumberSetup>(id, "/display-name", { name });
+export const updateNumberProfile = (id: string, input: NumberProfileInput) => numberSetup<NumberSetup>(id, "/profile", input);
+export const setNumberPicture = (id: string, dataUrl: string) => numberSetup<NumberSetup>(id, "/picture", { dataUrl });
+
 export interface DemoCustomer {
   waId: string;
   name: string;
