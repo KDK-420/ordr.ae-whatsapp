@@ -52,7 +52,7 @@ async function main(): Promise<void> {
     // One line, so a caller can show the outcome as it is.
     process.stdout.write(`${lines.join(" ")}\n`);
   } finally {
-    await app.close();
+    await Promise.race([app.close(), new Promise((done) => setTimeout(done, 5000))]);
   }
 }
 
@@ -94,7 +94,10 @@ async function addTeam(staffing: StaffingService, tenantId: string, team: Person
   return [added.length ? `Team: added ${added.join(", ")}.` : "", kept.length ? `Already on the team: ${kept.join(", ")}.` : ""].filter(Boolean).join(" ");
 }
 
-main().catch((err) => {
-  process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
-  process.exit(1);
-});
+// Ends the process itself once the work is done: on the server, open connections (Redis, queues) would otherwise keep it alive.
+main()
+  .then(() => process.exit(0))
+  .catch((err) => {
+    process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
+    process.exit(1);
+  });
