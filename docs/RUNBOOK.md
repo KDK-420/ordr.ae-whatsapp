@@ -79,7 +79,10 @@ session of a weekly timetable, with limited places.
   Participants). On the Calendar a class is a dashed block on its coach's column reading
   "Class · 4 of 12 booked"; it opens that session's list (`/classes?session=<scheduleId>@<date>`).
   The Calendar's header counts both: "2 bookings · 6 class places". A class with no coach on the
-  calendar is drawn in the last column.
+  calendar is drawn in the last column. The Calendar has two views, Day and Month: the month
+  lists each day's bookings (and "3 classes" for a day with group classes); a day opens the day
+  view and a booking opens its details. The view is remembered per device, and an events
+  business starts on the month.
 - **Did the assistant really book it?** The assistant writes its own confirmation, so check what
   it did, not what it said. Every reply records the tools it ran (`AgentRun.tools`); for the ones
   that change something (hold, confirm, book a class place, cancel, hand over) the outcome is
