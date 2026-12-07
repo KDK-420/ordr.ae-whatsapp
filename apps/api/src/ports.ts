@@ -2,6 +2,7 @@ import type { Category, Channel, Customer, DomainEvent, Offering, OfferingType, 
 import type { LocalizedText, Resource, WeeklyHours } from "@ordr/domain";
 import type { PaymentStatus as OrderPaymentStatus } from "@ordr/domain";
 import type { Blueprint, SessionState } from "@ordr/flow-schema";
+import type { BusinessProfile, BusinessProfilePatch, PhoneNumberInfo } from "@ordr/whatsapp";
 
 export interface TenantContext {
   tenant: Tenant;
@@ -729,6 +730,19 @@ export interface RemoteTemplate {
 export interface TemplateApi {
   createTemplate(wabaId: string, accessToken: string, definition: TemplateDefinition): Promise<RemoteTemplate>;
   listTemplates(wabaId: string, accessToken: string): Promise<RemoteTemplate[]>;
+}
+
+/** The part of Meta's management API that gets a phone number ready: verification, registration, display name and profile. */
+export interface NumberSetupApi {
+  numberInfo(phoneNumberId: string, accessToken: string): Promise<PhoneNumberInfo>;
+  requestCode(phoneNumberId: string, accessToken: string, method: "SMS" | "VOICE", language?: string): Promise<void>;
+  verifyCode(phoneNumberId: string, accessToken: string, code: string): Promise<void>;
+  registerNumber(phoneNumberId: string, accessToken: string, pin: string): Promise<void>;
+  setDisplayName(phoneNumberId: string, accessToken: string, name: string): Promise<void>;
+  businessProfile(phoneNumberId: string, accessToken: string): Promise<BusinessProfile>;
+  updateBusinessProfile(phoneNumberId: string, accessToken: string, patch: BusinessProfilePatch): Promise<void>;
+  appId(accessToken: string): Promise<string>;
+  uploadProfilePicture(appId: string, accessToken: string, file: { data: Uint8Array; mimeType: string }): Promise<string>;
 }
 
 export interface OutboxRecord extends DomainEvent {

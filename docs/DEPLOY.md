@@ -110,6 +110,18 @@ seconds the first time.
    brand. Note its Phone number ID; the WABA ID and the system-user token are the same for
    every number on the account.
 2. Dashboard › Admin › Number pool › Add: display number, Phone number ID, WABA ID, token.
+   Then **WhatsApp setup** on that number, which talks to Meta with the saved token:
+   - *Verify the SIM* if Meta shows it as not verified (code by SMS or call).
+   - *Register with Meta* with a 6-digit PIN. This is what moves the number from "Pending" to
+     "Connected"; Meta has no button for it, only this API call. Keep the PIN: it becomes the
+     number's two-step PIN and is needed again. We do not store it.
+   - *Display name*: sends a new name for Meta's review. After approval, register again with the
+     same PIN to show it (within 14 days).
+   - *Profile and picture*: about, description, address, email, website, and a JPEG or PNG
+     picture (needs a registered number).
+   Meta's refusals are shown as Meta words them ("Meta said: ..."). API:
+   `GET /merchant/admin/numbers/:id/whatsapp`, and `POST .../whatsapp/request-code`,
+   `verify-code`, `register`, `display-name`, `profile`, `picture` (platform admins only).
 3. Admin › New merchant: name, vertical, owner name and email, pick the number, keep "load the
    demo catalog" ticked for a first demo. Copy the one-time password shown and send it to the
    owner privately.

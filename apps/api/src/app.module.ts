@@ -6,6 +6,7 @@ import { demoDataFor } from "./actions/demo";
 import { createActionRegistry } from "./actions";
 import { AdminController } from "./admin/admin.controller";
 import { AdminService } from "./admin/admin.service";
+import { NumberSetupService } from "./admin/number-setup.service";
 import { type ConversationAgent, NoopAgent } from "./ai/agent";
 import { AnthropicAgent } from "./ai/anthropic.agent";
 import { AnthropicAssistant } from "./ai/anthropic.assistant";
@@ -51,6 +52,7 @@ import { WebChatService } from "./webchat/webchat.service";
 import { InMemoryMediaRepository, InMemoryPropertyRepository, InMemoryStayRepository } from "./adapters/memory-stays";
 import { PrismaMediaRepository, PrismaPropertyRepository, PrismaStayRepository } from "./adapters/prisma-stays";
 import { OutboxEventBus, PrismaOutboxStore } from "./adapters/outbox";
+import { FakeNumberSetupApi } from "./adapters/number-setup";
 import { FakeTemplateApi, InMemoryTemplateRepository, PrismaTemplateRepository } from "./adapters/templates";
 import { PrismaCatalogRepository, PrismaOrderRepository, PrismaResourceRepository } from "./adapters/prisma-catalog";
 import {
@@ -135,6 +137,7 @@ import type {
   ResourceRepository,
   SessionStore,
   TemplateApi,
+  NumberSetupApi,
   TemplateRepository,
   TenantContext,
   TenantRepository,
@@ -171,6 +174,7 @@ export interface AppOptions {
     outbox: OutboxStore;
     templates: TemplateRepository;
     templateApi: TemplateApi;
+    numberSetupApi: NumberSetupApi;
     resources: ResourceRepository;
     assistant: Assistant;
     agent: ConversationAgent;
@@ -281,6 +285,7 @@ export class AppModule {
       TemplateService,
       InboxService,
       AdminService,
+      NumberSetupService,
       SimulatorService,
       AssistantService,
       {
@@ -328,6 +333,10 @@ export class AppModule {
           logger.log(sender.enabled ? "web push on: dashboard devices can subscribe to handoff alerts" : "WEB_PUSH_PUBLIC_KEY/WEB_PUSH_PRIVATE_KEY not set: push notifications off");
           return sender;
         },
+      },
+      {
+        provide: TOKENS.NumberSetupApi,
+        useFactory: () => overrides.numberSetupApi ?? (config.WHATSAPP_SENDER === "meta" && transport instanceof CloudApiClient ? transport : new FakeNumberSetupApi()),
       },
       {
         provide: TOKENS.TemplateApi,

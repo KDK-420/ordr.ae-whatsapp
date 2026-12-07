@@ -15,6 +15,7 @@ export const TOKENS = {
   OutboxStore: Symbol("OutboxStore"),
   TemplateRepository: Symbol("TemplateRepository"),
   TemplateApi: Symbol("TemplateApi"),
+  NumberSetupApi: Symbol("NumberSetupApi"),
   ResourceRepository: Symbol("ResourceRepository"),
   Assistant: Symbol("Assistant"),
   Agent: Symbol("Agent"),

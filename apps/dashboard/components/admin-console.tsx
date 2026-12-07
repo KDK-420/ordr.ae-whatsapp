@@ -9,9 +9,11 @@ import {
   createTenant,
   type CreateTenantResult,
   getAdminOverview,
+  type PooledNumber,
   releasePooledNumber,
   resetTenantOwnerPassword,
 } from "@/lib/api";
+import { NumberSetupPanel } from "./admin/number-setup";
 import { AdminSales } from "./admin-sales";
 import type { SuiteModule } from "@/lib/suite";
 import { ALL_MODULES, ModulePicker, SwatchPicker, TenantSuiteDrawer } from "./admin-suite";
@@ -22,6 +24,7 @@ export function AdminConsole() {
   const [data, setData] = useState<AdminOverview | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [settingUp, setSettingUp] = useState<PooledNumber | null>(null);
   const [reveal, setReveal] = useState<{ title: string; email: string; password: string } | null>(null);
   const [creating, setCreating] = useState(false);
   const [suiteOf, setSuiteOf] = useState<{ id: string; name: string; slug: string } | null>(null);
@@ -154,7 +157,7 @@ export function AdminConsole() {
       <section>
         <h2 className="mb-2 font-semibold">Number pool</h2>
         <p className="mb-3 text-sm text-slate-600">
-          Add each number after verifying it in Meta's WhatsApp Manager (SMS or call to the SIM). The values are on the number's API setup page; the token is a system user token with messaging and management permissions.
+          Add each number from Meta's WhatsApp Manager: the values are on the number's API setup page, and the token is a system user token with messaging and management permissions. Then open WhatsApp setup on the number to verify the SIM, register it with Meta, and set its display name, profile and picture.
         </p>
         <AddNumberForm
           onAdded={async () => {
@@ -180,6 +183,9 @@ export function AdminConsole() {
                   <td className="px-4 py-3 font-mono text-xs text-slate-500">{n.phoneNumberId}</td>
                   <td className="px-4 py-3">{n.tenantId ? tenantName(n.tenantId) || n.tenantId : <span className="text-slate-400">free</span>}</td>
                   <td className="px-4 py-3 text-end">
+                    <button type="button" onClick={() => setSettingUp(n)} className="mb-2 rounded-md border border-slate-300 px-2 py-1 text-xs hover:border-slate-400">
+                      WhatsApp setup
+                    </button>
                     <AssignControls
                       numberId={n.id}
                       assigned={n.tenantId}
@@ -206,6 +212,7 @@ export function AdminConsole() {
 
       <AdminSales />
 
+      {settingUp ? <NumberSetupPanel number={settingUp} onClose={() => setSettingUp(null)} /> : null}
       {creating && data ? (
         <NewTenantDrawer
           overview={data}

@@ -89,6 +89,32 @@ describe("platform admin: tenants and the number pool", () => {
     expect(wrong.status).toBe(400);
     expect(wrong.body.message).toBe("displayPhone: enter the number with its country code, like +971 50 123 4567");
 
+    // Getting the number ready on WhatsApp from Admin: verify the SIM, register, name, profile, picture.
+    const setup = (path: string, body: unknown = {}) => request(server()).post(`/merchant/admin/numbers/${added.body.id}/whatsapp/${path}`).set("authorization", auth).send(body as object);
+    const fresh = await request(server()).get(`/merchant/admin/numbers/${added.body.id}/whatsapp`).set("authorization", auth);
+    expect(fresh.status).toBe(200);
+    expect(fresh.body.number).toMatchObject({ status: "PENDING", codeVerificationStatus: "NOT_VERIFIED" });
+    expect(JSON.stringify(fresh.body)).not.toContain("EAAB");
+    const early = await setup("register", { pin: "212834" });
+    expect(early.status).toBe(400);
+    expect(early.body.message).toBe("Meta said: verify the number before registering it (code 100)");
+    expect((await setup("request-code", { method: "SMS" })).status).toBe(204);
+    expect((await setup("request-code", { method: "PIGEON" })).status).toBe(400);
+    expect((await setup("verify-code", { code: "000000" })).status).toBe(400);
+    expect((await setup("verify-code", { code: "123 456" })).body.number.codeVerificationStatus).toBe("VERIFIED");
+    expect((await setup("register", { pin: "12345" })).body.message).toBe("pin: must be 6 digits");
+    expect((await setup("register", { pin: "212834" })).body.number.status).toBe("CONNECTED");
+    expect((await setup("display-name", { name: "RAZAT Cafe" })).body.number).toMatchObject({ newDisplayName: "RAZAT Cafe", newNameStatus: "APPROVED" });
+    expect((await setup("register", { pin: "212834" })).body.number).toMatchObject({ verifiedName: "RAZAT Cafe" });
+    expect((await setup("profile", { about: "" })).status).toBe(400);
+    expect((await setup("profile", { websites: ["razat.example"] })).status).toBe(400);
+    expect((await setup("profile", { about: "Coffee for your event", websites: ["https://razat.example/"], email: "" })).body.profile).toMatchObject({ about: "Coffee for your event", websites: ["https://razat.example/"] });
+    expect((await setup("picture", { dataUrl: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" + "A".repeat(20) })).status).toBe(400);
+    const pictured = await setup("picture", { dataUrl: `data:image/png;base64,${Buffer.from("not really a png, but bytes").toString("base64")}` });
+    expect(pictured.status).toBe(200);
+    expect(pictured.body.profile.pictureUrl).toContain("picture_1");
+    expect((await request(server()).get("/merchant/admin/numbers/nope/whatsapp").set("authorization", auth)).status).toBe(404);
+
     const created = await request(server())
       .post("/merchant/admin/tenants")
       .set("authorization", auth)

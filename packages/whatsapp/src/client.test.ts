@@ -92,4 +92,52 @@ describe("CloudApiClient", () => {
     await expect(client.downloadMedia("m1", "tok", { maxBytes: 2 })).rejects.toMatchObject({ name: "MediaError", code: "too_large" });
     expect(calls).toHaveLength(1);
   });
+  it("reads how a number stands with Meta, verifies and registers it, and asks for a new display name", async () => {
+    const { impl, calls } = fakeFetch([
+      { body: { status: "PENDING", display_phone_number: "+971 50 111 1111", verified_name: "Lucky Shrub", name_status: "APPROVED", code_verification_status: "NOT_VERIFIED", quality_rating: "UNKNOWN", id: "123" } },
+      { body: { success: true } },
+      { body: { success: true } },
+      { body: { success: true } },
+      { body: { success: true } },
+    ]);
+    const client = new CloudApiClient({ fetchImpl: impl, graphVersion: "v23.0" });
+    expect(await client.numberInfo("123", "tok")).toEqual({ status: "PENDING", displayPhone: "+971 50 111 1111", verifiedName: "Lucky Shrub", nameStatus: "APPROVED", newDisplayName: undefined, newNameStatus: undefined, codeVerificationStatus: "NOT_VERIFIED", qualityRating: "UNKNOWN" });
+    expect(calls[0]!.url).toContain("/123?fields=status,display_phone_number,verified_name,name_status,new_display_name,new_name_status");
+    await client.requestCode("123", "tok", "SMS");
+    expect(calls[1]!.url).toBe("https://graph.facebook.com/v23.0/123/request_code?code_method=SMS&language=en_US");
+    await client.verifyCode("123", "tok", "123456");
+    expect(calls[2]!.url).toBe("https://graph.facebook.com/v23.0/123/verify_code");
+    expect(JSON.parse(calls[2]!.init.body as string)).toEqual({ code: "123456" });
+    await client.registerNumber("123", "tok", "212834");
+    expect(calls[3]!.url).toBe("https://graph.facebook.com/v23.0/123/register");
+    expect(JSON.parse(calls[3]!.init.body as string)).toEqual({ messaging_product: "whatsapp", pin: "212834" });
+    await client.setDisplayName("123", "tok", "RAZAT Cafe & Events");
+    expect(calls[4]!.url).toBe("https://graph.facebook.com/v23.0/123?new_display_name=RAZAT%20Cafe%20%26%20Events");
+    expect(calls[4]!.init.method).toBe("POST");
+  });
+
+  it("reads and changes the business profile, and uploads a profile picture under the token's app", async () => {
+    const { impl, calls } = fakeFetch([
+      { body: { data: [{ about: "Coffee for your event", profile_picture_url: "https://pps.example/p.jpg", websites: ["https://razat.example/"], messaging_product: "whatsapp" }] } },
+      { body: { success: true } },
+      { status: 400, body: { error: { message: "Unsupported get request", code: 100 } } },
+      { body: { data: { app_id: "999", is_valid: true } } },
+      { body: { id: "upload:abc?sig=xyz" } },
+      { body: { h: "2:c2FtcGxl" } },
+    ]);
+    const client = new CloudApiClient({ fetchImpl: impl, graphVersion: "v23.0" });
+    expect(await client.businessProfile("123", "tok")).toMatchObject({ about: "Coffee for your event", pictureUrl: "https://pps.example/p.jpg", websites: ["https://razat.example/"] });
+    await client.updateBusinessProfile("123", "tok", { about: "Open daily", pictureHandle: "2:c2FtcGxl" });
+    expect(calls[1]!.url).toBe("https://graph.facebook.com/v23.0/123/whatsapp_business_profile");
+    expect(JSON.parse(calls[1]!.init.body as string)).toEqual({ messaging_product: "whatsapp", about: "Open daily", profile_picture_handle: "2:c2FtcGxl" });
+    // /app is refused for this token, so the token itself is asked.
+    expect(await client.appId("tok")).toBe("999");
+    expect(calls[3]!.url).toBe("https://graph.facebook.com/v23.0/debug_token?input_token=tok");
+    const bytes = new Uint8Array([1, 2, 3, 4]);
+    expect(await client.uploadProfilePicture("999", "tok", { data: bytes, mimeType: "image/png" })).toBe("2:c2FtcGxl");
+    expect(calls[4]!.url).toBe("https://graph.facebook.com/v23.0/999/uploads?file_name=profile.png&file_length=4&file_type=image%2Fpng");
+    expect(calls[5]!.url).toBe("https://graph.facebook.com/v23.0/upload:abc?sig=xyz");
+    expect(calls[5]!.init.headers).toMatchObject({ authorization: "OAuth tok", file_offset: "0" });
+    expect(calls[5]!.init.body).toBe(bytes);
+  });
 });

@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, Post, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, PayloadTooLargeException, Post, UseGuards } from "@nestjs/common";
 import { blueprints } from "@ordr/blueprints";
 import { z } from "zod";
 import { DEMO_SETS } from "../actions/demo";
@@ -6,6 +6,8 @@ import { SUITE_MODULES, SWATCHES } from "../suite/types";
 import { AuthGuard, CurrentUser } from "../auth/auth.guard";
 import type { AuthUser } from "../auth/auth.service";
 import { AdminError, AdminService } from "./admin.service";
+import { NumberSetupService } from "./number-setup.service";
+import { IMAGE_TYPES, MAX_IMAGE_BYTES } from "../media/media.controller";
 import { displayPhoneInput } from "../phone-input";
 
 const CreateTenantSchema = z.object({
@@ -36,6 +38,28 @@ const AddNumberSchema = z.object({
 
 const AssignSchema = z.object({ tenantId: z.string().min(1) });
 
+/** Meta's own limits for the profile customers see in WhatsApp. An empty text clears a field, except "about", which Meta does not allow empty. */
+const PROFILE_VERTICALS = ["ALCOHOL", "APPAREL", "AUTO", "BEAUTY", "EDU", "ENTERTAIN", "EVENT_PLAN", "FINANCE", "GOVT", "GROCERY", "HEALTH", "HOTEL", "NONPROFIT", "ONLINE_GAMBLING", "OTC_DRUGS", "OTHER", "PHYSICAL_GAMBLING", "PROF_SERVICES", "RESTAURANT", "RETAIL", "TRAVEL"] as const;
+const ProfileSchema = z
+  .object({
+    about: z.string().trim().min(1, "cannot be empty").max(139),
+    description: z.string().trim().max(512),
+    address: z.string().trim().max(256),
+    email: z.union([z.string().trim().email().max(128), z.literal("")]),
+    websites: z.array(z.string().trim().url().max(256).regex(/^https?:\/\//i, "must start with http:// or https://")).max(2),
+    vertical: z.union([z.enum(PROFILE_VERTICALS), z.literal("")]),
+  })
+  .partial()
+  .refine((p) => Object.keys(p).length > 0, "nothing to change");
+const RegisterSchema = z.object({ pin: z.string().regex(/^\d{6}$/, "must be 6 digits") });
+const RequestCodeSchema = z.object({ method: z.enum(["SMS", "VOICE"]), language: z.enum(["en_US", "ar"]).default("en_US") });
+const VerifyCodeSchema = z.object({ code: z.string().transform((s) => s.replace(/[\s-]/g, "")).refine((s) => /^\d{4,8}$/.test(s), "enter the code from the SMS or call") });
+const DisplayNameSchema = z.object({ name: z.string().trim().min(3, "at least 3 characters").max(100) });
+const PictureSchema = z.object({
+  /** data:image/jpeg;base64,... as a browser's FileReader produces it. */
+  dataUrl: z.string().min(30).max(Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 64),
+});
+
 function requirePlatformAdmin(user: AuthUser): void {
   if (!user.platformAdmin) throw new ForbiddenException("platform admins only");
 }
@@ -59,7 +83,10 @@ function parse<T>(schema: z.ZodType<T>, body: unknown): T {
 @Controller("merchant/admin")
 @UseGuards(AuthGuard)
 export class AdminController {
-  constructor(@Inject(AdminService) private readonly admin: AdminService) {}
+  constructor(
+    @Inject(AdminService) private readonly admin: AdminService,
+    @Inject(NumberSetupService) private readonly setup: NumberSetupService,
+  ) {}
 
   @Get("overview")
   async overview(@CurrentUser() user: AuthUser) {
@@ -111,6 +138,63 @@ export class AdminController {
   release(@CurrentUser() user: AuthUser, @Param("id") id: string) {
     requirePlatformAdmin(user);
     return this.admin.releaseNumber(id).then(publicNumber).catch(rethrow);
+  }
+
+  /** How the number stands with Meta right now, and the profile customers see. */
+  @Get("numbers/:id/whatsapp")
+  whatsapp(@CurrentUser() user: AuthUser, @Param("id") id: string) {
+    requirePlatformAdmin(user);
+    return this.setup.overview(id).catch(rethrow);
+  }
+
+  @Post("numbers/:id/whatsapp/request-code")
+  @HttpCode(204)
+  async requestCode(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
+    requirePlatformAdmin(user);
+    const { method, language } = parse(RequestCodeSchema, body);
+    await this.setup.requestCode(id, method, language).catch(rethrow);
+  }
+
+  @Post("numbers/:id/whatsapp/verify-code")
+  @HttpCode(200)
+  verifyCode(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
+    requirePlatformAdmin(user);
+    return this.setup.verifyCode(id, parse(VerifyCodeSchema, body).code).catch(rethrow);
+  }
+
+  @Post("numbers/:id/whatsapp/register")
+  @HttpCode(200)
+  register(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
+    requirePlatformAdmin(user);
+    return this.setup.register(id, parse(RegisterSchema, body).pin).catch(rethrow);
+  }
+
+  @Post("numbers/:id/whatsapp/display-name")
+  @HttpCode(200)
+  displayName(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
+    requirePlatformAdmin(user);
+    return this.setup.setDisplayName(id, parse(DisplayNameSchema, body).name).catch(rethrow);
+  }
+
+  @Post("numbers/:id/whatsapp/profile")
+  @HttpCode(200)
+  profile(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
+    requirePlatformAdmin(user);
+    return this.setup.updateProfile(id, parse(ProfileSchema, body)).catch(rethrow);
+  }
+
+  @Post("numbers/:id/whatsapp/picture")
+  @HttpCode(200)
+  picture(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
+    requirePlatformAdmin(user);
+    const m = /^data:([a-z0-9.+/-]+);base64,(.+)$/is.exec(parse(PictureSchema, body).dataUrl);
+    if (!m) throw new BadRequestException("dataUrl must be a base64 data: URL");
+    const mimeType = m[1]!.toLowerCase();
+    if (!IMAGE_TYPES.has(mimeType)) throw new BadRequestException("only JPEG and PNG images are accepted");
+    const data = Buffer.from(m[2]!, "base64");
+    if (data.byteLength === 0) throw new BadRequestException("empty image");
+    if (data.byteLength > MAX_IMAGE_BYTES) throw new PayloadTooLargeException("images must be 5 MB or smaller");
+    return this.setup.setPicture(id, { data, mimeType }).catch(rethrow);
   }
 }
 
