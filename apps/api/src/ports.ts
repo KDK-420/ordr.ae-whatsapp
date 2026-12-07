@@ -715,6 +715,8 @@ export interface TemplateDefinition {
   body: string;
   /** Example values for the placeholders, which Meta requires when the body has variables. */
   examples: string[];
+  /** Answer buttons under the message, at most three, each up to 25 characters. */
+  buttons?: string[];
 }
 
 export interface RemoteTemplate {

@@ -1,3 +1,4 @@
+import { getBlueprint } from "@ordr/blueprints";
 import { describe, expect, it } from "vitest";
 import { InMemoryTenantRepository } from "../adapters/memory";
 import { FakeTemplateApi, InMemoryTemplateRepository } from "../adapters/templates";
@@ -5,12 +6,12 @@ import { seedTenantFromConfig } from "../app.module";
 import { loadConfig } from "../config";
 import { TemplateService } from "./template.service";
 
-function setup() {
-  const config = loadConfig({ META_APP_SECRET: "s", META_VERIFY_TOKEN: "v", STORAGE: "memory" });
+function setup(blueprintId?: string) {
+  const config = loadConfig({ META_APP_SECRET: "s", META_VERIFY_TOKEN: "v", STORAGE: "memory", ...(blueprintId ? { SEED_BLUEPRINT_ID: blueprintId } : {}) });
   const seed = seedTenantFromConfig(config);
   const repo = new InMemoryTemplateRepository();
   const api = new FakeTemplateApi();
-  const service = new TemplateService(repo, api, new InMemoryTenantRepository([seed]));
+  const service = new TemplateService(repo, api, new InMemoryTenantRepository([seed]), blueprintId ? { get: getBlueprint } : undefined);
   return { service, repo, api, tenantId: seed.tenant.id, wabaId: seed.channel.wabaId };
 }
 
@@ -73,5 +74,56 @@ describe("TemplateService", () => {
         components: [{ type: "body", parameters: [{ type: "text", text: "7" }, { type: "text", text: "جاهز" }, { type: "text", text: "AED 12.00" }] }],
       },
     });
+  });
+
+  it("uses a template the WhatsApp account already has instead of sending it again", async () => {
+    const { service, api, tenantId, wabaId } = setup();
+    // Another business on the same account sent this one in earlier.
+    await api.createTemplate(wabaId, "tok", { name: "ordr_order_status", language: "en", category: "UTILITY", body: "x", examples: [] });
+    const sent = await service.submitDefaults(tenantId, ["en"]);
+    expect(api.created.filter((c) => c.definition.name === "ordr_order_status")).toHaveLength(1);
+    expect(sent.find((t) => t.name === "ordr_order_status")).toMatchObject({ status: "approved", metaId: "fake_1" });
+    expect(api.created).toHaveLength(4);
+  });
+
+  it("gives the team invitation Yes and No buttons, and a tap carries the answer", async () => {
+    const { service, api, tenantId } = setup("events");
+    const { templates, error } = await service.ensure(tenantId);
+    expect(error).toBeUndefined();
+    expect(templates.map((t) => t.name)).toContain("ordr_staff_invite");
+    expect(api.created.find((c) => c.definition.name === "ordr_staff_invite" && c.definition.language === "en")!.definition.buttons).toEqual(["Yes, accept", "No, decline"]);
+    expect(api.created.find((c) => c.definition.name === "ordr_staff_update")!.definition.buttons).toBeUndefined();
+
+    const invite = (await service.approved(tenantId, "staff_invite", "en"))!;
+    const message = service.render(invite, { tenant: "Demo", number: 42, when: "Sun 20 Dec", place: "Marina Hall", times: "18:00 to 23:00", role: "Barista" }, ["staff:yes:a1", "staff:no:a1"]) as { template: { components: Array<Record<string, unknown>> } };
+    expect(message.template.components.slice(1)).toEqual([
+      { type: "button", sub_type: "quick_reply", index: "0", parameters: [{ type: "payload", payload: "staff:yes:a1" }] },
+      { type: "button", sub_type: "quick_reply", index: "1", parameters: [{ type: "payload", payload: "staff:no:a1" }] },
+    ]);
+  });
+
+  it("sends the templates on its own and follows Meta's review, without anyone pressing a button", async () => {
+    const { service, api, repo, tenantId } = setup();
+    const at = (minutes: number) => new Date(Date.UTC(2026, 11, 7, 8, minutes));
+    api.statusForNew = "PENDING";
+    expect(await service.tick(at(0))).toBe(1);
+    expect(repo.rows.length).toBeGreaterThan(0);
+    expect(repo.rows.every((r) => r.tenantId === tenantId && r.status === "pending")).toBe(true);
+    const created = api.created.length;
+
+    // Under review: not asked again every minute.
+    expect(await service.tick(at(1))).toBe(0);
+    api.statusForNew = "APPROVED";
+    expect(await service.tick(at(6))).toBe(1);
+    expect(repo.rows.every((r) => r.status === "approved")).toBe(true);
+    expect(api.created).toHaveLength(created);
+
+    // Everything approved: nothing left to do.
+    expect(await service.tick(at(600))).toBe(0);
+  });
+
+  it("says so when the business has no WhatsApp number", async () => {
+    const { service } = setup();
+    expect(await service.ensure("nobody")).toEqual({ templates: [], error: "no WhatsApp number is connected yet" });
   });
 });

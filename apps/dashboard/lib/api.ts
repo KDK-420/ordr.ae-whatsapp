@@ -342,6 +342,8 @@ export interface AdminOverview {
     tenant: { id: string; name: string; slug: string; blueprintId: string; defaultLanguage: string; timezone: string; settings?: Record<string, unknown> };
     channel: { id: string; phoneNumberId: string; displayPhone: string } | null;
     owners: Array<{ id: string; email: string; name: string }>;
+    /** Where the WhatsApp templates stand with Meta. */
+    templates?: { approved: number; waiting: number; refused: number };
   }>;
   numbers: PooledNumber[];
   verticals: Array<{ id: string; name: string; languages: string[] }>;
@@ -360,6 +362,16 @@ export const addPooledNumber = (input: { phoneNumberId: string; wabaId: string; 
   call<PooledNumber>("/merchant/admin/numbers", { method: "POST", body: JSON.stringify(input) });
 export const assignPooledNumber = (id: string, tenantId: string) => call<PooledNumber>(`/merchant/admin/numbers/${encodeURIComponent(id)}/assign`, { method: "POST", body: JSON.stringify({ tenantId }) });
 export const releasePooledNumber = (id: string) => call<PooledNumber>(`/merchant/admin/numbers/${encodeURIComponent(id)}/release`, { method: "POST" });
+
+/** A merchant's WhatsApp templates and where each stands with Meta. */
+export interface TenantTemplates {
+  connected: boolean;
+  templates: Array<{ name: string; language: string; purpose: string; body: string; status: string; rejectedReason?: string; updatedAt: string }>;
+  /** Why nothing could be sent, when that is the case. */
+  error?: string;
+}
+export const getTenantTemplates = (tenantId: string) => call<TenantTemplates>(`/merchant/admin/tenants/${encodeURIComponent(tenantId)}/templates`);
+export const sendTenantTemplates = (tenantId: string) => call<TenantTemplates>(`/merchant/admin/tenants/${encodeURIComponent(tenantId)}/templates`, { method: "POST" });
 
 /** A pool number as Meta sees it. Values are Meta's own, in capitals ("CONNECTED", "APPROVED"). */
 export interface NumberSetup {

@@ -64,6 +64,7 @@ interface Recipient {
 
 interface Notice {
   body: string;
+  /** Answer buttons. The same ids come back from a tap on the template's buttons outside the 24 hour window. */
   buttons?: Array<{ id: string; title: string }>;
   template: { purpose: string; values: Record<string, string | number> };
 }
@@ -635,7 +636,7 @@ export class StaffingService implements OnModuleInit {
           this.logger.warn(`tenant ${tenant.id}: +${phone} is outside the 24h window and no approved "${notice.template.purpose}" template exists; message not sent`);
           return { ok: false, error: "they have not written to this number in the last 24 hours and the WhatsApp template is not approved yet" };
         }
-        message = this.templates.render(tpl, notice.template.values);
+        message = this.templates.render(tpl, notice.template.values, notice.buttons?.map((b) => b.id));
       }
       const { providerMessageId } = await this.sender.send({ phoneNumberId: ctx.channel.phoneNumberId, accessToken: ctx.channel.accessToken, to: phone }, message);
       await this.keep(tenant, ctx.channel.id, phone, to.name, message, providerMessageId);

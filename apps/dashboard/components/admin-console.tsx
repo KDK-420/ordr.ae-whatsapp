@@ -14,17 +14,25 @@ import {
   resetTenantOwnerPassword,
 } from "@/lib/api";
 import { NumberSetupPanel } from "./admin/number-setup";
+import { TemplatesPanel } from "./admin/templates";
 import { AdminSales } from "./admin-sales";
 import type { SuiteModule } from "@/lib/suite";
 import { ALL_MODULES, ModulePicker, SwatchPicker, TenantSuiteDrawer } from "./admin-suite";
 
 const inputCls = "w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand";
 
+/** The merchant's WhatsApp templates in a few words: how many Meta approved, is reviewing, refused. */
+function templateSummary(c: { approved: number; waiting: number; refused: number } | undefined, hasNumber: boolean): string {
+  const parts = [c?.approved ? `${c.approved} approved` : "", c?.waiting ? `${c.waiting} waiting` : "", c?.refused ? `${c.refused} refused` : ""].filter(Boolean);
+  return parts.length ? parts.join(" · ") : hasNumber ? "not sent yet" : "no number";
+}
+
 export function AdminConsole() {
   const [data, setData] = useState<AdminOverview | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [settingUp, setSettingUp] = useState<PooledNumber | null>(null);
+  const [templatesOf, setTemplatesOf] = useState<{ id: string; name: string } | null>(null);
   const [reveal, setReveal] = useState<{ title: string; email: string; password: string } | null>(null);
   const [creating, setCreating] = useState(false);
   const [suiteOf, setSuiteOf] = useState<{ id: string; name: string; slug: string } | null>(null);
@@ -97,6 +105,7 @@ export function AdminConsole() {
                 <th className="px-4 py-2">Vertical</th>
                 <th className="px-4 py-2">WhatsApp number</th>
                 <th className="px-4 py-2">Owners</th>
+                <th className="px-4 py-2">Templates</th>
                 <th className="px-4 py-2"></th>
               </tr>
             </thead>
@@ -139,12 +148,17 @@ export function AdminConsole() {
                       </div>
                     ))}
                   </td>
+                  <td className="px-4 py-3 text-xs">
+                    <button type="button" onClick={() => setTemplatesOf(t.tenant)} className="text-start text-slate-600 underline hover:text-slate-900">
+                      {templateSummary(t.templates, !!t.channel)}
+                    </button>
+                  </td>
                   <td className="px-4 py-3 text-end text-xs text-slate-400">{t.tenant.timezone}</td>
                 </tr>
               ))}
               {data && data.tenants.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
+                  <td colSpan={6} className="px-4 py-6 text-center text-slate-400">
                     No merchants yet
                   </td>
                 </tr>
@@ -213,6 +227,7 @@ export function AdminConsole() {
       <AdminSales />
 
       {settingUp ? <NumberSetupPanel number={settingUp} onClose={() => setSettingUp(null)} /> : null}
+      {templatesOf ? <TemplatesPanel tenant={templatesOf} onClose={() => setTemplatesOf(null)} onChanged={refresh} /> : null}
       {creating && data ? (
         <NewTenantDrawer
           overview={data}

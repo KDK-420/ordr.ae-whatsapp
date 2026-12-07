@@ -142,11 +142,13 @@ export class CloudApiClient implements MessageSender {
   async createTemplate(
     wabaId: string,
     accessToken: string,
-    definition: { name: string; language: string; category: string; body: string; examples: string[] },
+    definition: { name: string; language: string; category: string; body: string; examples: string[]; buttons?: string[] },
   ): Promise<TemplateSummary> {
     const components: Array<Record<string, unknown>> = [
       { type: "BODY", text: definition.body, ...(definition.examples.length ? { example: { body_text: [definition.examples] } } : {}) },
     ];
+    // Answer buttons under the message. A tap comes back as a "button" message carrying the payload set when sending.
+    if (definition.buttons?.length) components.push({ type: "BUTTONS", buttons: definition.buttons.map((text) => ({ type: "QUICK_REPLY", text })) });
     const res = await this.request<{ id: string; status: string; category?: string }>("POST", `${wabaId}/message_templates`, accessToken, {
       name: definition.name,
       language: definition.language,

@@ -9,17 +9,39 @@ import { ClassFullError, type ClassRepository, type ClassSchedule, occurrences }
 import { temporaryPassword } from "../merchant/users.controller";
 import { MoneyService } from "../money/money.service";
 import { OrderService } from "../orders/order.service";
-import type { BlueprintRegistry, CatalogRepository, ChannelInput, ConversationRepository, NumberPoolRepository, PooledNumber, PropertyRepository, ResourceRepository, TenantRepository, UserRecord, UserRepository } from "../ports";
+import type { BlueprintRegistry, CatalogRepository, MessageTemplateRecord, ChannelInput, ConversationRepository, NumberPoolRepository, PooledNumber, PropertyRepository, ResourceRepository, TenantRepository, UserRecord, UserRepository } from "../ports";
 import { type InventoryRepository, SUITE_MODULES, type SuiteModule, type SuiteRepository, type SwatchId } from "../suite/types";
 import { EventService } from "../staffing/event.service";
 import { StaffingService } from "../staffing/staffing.service";
 import type { StaffingRepository } from "../staffing/types";
+import { TemplateService } from "../templates/template.service";
 import { TOKENS } from "../tokens";
 
 export interface TenantOverview {
   tenant: Tenant;
   channel: { id: string; phoneNumberId: string; displayPhone: string } | null;
   owners: Array<{ id: string; email: string; name: string }>;
+  /** Where the WhatsApp templates stand with Meta: approved, waiting for review, refused. */
+  templates: { approved: number; waiting: number; refused: number };
+}
+
+/** One WhatsApp template of a merchant, as the operator sees it. */
+export interface TemplateLine {
+  name: string;
+  language: string;
+  purpose: string;
+  body: string;
+  status: string;
+  rejectedReason?: string;
+  updatedAt: string;
+}
+
+export interface TenantTemplates {
+  /** Whether the merchant has a WhatsApp number; without one nothing can be sent to Meta. */
+  connected: boolean;
+  templates: TemplateLine[];
+  /** Why the last send to Meta did nothing at all. */
+  error?: string;
 }
 
 export interface CreateTenantRequest {
@@ -59,6 +81,8 @@ export class AdminError extends Error {
   }
 }
 
+const templateLine = (t: MessageTemplateRecord): TemplateLine => ({ name: t.name, language: t.language, purpose: t.purpose, body: t.body, status: t.status, ...(t.rejectedReason ? { rejectedReason: t.rejectedReason } : {}), updatedAt: t.updatedAt });
+
 /** Platform operations: create merchants and hand them WhatsApp numbers from the pool. */
 @Injectable()
 export class AdminService {
@@ -81,16 +105,21 @@ export class AdminService {
     @Optional() @Inject(StaffingService) private readonly staffing?: StaffingService,
     @Optional() @Inject(MoneyService) private readonly money?: MoneyService,
     @Optional() @Inject(OrderService) private readonly orders?: OrderService,
+    @Optional() @Inject(TemplateService) private readonly templates?: TemplateService,
   ) {}
 
   async listTenants(): Promise<TenantOverview[]> {
     const rows = await this.tenants.list();
     return Promise.all(
-      rows.map(async ({ tenant, channel }) => ({
-        tenant,
-        channel: channel ? { id: channel.id, phoneNumberId: channel.phoneNumberId, displayPhone: channel.displayPhone } : null,
-        owners: (await this.users.listByTenant(tenant.id)).filter((u) => u.role === "owner" && u.isActive).map((u) => ({ id: u.id, email: u.email, name: u.name })),
-      })),
+      rows.map(async ({ tenant, channel }) => {
+        const statuses = ((await this.templates?.list(tenant.id)) ?? []).map((t) => t.status);
+        return {
+          tenant,
+          channel: channel ? { id: channel.id, phoneNumberId: channel.phoneNumberId, displayPhone: channel.displayPhone } : null,
+          owners: (await this.users.listByTenant(tenant.id)).filter((u) => u.role === "owner" && u.isActive).map((u) => ({ id: u.id, email: u.email, name: u.name })),
+          templates: { approved: statuses.filter((s) => s === "approved").length, waiting: statuses.filter((s) => s === "pending").length, refused: statuses.filter((s) => s !== "approved" && s !== "pending" && s !== "draft").length },
+        };
+      }),
     );
   }
 
@@ -151,9 +180,27 @@ export class AdminService {
     return (await this.numbers.setTenant(number.id, null))!;
   }
 
+  /** The merchant's WhatsApp templates and where each stands with Meta. */
+  async templatesOf(tenantId: string): Promise<TenantTemplates> {
+    if (!(await this.tenants.findById(tenantId))) throw new AdminError("not_found", "tenant not found");
+    const connected = !!(await this.tenants.findContextById(tenantId));
+    return { connected, templates: ((await this.templates?.list(tenantId)) ?? []).map(templateLine) };
+  }
+
+  /** Sends Meta the templates it does not have yet for this merchant and reads back the review status of all of them. */
+  async sendTemplates(tenantId: string): Promise<TenantTemplates> {
+    if (!(await this.tenants.findById(tenantId))) throw new AdminError("not_found", "tenant not found");
+    const connected = !!(await this.tenants.findContextById(tenantId));
+    if (!connected || !this.templates) return { ...(await this.templatesOf(tenantId)), error: "This merchant has no WhatsApp number yet. Assign one first." };
+    const result = await this.templates.ensure(tenantId);
+    return { connected, templates: result.templates.map(templateLine), ...(result.error ? { error: result.error } : {}) };
+  }
+
   private async attach(number: PooledNumber, tenantId: string): Promise<Channel> {
     const channel = await this.tenants.attachChannel(tenantId, { phoneNumberId: number.phoneNumberId, wabaId: number.wabaId, displayPhone: number.displayPhone, accessToken: number.accessToken });
     await this.numbers.setTenant(number.id, tenantId);
+    // The templates go to Meta for review straight away, so nobody has to remember to send them. A refusal never undoes the assignment.
+    await this.templates?.ensure(tenantId);
     return channel;
   }
 

@@ -262,6 +262,24 @@ describe("events: requests, the team and the advance payment", () => {
     expect(body(last(IMRAN))).toContain("Driver");
   });
 
+  it("asks someone who has not written in with a template that has Yes and No buttons, and takes the tap as the answer", async () => {
+    const SAMI = "971501112233";
+    await post("/merchant/events/team", { name: "Sami Aziz", phone: SAMI, roles: ["barista"] }).expect(201);
+    await post("/merchant/templates/submit").expect(200);
+
+    const order = await ask("pkg_30", "2026-12-20", "18:00");
+    const invite = last(SAMI) as unknown as { type: string; template: { name: string; components: Array<{ type: string; index?: string; parameters: Array<{ payload?: string }> }> } };
+    expect(invite).toMatchObject({ type: "template", template: { name: "ordr_staff_invite" } });
+    const sami = (await view(order.id)).event.staffing.assignments.find((a) => a.staffPhone === SAMI)!;
+    expect(sami.sendError).toBeFalsy();
+    const taps = invite.template.components.filter((c) => c.type === "button").map((c) => c.parameters[0]!.payload);
+    expect(taps).toEqual([`staff:yes:${sami.id}`, `staff:no:${sami.id}`]);
+
+    await inbound(fixtures.templateButtonWebhook(taps[0]!, "Yes, accept", from(SAMI, "Sami")));
+    expect(await statusOf(order.id, SAMI)).toBe("accepted");
+    expect(body(last(SAMI))).toContain(`You are confirmed for #${order.number}`);
+  });
+
   it("tells the team when an event is confirmed late, moved or called off", async () => {
     const order = await ask("pkg_30", "2026-12-20", "18:00");
     await inbound(fixtures.textMessageWebhook("yes", from(KHALID)));

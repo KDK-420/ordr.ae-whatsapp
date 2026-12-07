@@ -126,7 +126,14 @@ seconds the first time.
    demo catalog" ticked for a first demo. Copy the one-time password shown and send it to the
    owner privately.
 4. The owner signs in at https://app.ordr.ae/login, edits the catalog and team, and customers
-   can message the number right away. Templates: Settings › WhatsApp templates › Submit once.
+   can message the number right away.
+5. WhatsApp templates need no step: they are sent to Meta when the number is assigned, and the
+   worker sends what is missing and checks the review every few minutes. Admin › Merchants shows
+   where they stand ("6 approved · 2 waiting"); click it to see each template, Meta's reason
+   when one is refused, and "Send to Meta and check now" (`GET` and `POST
+   /merchant/admin/tenants/:id/templates`). Numbers of one WhatsApp Business Account share its
+   templates, so a template Meta already has is used as it stands and not sent again. The token
+   needs the `whatsapp_business_management` permission.
 
 The webhook below is registered once for the whole account; every number on it delivers to it.
 

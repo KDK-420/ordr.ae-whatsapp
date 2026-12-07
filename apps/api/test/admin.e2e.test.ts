@@ -156,6 +156,29 @@ describe("platform admin: tenants and the number pool", () => {
     expect(moved.body.tenantId).toBe("tenant_seed");
     expect((await request(server()).post("/merchant/admin/numbers/nope/assign").set("authorization", auth).send({ tenantId: "tenant_seed" })).status).toBe(404);
 
+    // A business that gets a number has its WhatsApp templates sent to Meta at once; nobody has to press anything.
+    const tpl = (tenantId: string) => request(server()).get(`/merchant/admin/tenants/${tenantId}/templates`).set("authorization", auth);
+    const seeded = await tpl("tenant_seed");
+    expect(seeded.status).toBe(200);
+    expect(seeded.body.connected).toBe(true);
+    expect(seeded.body.templates.map((t: { name: string }) => t.name)).toEqual(expect.arrayContaining(["ordr_order_status", "ordr_handoff_alert", "ordr_daily_summary"]));
+    expect(seeded.body.templates.every((t: { status: string }) => t.status === "approved")).toBe(true);
+    expect(JSON.stringify(seeded.body)).not.toContain("EAAB");
+    const counted = (await request(server()).get("/merchant/admin/overview").set("authorization", auth)).body.tenants.find((t: { tenant: { id: string } }) => t.tenant.id === "tenant_seed");
+    expect(counted.templates).toEqual({ approved: seeded.body.templates.length, waiting: 0, refused: 0 });
+    // The salon lost its number: its templates stay as they were, and nothing new can be sent for it.
+    const salon = await request(server()).post(`/merchant/admin/tenants/${created.body.tenant.id}/templates`).set("authorization", auth);
+    expect(salon.status).toBe(200);
+    expect(salon.body).toMatchObject({ connected: false, error: "This merchant has no WhatsApp number yet. Assign one first." });
+    expect(salon.body.templates.length).toBeGreaterThan(0);
+    // Sending again changes nothing that is already approved.
+    const again = await request(server()).post("/merchant/admin/tenants/tenant_seed/templates").set("authorization", auth);
+    expect(again.body.templates).toHaveLength(seeded.body.templates.length);
+    expect(again.body.error).toBeUndefined();
+    expect((await tpl("nope")).status).toBe(404);
+    expect((await request(server()).get("/merchant/admin/tenants/tenant_seed/templates").set("authorization", staff.auth)).status).toBe(403);
+    expect((await request(server()).post("/merchant/admin/tenants/tenant_seed/templates").set("authorization", staff.auth)).status).toBe(403);
+
     const reset = await request(server()).post(`/merchant/admin/tenants/${created.body.tenant.id}/owners/${created.body.owner.id}/reset-password`).set("authorization", auth);
     expect(reset.body).toMatchObject({ email: "owner@glow.test" });
     await login("owner@glow.test", reset.body.temporaryPassword);

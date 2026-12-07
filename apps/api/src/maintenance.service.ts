@@ -3,8 +3,9 @@ import { CommerceService } from "./commerce/commerce.service";
 import { DailySummaryService } from "./reports/daily-summary.service";
 import { SchedulingService } from "./scheduling/scheduling.service";
 import { StaffingService } from "./staffing/staffing.service";
+import { TemplateService } from "./templates/template.service";
 
-/** Periodic housekeeping: lapsed holds and unpaid checkouts release what they reserved, event invitations run out and the team is reminded. */
+/** Periodic housekeeping: lapsed holds and unpaid checkouts release what they reserved, event invitations run out and the team is reminded, WhatsApp templates go to Meta and their review is followed. */
 @Injectable()
 export class MaintenanceService {
   private readonly logger = new Logger(MaintenanceService.name);
@@ -15,6 +16,7 @@ export class MaintenanceService {
     @Inject(CommerceService) private readonly commerce: CommerceService,
     @Optional() @Inject(DailySummaryService) private readonly summaries?: DailySummaryService,
     @Optional() @Inject(StaffingService) private readonly staffing?: StaffingService,
+    @Optional() @Inject(TemplateService) private readonly templates?: TemplateService,
   ) {}
 
   start(intervalMs = 60_000): void {
@@ -48,6 +50,11 @@ export class MaintenanceService {
       if (team.expired || team.reminded) this.logger.log(`event team: ${team.expired} invitation(s) ran out, ${team.reminded} reminder(s) sent`);
     } catch (err) {
       this.logger.error(`event team housekeeping failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    try {
+      await this.templates?.tick(now);
+    } catch (err) {
+      this.logger.error(`WhatsApp templates housekeeping failed: ${err instanceof Error ? err.message : String(err)}`);
     }
     return out;
   }

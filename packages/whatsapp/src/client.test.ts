@@ -70,6 +70,17 @@ describe("CloudApiClient", () => {
     expect(calls[2]!.url).toContain("after=abc");
   });
 
+  it("adds answer buttons to a template when it has them", async () => {
+    const bodies: unknown[] = [];
+    const impl = (async (_url: string | URL | Request, init?: RequestInit) => {
+      bodies.push(JSON.parse(init!.body as string));
+      return new Response(JSON.stringify({ id: "t9", status: "PENDING" }), { status: 200, headers: { "content-type": "application/json" } });
+    }) as typeof fetch;
+    const client = new CloudApiClient({ fetchImpl: impl, graphVersion: "v23.0" });
+    await client.createTemplate("waba", "tok", { name: "ordr_staff_invite", language: "en", category: "UTILITY", body: "Event {{1}}. Tap Yes or No below to answer.", examples: ["42"], buttons: ["Yes, accept", "No, decline"] });
+    expect((bodies[0] as { components: unknown[] }).components[1]).toEqual({ type: "BUTTONS", buttons: [{ type: "QUICK_REPLY", text: "Yes, accept" }, { type: "QUICK_REPLY", text: "No, decline" }] });
+  });
+
   it("downloads media in two steps, both with the bearer token, and refuses files over the limit", async () => {
     const calls: Array<{ url: string; init: RequestInit }> = [];
     const impl = (async (url: string | URL | Request, init?: RequestInit) => {

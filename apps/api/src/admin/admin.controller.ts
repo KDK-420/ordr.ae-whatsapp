@@ -113,6 +113,21 @@ export class AdminController {
     return this.admin.resetOwnerPassword(tenantId, userId).catch(rethrow);
   }
 
+  /** The merchant's WhatsApp templates and their review status at Meta. */
+  @Get("tenants/:tenantId/templates")
+  templates(@CurrentUser() user: AuthUser, @Param("tenantId") tenantId: string) {
+    requirePlatformAdmin(user);
+    return this.admin.templatesOf(tenantId).catch(rethrow);
+  }
+
+  /** Sends Meta the templates it does not have yet and reads back the review status of all of them. */
+  @Post("tenants/:tenantId/templates")
+  @HttpCode(200)
+  sendTemplates(@CurrentUser() user: AuthUser, @Param("tenantId") tenantId: string) {
+    requirePlatformAdmin(user);
+    return this.admin.sendTemplates(tenantId).catch(rethrow);
+  }
+
   @Post("numbers")
   @HttpCode(201)
   addNumber(@CurrentUser() user: AuthUser, @Body() body: unknown) {

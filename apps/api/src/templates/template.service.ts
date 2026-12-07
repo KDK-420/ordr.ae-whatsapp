@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { type OutboundMessage, template as templateMessage } from "@ordr/whatsapp";
 import { normalizeStatus } from "../adapters/templates";
-import type { BlueprintRegistry, MessageTemplateRecord, TemplateApi, TemplateRepository, TenantRepository } from "../ports";
+import type { BlueprintRegistry, MessageTemplateRecord, RemoteTemplate, TemplateApi, TemplateRepository, TenantRepository } from "../ports";
 import { TOKENS } from "../tokens";
 
 export const ORDER_STATUS_PURPOSE = "order_status";
@@ -18,11 +18,17 @@ export const STAFF_INVITE_PURPOSE = "staff_invite";
 /** Anything else about an event for the team or the office: a reminder, a change, a place nobody could fill. */
 export const STAFF_UPDATE_PURPOSE = "staff_update";
 
+/** While Meta is reviewing, look again this often. */
+const REVIEW_CHECK_MS = 5 * 60_000;
+/** After Meta refused a submission (a token without the permission, say), try again this often. */
+const RETRY_MS = 60 * 60_000;
+
 /**
  * Templates tenants need. Bodies use Meta's positional placeholders. One with a `module` is only
  * for verticals that have that dashboard module, so a restaurant never submits class messages.
+ * `buttons` are answer buttons under the message, per language; a tap is read instead of typed words.
  */
-export const DEFAULT_TEMPLATES: Array<{ purpose: string; name: string; category: string; parameters: string[]; bodies: Record<string, string>; examples: string[]; module?: string }> = [
+export const DEFAULT_TEMPLATES: Array<{ purpose: string; name: string; category: string; parameters: string[]; bodies: Record<string, string>; examples: string[]; module?: string; buttons?: Record<string, string[]> }> = [
   {
     purpose: ORDER_STATUS_PURPOSE,
     name: "ordr_order_status",
@@ -74,7 +80,7 @@ export const DEFAULT_TEMPLATES: Array<{ purpose: string; name: string; category:
     category: "UTILITY",
     parameters: ["tenant", "date", "sales", "count", "collected", "unpaid"],
     bodies: {
-      en: "Here is the daily summary for {{1}} on {{2}}. Total sales were {{3}} from {{4}} sales. Money collected was {{5}} and the amount still unpaid is {{6}}. Open the Reports page in your dashboard for the full details.",
+      en: "Here is the daily summary for {{1}} on {{2}}. Total sales were {{3}} from {{4}} sales. Money collected was {{5}} and the amount still unpaid is {{6}}. Open the Financials page in your dashboard for the full details.",
       ar: "هذا هو الملخص اليومي لـ {{1}} بتاريخ {{2}}. إجمالي المبيعات {{3}} من {{4}} عملية بيع. المبلغ المحصّل {{5}} والمبلغ غير المدفوع حتى الآن {{6}}. افتح صفحة التقارير في لوحة التحكم لعرض التفاصيل الكاملة.",
     } as Record<string, string>,
     examples: ["Demo Salon", "Mon 7 Dec", "AED 1,250.00", "14", "AED 980.00", "AED 270.00"],
@@ -86,10 +92,11 @@ export const DEFAULT_TEMPLATES: Array<{ purpose: string; name: string; category:
     category: "UTILITY",
     parameters: ["tenant", "number", "when", "place", "times", "role"],
     bodies: {
-      en: "New assignment from {{1}}: event {{2}} on {{3}} at {{4}}. {{5}}. Your role: {{6}}. Reply YES {{2}} to accept or NO {{2}} to decline.",
-      ar: "مهمة جديدة من {{1}}: المناسبة {{2}} يوم {{3}} في {{4}}. {{5}}. دورك: {{6}}. أرسل نعم {{2}} للقبول أو لا {{2}} للاعتذار.",
+      en: "New assignment from {{1}}: event {{2}} on {{3}} at {{4}}. {{5}}. Your role: {{6}}. Tap Yes or No below to answer.",
+      ar: "مهمة جديدة من {{1}}: المناسبة {{2}} يوم {{3}} في {{4}}. {{5}}. دورك: {{6}}. اضغط نعم أو لا في الأسفل للرد.",
     } as Record<string, string>,
     examples: ["Demo Events", "42", "Sun 20 Dec", "Marina Hall, Dubai", "Report 17:00 · Service 18:00 to 23:00", "Barista"],
+    buttons: { en: ["Yes, accept", "No, decline"], ar: ["نعم، أقبل", "لا، أعتذر"] },
   },
   {
     purpose: STAFF_UPDATE_PURPOSE,
@@ -115,6 +122,8 @@ export class TemplateError extends Error {
 @Injectable()
 export class TemplateService {
   private readonly logger = new Logger(TemplateService.name);
+  /** When each tenant's templates were last sent to or checked with Meta by the housekeeping. */
+  private readonly triedAt = new Map<string, number>();
 
   constructor(
     @Inject(TOKENS.TemplateRepository) private readonly templates: TemplateRepository,
@@ -134,33 +143,97 @@ export class TemplateService {
     return this.templates.list(tenantId);
   }
 
-  /** Registers the default templates with Meta for every language the tenant's blueprint speaks. */
+  /** The languages the tenant's kind of business speaks. */
+  async languagesFor(tenantId: string): Promise<string[]> {
+    const tenant = await this.tenants.findById(tenantId);
+    if (!tenant) return [];
+    return this.blueprints?.get(tenant.blueprintId)?.languages ?? [tenant.defaultLanguage];
+  }
+
+  /**
+   * Registers the default templates with Meta in each language. Numbers of one WhatsApp Business
+   * Account share its templates, so one Meta already has (sent in for another business, or by
+   * hand) is not sent again: its review status is taken as it stands.
+   */
   async submitDefaults(tenantId: string, languages: string[]): Promise<MessageTemplateRecord[]> {
     const ctx = await this.tenants.findContextById(tenantId);
     if (!ctx) throw new TemplateError("tenant has no active WhatsApp channel");
-    const out: MessageTemplateRecord[] = [];
+    let remote: RemoteTemplate[] = [];
+    try {
+      remote = await this.api.listTemplates(ctx.channel.wabaId, ctx.channel.accessToken);
+    } catch (err) {
+      this.logger.warn(`could not read the templates Meta has for tenant ${tenantId}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    const ids: string[] = [];
     for (const def of await this.defaultsFor(tenantId)) {
       for (const language of languages) {
         const body = def.bodies[language];
         if (!body) continue;
         const record = await this.templates.upsert({ tenantId, name: def.name, language, category: def.category, purpose: def.purpose, body, parameters: def.parameters });
-        if (record.status === "approved" || record.status === "pending") {
-          out.push(record);
+        ids.push(record.id);
+        const known = remote.find((r) => r.name === def.name && r.language === language);
+        if (known) {
+          const status = normalizeStatus(known.status);
+          if (status !== record.status || (known.id && known.id !== record.metaId)) await this.templates.setStatus(record.id, status, { metaId: known.id, rejectedReason: known.rejectedReason });
           continue;
         }
+        if (record.status === "approved" || record.status === "pending") continue;
         try {
-          const remote = await this.api.createTemplate(ctx.channel.wabaId, ctx.channel.accessToken, { name: def.name, language, category: def.category, body, examples: def.examples });
-          await this.templates.setStatus(record.id, normalizeStatus(remote.status), { metaId: remote.id });
-          this.logger.log(`template ${def.name}/${language} submitted for tenant ${tenantId}: ${remote.status}`);
+          const created = await this.api.createTemplate(ctx.channel.wabaId, ctx.channel.accessToken, { name: def.name, language, category: def.category, body, examples: def.examples, buttons: def.buttons?.[language] });
+          await this.templates.setStatus(record.id, normalizeStatus(created.status), { metaId: created.id });
+          this.logger.log(`template ${def.name}/${language} submitted for tenant ${tenantId}: ${created.status}`);
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
           await this.templates.setStatus(record.id, "rejected", { rejectedReason: message });
           this.logger.warn(`template ${def.name}/${language} submission failed for tenant ${tenantId}: ${message}`);
         }
-        out.push(...(await this.templates.list(tenantId)).filter((t) => t.id === record.id));
       }
     }
-    return out;
+    const byId = new Map((await this.templates.list(tenantId)).map((t) => [t.id, t]));
+    return ids.flatMap((id) => byId.get(id) ?? []);
+  }
+
+  /**
+   * Sends Meta every default template it does not have yet and reads back where each one stands.
+   * Never throws: a business without a number, or a refusal by Meta, comes back as `error` or on
+   * the template itself.
+   */
+  async ensure(tenantId: string): Promise<{ templates: MessageTemplateRecord[]; error?: string }> {
+    try {
+      await this.submitDefaults(tenantId, await this.languagesFor(tenantId));
+      return { templates: await this.templates.list(tenantId) };
+    } catch (err) {
+      const error = err instanceof TemplateError ? "no WhatsApp number is connected yet" : err instanceof Error ? err.message : String(err);
+      if (!(err instanceof TemplateError)) this.logger.warn(`templates for tenant ${tenantId} could not be sent to Meta: ${error}`);
+      return { templates: await this.templates.list(tenantId).catch(() => []), error };
+    }
+  }
+
+  /**
+   * Housekeeping, so nobody has to press a button: a business with a number gets its templates
+   * sent to Meta, and one waiting for review learns the outcome. Returns how many were looked at.
+   */
+  async tick(now = new Date()): Promise<number> {
+    let looked = 0;
+    for (const { tenant, channel } of await this.tenants.list()) {
+      if (!channel || channel.provider === "web") continue;
+      const every = await this.dueEvery(tenant.id);
+      if (every === null || now.getTime() - (this.triedAt.get(tenant.id) ?? 0) < every) continue;
+      this.triedAt.set(tenant.id, now.getTime());
+      await this.ensure(tenant.id);
+      looked++;
+    }
+    return looked;
+  }
+
+  /** How often the housekeeping should look at this tenant's templates; null when all of them are settled. */
+  private async dueEvery(tenantId: string): Promise<number | null> {
+    const languages = await this.languagesFor(tenantId);
+    const status = new Map((await this.templates.list(tenantId)).map((t) => [`${t.name}/${t.language}`, t.status]));
+    const wanted = (await this.defaultsFor(tenantId)).flatMap((d) => languages.filter((l) => d.bodies[l]).map((l) => status.get(`${d.name}/${l}`) ?? "draft"));
+    if (wanted.includes("pending")) return REVIEW_CHECK_MS;
+    if (wanted.includes("draft") || wanted.includes("rejected")) return RETRY_MS;
+    return null;
   }
 
   /** Pulls the current review status of every known template from Meta. */
@@ -188,9 +261,15 @@ export class TemplateService {
     return null;
   }
 
-  /** Fills a template's positional parameters, in the order its `parameters` list names them. */
-  render(t: MessageTemplateRecord, values: Record<string, string | number>): OutboundMessage {
+  /**
+   * Fills a template's positional parameters, in the order its `parameters` list names them.
+   * `replies` are what the answer buttons send back when tapped, in the order of the buttons.
+   */
+  render(t: MessageTemplateRecord, values: Record<string, string | number>, replies: string[] = []): OutboundMessage {
     const parameters = t.parameters.map((key) => ({ type: "text", text: String(values[key] ?? "") }));
-    return templateMessage(t.name, t.language, parameters.length ? [{ type: "body", parameters }] : undefined);
+    const components: Array<Record<string, unknown>> = parameters.length ? [{ type: "body", parameters }] : [];
+    const labels = DEFAULT_TEMPLATES.find((d) => d.name === t.name)?.buttons?.[t.language] ?? [];
+    labels.forEach((label, index) => components.push({ type: "button", sub_type: "quick_reply", index: String(index), parameters: [{ type: "payload", payload: replies[index] ?? label }] }));
+    return templateMessage(t.name, t.language, components.length ? components : undefined);
   }
 }

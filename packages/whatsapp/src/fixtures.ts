@@ -58,6 +58,11 @@ export function buttonReplyWebhook(id: string, title: string, base: FixtureBase 
   } as RawMessage);
 }
 
+/** A tap on an answer button of a template message: Meta sends the payload set when the template was sent. */
+export function templateButtonWebhook(payload: string, text: string, base: FixtureBase = {}): WebhookPayload {
+  return envelope(base, { type: "button", button: { payload, text } } as RawMessage);
+}
+
 export function listReplyWebhook(id: string, title: string, base: FixtureBase = {}): WebhookPayload {
   return envelope(base, {
     type: "interactive",

@@ -122,7 +122,8 @@ session of a weekly timetable, with limited places.
 - **Messages.** Reminders one day and two hours before a class (`settings.reminderMinutes`),
   "a place freed up" and "this session is cancelled". Inside the 24 hour window they are plain
   text; outside it they need the approved templates `ordr_booking_reminder` and
-  `ordr_class_update`. Submit them once under Settings › WhatsApp templates. `ordr_class_update`
+  `ordr_class_update`. They are sent to Meta on their own once the business has a number (see
+  Settings › WhatsApp templates, or Admin › Merchants, for where they stand). `ordr_class_update`
   is only offered to businesses with the classes module.
 - **Coach time.** A coach who is teaching a class is not offered for a private lesson at that
   time, and the class shows on their Calendar column.
@@ -163,9 +164,12 @@ catering team, a photo booth. The first customer is RAZAT Cafe.
   again, put someone on an event by hand, record an answer taken by phone, or take someone off.
   Accepted people get a reminder the day before, and are told when an event moves or is cancelled.
 - **WhatsApp templates.** Outside the 24 hour window the team is reached with `ordr_staff_invite`
-  and `ordr_staff_update`. Both must be approved under Settings › WhatsApp templates before the
-  first real event; until then someone who has not written to the business number in the last
-  day is shown as "message did not go out" on the event, so the office calls them.
+  and `ordr_staff_update`. Both are sent to Meta on their own once the business has a number;
+  until Meta approves them someone who has not written to the business number in the last
+  day is shown as "message did not go out" on the event, so the office calls them. The
+  invitation has Yes and No buttons in both forms (plain message and template): a tap carries
+  the assignment, so the answer is recorded without the person typing anything. A typed "yes",
+  "no 42" or "نعم" still works.
 - **A demo.** Admin › New merchant › Events, with "Add an example team and sample event requests"
   ticked, gives six cup packages, two stations, eight example people and five requests at
   different stages. Example people and customers have numbers that start with 000: nothing is
