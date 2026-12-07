@@ -11,8 +11,9 @@ function setup(blueprintId?: string) {
   const seed = seedTenantFromConfig(config);
   const repo = new InMemoryTemplateRepository();
   const api = new FakeTemplateApi();
-  const service = new TemplateService(repo, api, new InMemoryTenantRepository([seed]), blueprintId ? { get: getBlueprint } : undefined);
-  return { service, repo, api, tenantId: seed.tenant.id, wabaId: seed.channel.wabaId };
+  const tenants = new InMemoryTenantRepository([seed]);
+  const service = new TemplateService(repo, api, tenants, blueprintId ? { get: getBlueprint } : undefined);
+  return { service, repo, api, tenants, tenantId: seed.tenant.id, wabaId: seed.channel.wabaId };
 }
 
 describe("TemplateService", () => {
@@ -120,6 +121,20 @@ describe("TemplateService", () => {
 
     // Everything approved: nothing left to do.
     expect(await service.tick(at(600))).toBe(0);
+  });
+
+  it("sends them for a business whose website chat is older than its WhatsApp number", async () => {
+    const { service, repo, tenants } = setup();
+    const cafe = await tenants.create({ name: "Cafe", slug: "cafe", blueprintId: "restaurant" });
+    await tenants.attachChannel(cafe.id, { provider: "web", phoneNumberId: "web_cafe", wabaId: "", displayPhone: "", accessToken: "" });
+    // Website chat only: nothing to send to Meta.
+    await service.tick(new Date(Date.UTC(2026, 11, 7, 8, 0)));
+    expect(repo.rows.some((r) => r.tenantId === cafe.id)).toBe(false);
+
+    await tenants.attachChannel(cafe.id, { phoneNumberId: "300000000000009", wabaId: "400000000000009", displayPhone: "+971 50 999 9999", accessToken: "tok" });
+    expect((await tenants.list()).find((t) => t.tenant.id === cafe.id)!.channel!.provider).toBe("web");
+    await service.tick(new Date(Date.UTC(2026, 11, 7, 8, 1)));
+    expect(repo.rows.filter((r) => r.tenantId === cafe.id && r.status === "approved").length).toBeGreaterThan(0);
   });
 
   it("says so when the business has no WhatsApp number", async () => {

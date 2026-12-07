@@ -215,8 +215,9 @@ export class TemplateService {
    */
   async tick(now = new Date()): Promise<number> {
     let looked = 0;
-    for (const { tenant, channel } of await this.tenants.list()) {
-      if (!channel || channel.provider === "web") continue;
+    for (const { tenant } of await this.tenants.list()) {
+      // Asked per tenant: the list gives a tenant's oldest channel, which is often the website chat and not its WhatsApp number.
+      if (!(await this.tenants.findContextById(tenant.id))) continue;
       const every = await this.dueEvery(tenant.id);
       if (every === null || now.getTime() - (this.triedAt.get(tenant.id) ?? 0) < every) continue;
       this.triedAt.set(tenant.id, now.getTime());
