@@ -135,6 +135,13 @@ session of a weekly timetable, with limited places.
   `cancel_class_booking`) or step by step from the menu (`book_class` flow; keyword "classes").
 - **Try it.** `SEED_BLUEPRINT_ID=academy` seeds a demo fencing academy, or pick "Academy classes
   and lessons" in Admin › New merchant. Staff screens are under **Classes** in the dashboard.
+- **Home.** A business with the classes module opens on **Home** after signing in
+  (`GET /merchant/home?period=day|week|month`, `apps/api/src/home`). The owner sees money in,
+  money out, what is left and who still owes (the same figures as Financials), the last six
+  months side by side, then the next seven days of classes, trial and private lessons, and a
+  "Needs attention" list: chats waiting for a person, passes used up, on their last session or
+  ending within 7 days, full classes with a waiting list, lessons still to confirm, and money
+  owed. Staff see everything except the money. The page refreshes every minute.
 - **Not built:** paying for a pass online, enrolling for a whole term in one step (each session
   is booked on its own), closing several dates at once, attendance and revenue reports, and a
   public timetable page.

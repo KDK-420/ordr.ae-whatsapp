@@ -14,6 +14,7 @@ const HUMAN_COUNT_POLL_MS = 15000;
 /** `module` hides the entry unless the tenant's blueprint lists that dashboard module; `admin` shows it to platform admins only; `owner` to the business's owners. */
 const NAV: Array<{ href: string; label: string; module?: string; admin?: boolean; suite?: boolean; owner?: boolean }> = [
   { href: "/r", label: "Apps", suite: true },
+  { href: "/home", label: "Home", module: "classes" },
   { href: "/orders", label: "Orders" },
   { href: "/calendar", label: "Calendar", module: "calendar" },
   { href: "/classes", label: "Classes", module: "classes" },

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
-import { ApiError, login } from "@/lib/api";
+import { ApiError, login, me } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -18,7 +18,9 @@ export default function LoginPage() {
     setError(null);
     try {
       await login(email, password);
-      router.replace("/orders");
+      // An academy opens on its Home page; everyone else on their orders.
+      const who = await me().catch(() => null);
+      router.replace(who?.tenant?.modules.includes("classes") ? "/home" : "/orders");
     } catch (err) {
       setError(err instanceof ApiError && err.status === 401 ? "Wrong email or password." : "Could not sign in. Please try again.");
       setBusy(false);

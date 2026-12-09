@@ -5,11 +5,13 @@
 import { AR_CATALOG } from "@/lib/ar-catalog";
 import { AR_CLASSES } from "@/lib/ar-classes";
 import { AR_EVENTS } from "@/lib/ar-events";
+import { AR_HOME } from "@/lib/ar-home";
 import { AR_INBOX } from "@/lib/ar-inbox";
 import { AR_REPORTS } from "@/lib/ar-reports";
 import { AR_SETTINGS } from "@/lib/ar-settings";
 
 export const AR: Record<string, string> = {
+  ...AR_HOME,
   ...AR_REPORTS,
   ...AR_CLASSES,
   ...AR_EVENTS,

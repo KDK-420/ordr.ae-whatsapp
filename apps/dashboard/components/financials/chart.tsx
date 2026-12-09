@@ -25,13 +25,13 @@ interface Bar {
 }
 
 /** A round number at or above `max` for the top of the axis: 1, 2 or 5 times a power of ten. */
-function niceTop(max: number): number {
+export function niceTop(max: number): number {
   if (max <= 0) return 1;
   const pow = 10 ** Math.floor(Math.log10(max));
   for (const m of [1, 2, 5, 10]) if (m * pow >= max) return m * pow;
   return 10 * pow;
 }
-const compact = (major: number): string => new Intl.NumberFormat(formatLocale(), { notation: major >= 10_000 ? "compact" : "standard", maximumFractionDigits: 1 }).format(major);
+export const compact = (major: number): string => new Intl.NumberFormat(formatLocale(), { notation: major >= 10_000 ? "compact" : "standard", maximumFractionDigits: 1 }).format(major);
 const utc = (date: string) => new Date(`${date}T12:00:00Z`);
 
 export function Swatch({ color }: { color: string }) {

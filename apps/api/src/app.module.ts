@@ -89,6 +89,8 @@ import { MerchantOrdersService } from "./merchant/merchant-orders.service";
 import { MoneyController } from "./money/money.controller";
 import { MoneyService } from "./money/money.service";
 import { DailySummaryService } from "./reports/daily-summary.service";
+import { HomeController } from "./home/home.controller";
+import { HomeService } from "./home/home.service";
 import { ReportsController } from "./reports/reports.controller";
 import { ReportsService } from "./reports/reports.service";
 import { MerchantOrdersController } from "./merchant/orders.controller";
@@ -281,6 +283,7 @@ export class AppModule {
       MerchantOrdersService,
       MoneyService,
       ReportsService,
+      HomeService,
       DailySummaryService,
       TemplateService,
       InboxService,
@@ -491,6 +494,7 @@ export class AppModule {
               MerchantOrdersController,
               MoneyController,
               ReportsController,
+              HomeController,
               MerchantTemplatesController,
               MerchantConversationsController,
               MerchantSimulatorController,
