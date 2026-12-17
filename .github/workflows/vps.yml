@@ -79,9 +79,32 @@ jobs:
       DEMO_MERCHANT_VERTICAL: ${{ inputs.demo_merchant_vertical || 'events' }}
       BRANCH: ${{ github.ref_name }}
       SSHPASS: ${{ secrets.VPS_PASSWORD }}
-      SSH_OPTS: -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20
+      # ConnectionAttempts and the keep-alives ride out short drop-outs on port 22 (see docs/DEPLOY.md, "SSH timeouts").
+      SSH_OPTS: -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -o ConnectionAttempts=3 -o ServerAliveInterval=15 -o ServerAliveCountMax=4
     steps:
       - uses: actions/checkout@v4
+
+      # Some runs found port 22 silent for a minute or more while the next run, minutes later, connected at once.
+      # Wait for the port here, so a short drop-out delays the deploy instead of failing it, and say how long it took.
+      - name: Wait until the server answers on SSH
+        run: |
+          set -uo pipefail
+          ip="$(curl -fsS --max-time 10 https://api.ipify.org 2>/dev/null || echo unknown)"
+          echo "This runner connects from $ip"
+          for i in 1 2 3 4 5 6 7 8; do
+            if timeout 10 bash -c "</dev/tcp/$HOST/22" 2>/dev/null; then
+              echo "Port 22 on $HOST answers (try $i)"
+              if [ "$i" -gt 1 ]; then
+                echo "::warning::Port 22 on $HOST answered only on try $i from runner $ip. See docs/DEPLOY.md, SSH timeouts."
+                echo "- SSH port answered on try $i from runner $ip" >> "$GITHUB_STEP_SUMMARY"
+              fi
+              exit 0
+            fi
+            echo "Port 22 on $HOST did not answer (try $i of 8), waiting 15 s"
+            sleep 15
+          done
+          echo "::error::Port 22 on $HOST did not answer for about 3 minutes from runner $ip. Check the hosting provider's firewall or DDoS protection and fail2ban on the server (docs/DEPLOY.md, SSH timeouts), then rerun."
+          exit 1
 
       - name: Prepare SSH client
         env:
@@ -95,11 +118,12 @@ jobs:
             ssh-keygen -y -f ~/.ssh/vps_key > ~/.ssh/vps_key.pub
             echo "VPS_SSH_KEY secret present: $(ssh-keygen -l -f ~/.ssh/vps_key.pub)"
             key_ssh="ssh -i $HOME/.ssh/vps_key -o IdentitiesOnly=yes -o BatchMode=yes $SSH_OPTS"
-            if $key_ssh "root@$HOST" true 2>/dev/null; then
+            if probe="$($key_ssh "root@$HOST" true 2>&1)"; then
               auth=key
               echo "SSH=$key_ssh" >> "$GITHUB_ENV"
             else
-              echo "::notice::The VPS_SSH_KEY key is not authorized on the server yet; this run uses the password and authorizes it."
+              # Say why: a timeout is the network, not a missing key, and the password will not help then.
+              echo "::notice::Key login did not work (${probe:-no reason given}); this run tries the password and authorizes the key."
             fi
           fi
           if [ -z "$auth" ]; then
@@ -129,6 +153,19 @@ jobs:
             *" $server_ip "*) echo "DNS OK: $DOMAIN -> $server_ip" ;;
             *) echo "::error::$DOMAIN resolves to $resolved but the server is $server_ip. Fix the A record (and disable any proxying) then rerun."; exit 1 ;;
           esac
+
+      # Read-only facts about what guards SSH on the server, so a timeout can be traced to its cause.
+      - name: SSH protection on the server
+        continue-on-error: true
+        run: |
+          $SSH "root@$HOST" 'set +e
+            j() { journalctl "$@" --since "-24 hours" --no-pager 2>/dev/null; }
+            echo "fail2ban: $(systemctl is-active fail2ban 2>/dev/null || echo not running)"
+            command -v fail2ban-client >/dev/null && fail2ban-client status sshd 2>/dev/null | grep -E "Currently banned|Total banned"
+            echo "ufw rules for SSH:"; ufw status 2>/dev/null | grep -Ei "22|openssh"
+            echo "Firewall drops logged on port 22, last 24 h: $(j -k | grep -c "UFW BLOCK.*DPT=22 ")"
+            echo "sshd, last 24 h: failed passwords $(j -u ssh | grep -c "Failed password"), penalties $(j -u ssh | grep -ci penalty), MaxStartups throttling $(j -u ssh | grep -ci maxstartups)"
+            echo "Load average: $(cut -d" " -f1-3 /proc/loadavg)"' | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Authorize SSH keys for root
         env:

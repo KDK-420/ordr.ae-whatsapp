@@ -178,6 +178,26 @@ systemctl restart ssh
 
 Test the key login in a second terminal before closing the first one.
 
+## SSH timeouts in the VPS workflow
+
+Since Dec 17 some runs failed at "Check SSH access and DNS" with `ssh: connect to host ... port 22:
+Connection timed out`, and a rerun a minute or two later (a different GitHub runner) worked. The key
+and password were fine: the server's port 22 did not answer at all for a minute or more. Before that
+date every run connected.
+
+The workflow now waits for port 22 (up to about 3 minutes), retries each SSH connection
+(`ConnectionAttempts=3`, keep-alives), says why key login failed instead of assuming the key is
+missing, and writes what guards SSH on the server into the run summary (fail2ban, ufw rules, firewall
+drops on port 22, failed password logins, sshd penalties and MaxStartups throttling, load).
+
+If the port keeps going quiet, look in this order:
+
+1. The hosting provider's panel: firewall rules and DDoS or brute-force protection on port 22.
+   A silent timeout (not "connection refused") usually means packets are dropped before the server.
+2. The run summary's "SSH protection" lines: bans by fail2ban or ufw drops point at the server.
+3. Many failed password logins mean bots are hammering port 22. Key login already works, so turn
+   password login off: run the workflow once with `disable_password_auth` ticked.
+
 ## How it fits together
 
 - `apps/api/Dockerfile` builds the whole monorepo with pnpm and keeps `node_modules` in the runtime
