@@ -186,7 +186,7 @@ describe("an events business with a shop", () => {
     const razat = all.filter((o) => o.type === "product" && o.isActive && o.imageUrl?.startsWith("/art/razat/"));
     expect(razat).toHaveLength(52);
     for (const o of razat) expect(existsSync(join(__dirname, "../../dashboard/public", o.imageUrl!)), o.name.en).toBe(true);
-    expect(existsSync(join(__dirname, "../../dashboard/public/art/razat/logo.jpg"))).toBe(true);
+    expect(existsSync(join(__dirname, "../../dashboard/public/art/razat/logo.png"))).toBe(true);
     // Every new category is served by a station, so tickets reach the display.
     const branch = (await request(server()).get("/merchant/suite").set("authorization", owner.auth).expect(200)).body.branches[0] as { stations: Array<{ name: string; categoryIds: string[] }> };
     expect(branch.stations.find((st) => st.name === "Bar")?.categoryIds).toHaveLength(4);

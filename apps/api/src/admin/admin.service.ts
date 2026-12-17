@@ -264,7 +264,7 @@ export class AdminService {
     }
     // The cafe's own logo; its page, colours and hero photo are left as they are.
     const fresh = (await this.tenants.findById(tenantId)) ?? tenant;
-    await this.tenants.updateSettings(tenantId, { theme: { ...((fresh.settings.theme as Record<string, unknown> | undefined) ?? {}), logoUrl: "/art/razat/logo.jpg" } });
+    await this.tenants.updateSettings(tenantId, { theme: { ...((fresh.settings.theme as Record<string, unknown> | undefined) ?? {}), logoUrl: "/art/razat/logo.png" } });
     return { categories: menu.categories.length, items: menu.offerings.length };
   }
 
