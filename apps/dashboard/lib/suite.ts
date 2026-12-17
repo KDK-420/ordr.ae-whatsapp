@@ -475,6 +475,8 @@ export interface PublicStore {
   name: string;
   /** True for a business that takes event requests: its site gets an Events tab. */
   events?: boolean;
+  /** Guests can order from a table by scanning its code. */
+  dineIn?: boolean;
   language: string;
   languages: string[];
   theme: Theme;
@@ -501,6 +503,7 @@ export interface TrackedOrder {
   step: number;
   steps: string[];
   fulfillmentType: string;
+  table?: string;
   branch?: { name: string; address?: string; phone?: string };
   placedAt: string;
   readyAt?: string;
@@ -518,7 +521,8 @@ export interface TrackedOrder {
 export interface StoreOrderInput {
   clientRef: string;
   branchId?: string;
-  fulfillmentType: "pickup" | "delivery";
+  fulfillmentType: "pickup" | "delivery" | "dine_in";
+  tableLabel?: string;
   lines: LineInput[];
   name: string;
   phone: string;
@@ -527,7 +531,7 @@ export interface StoreOrderInput {
 }
 
 const store = (slug: string) => `/v1/store/${encodeURIComponent(slug)}`;
-export const storeQuote = (slug: string, input: { lines: LineInput[]; fulfillmentType: "pickup" | "delivery" }) => call<Quote>(`${store(slug)}/quote`, json(input));
+export const storeQuote = (slug: string, input: { lines: LineInput[]; fulfillmentType: "pickup" | "delivery" | "dine_in" }) => call<Quote>(`${store(slug)}/quote`, json(input));
 export const storeOrder = (slug: string, input: StoreOrderInput) => call<{ token: string; order: TrackedOrder }>(`${store(slug)}/orders`, json(input));
 export const storeTrack = (slug: string, token: string) => call<TrackedOrder>(`${store(slug)}/orders/${encodeURIComponent(token)}`);
 

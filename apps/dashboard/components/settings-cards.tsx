@@ -8,11 +8,12 @@ import { useT } from "@/lib/i18n";
 import { teamWords } from "@/lib/vertical";
 
 /** `module` shows a card only to businesses whose type has that part of the dashboard. */
-function sections(tenant: Me["tenant"]): Array<{ href: string; title: string; body: string; module?: string }> {
+function sections(tenant: Me["tenant"]): Array<{ href: string; title: string; body: string; module?: string; suite?: string }> {
   const team = teamWords(tenant?.blueprintId);
   return [
     { href: "/settings/conversation", title: "Conversation", body: "Natural chat with Claude or guided menus, and the facts the bot may share with customers." },
     { href: "/settings/website", title: "Website", body: "Your public page: publish it, set the headline, the description and the main photo." },
+    { href: "/settings/tables", title: "Table QR codes", body: "Print a code for each table. Guests scan it, order from the menu, and the order comes to their table.", suite: "storefront" },
     { href: "/settings/templates", title: "WhatsApp templates", body: "Approved templates let the bot update customers after their 24 hour window closes." },
     { href: "/settings/team", title: team.title, body: team.card, module: "resources" },
     { href: "/settings/events", title: "Event rules", body: "The advance payment, setup and pack-up time, how long an invitation waits, and how many people each package needs.", module: "staffing" },
@@ -36,7 +37,7 @@ export function SettingsCards() {
   }, []);
   const modules = session?.tenant?.modules ?? [];
   // Until we know the business type, show only what every business has; nothing then disappears under the pointer.
-  const shown = sections(session?.tenant ?? null).filter((s) => !s.module || modules.includes(s.module));
+  const shown = sections(session?.tenant ?? null).filter((s) => (!s.module || modules.includes(s.module)) && (!s.suite || (session?.tenant?.suite ?? []).includes(s.suite)));
   return (
     <div>
       <h1 className="mb-4 text-xl font-semibold">{t("Settings")}</h1>

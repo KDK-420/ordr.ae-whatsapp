@@ -11,7 +11,7 @@ import { StoreProvider, useStore } from "./cart";
 export function StoreFrame({ store, base, children, plain = false }: { store: PublicStore; base: string; children: ReactNode; plain?: boolean }) {
   return (
     <StoreProvider store={store} base={base}>
-      <div style={themeStyle(store.theme)} className="flex min-h-dvh flex-col bg-sb text-st">
+      <div style={themeStyle({ ...store.theme, background: "#ffffff" })} className="store-modern flex min-h-dvh flex-col bg-sb text-st">
         <Header />
         <div className="flex-1">{children}</div>
         {plain ? null : <Footer />}
@@ -24,7 +24,7 @@ export function StoreFrame({ store, base, children, plain = false }: { store: Pu
 }
 
 function Header() {
-  const { store, base, count, setCartOpen } = useStore();
+  const { store, base, count, setCartOpen, table } = useStore();
   const [menu, setMenu] = useState(false);
   const home = base || "/";
   const links = [
@@ -36,7 +36,7 @@ function Header() {
     { href: `${home}#contact`, label: "Contact" },
   ];
   return (
-    <header className="sticky top-0 z-30 border-b border-si/10 bg-sb/95 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-si/10 bg-white/90 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3 md:px-6">
         <button className="rounded-lg p-1.5 text-si hover:bg-si/5 md:hidden" onClick={() => setMenu((m) => !m)} aria-label="Menu" aria-expanded={menu}>
           <Icon name={menu ? "close" : "menu"} />
@@ -45,7 +45,7 @@ function Header() {
           <Logo theme={store.theme} name={store.name} size={38} />
           <span className="font-display text-lg font-semibold leading-tight text-si">{store.name}</span>
         </Link>
-        <nav className="ml-8 hidden gap-7 text-sm font-medium text-si/75 md:flex">
+        <nav className="ml-8 hidden gap-7 text-[13px] font-semibold uppercase tracking-wide text-si/70 md:flex">
           {links.map((l) => (
             <Link key={l.label} href={l.href} className="hover:text-sp">
               {l.label}
@@ -55,6 +55,10 @@ function Header() {
         <div className="ml-auto flex items-center gap-1">
           <Link href={`${base}/menu`} className="rounded-full p-2 text-si hover:bg-si/5" aria-label="Search the menu">
             <Icon name="search" />
+          </Link>
+          {table ? <span className="mr-1 whitespace-nowrap rounded-full bg-sp px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-white">Table {table}</span> : null}
+          <Link href={`${base}/menu`} className="mr-1 hidden rounded-full bg-si px-5 py-2.5 text-[13px] font-semibold uppercase tracking-wide text-white transition hover:opacity-90 md:inline-block">
+            Order now
           </Link>
           <button onClick={() => setCartOpen(true)} className="relative rounded-full p-2 text-si hover:bg-si/5" aria-label={`Cart, ${count} item${count === 1 ? "" : "s"}`}>
             <Icon name="bag" />
@@ -141,7 +145,7 @@ function CartBar() {
     <>
       {/* Room at the end of the page, so the bar never covers the last lines of the footer. */}
       <div className="h-20 bg-si md:hidden" aria-hidden="true" />
-      <button onClick={() => setCartOpen(true)} className="fixed inset-x-4 bottom-4 z-30 flex items-center justify-between rounded-2xl bg-sp px-5 py-3.5 text-white shadow-lg md:hidden">
+      <button onClick={() => setCartOpen(true)} className="fixed inset-x-4 bottom-4 z-30 flex items-center justify-between rounded-full bg-si px-6 py-4 text-white shadow-xl md:hidden">
         <span className="flex items-center gap-2 text-sm font-semibold">
           <Icon name="bag" size={18} /> View cart ({count})
         </span>
@@ -206,7 +210,7 @@ function CartDrawer() {
               <span>Subtotal</span>
               <span className="tabular-nums">{price(subtotalMinor)}</span>
             </div>
-            <Link href={`${base}/checkout`} onClick={() => setCartOpen(false)} className="mt-4 block rounded-xl bg-sp py-3.5 text-center text-sm font-semibold text-white hover:brightness-95">
+            <Link href={`${base}/checkout`} onClick={() => setCartOpen(false)} className="mt-4 block rounded-full bg-si py-3.5 text-center text-sm font-semibold text-white hover:bg-sp">
               Checkout
             </Link>
           </div>
@@ -237,17 +241,19 @@ export function ItemCard({ item, onChoose }: { item: StoreItem; onChoose: (item:
     setTimeout(() => setAdded(false), 900);
   };
   return (
-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-si/10 bg-white transition hover:shadow-md">
-      <button onClick={() => onChoose(item)} className="block aspect-[4/3] w-full overflow-hidden text-left" aria-label={`${item.name}, details`}>
-        <Thumb src={item.imageUrl} name={item.name} className="h-full w-full transition duration-300 group-hover:scale-[1.03]" />
-      </button>
-      <div className="flex flex-1 items-end justify-between gap-2 p-3.5">
+    <article className="group flex flex-col overflow-hidden rounded-3xl border border-si/10 bg-white transition hover:-translate-y-0.5 hover:shadow-lg">
+      <div className="relative">
+        <button onClick={() => onChoose(item)} className="block aspect-[4/3] w-full overflow-hidden text-left" aria-label={`${item.name}, details`}>
+          <Thumb src={item.imageUrl} name={item.name} className="h-full w-full transition duration-300 group-hover:scale-[1.04]" />
+        </button>
+        <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-white/95 px-3 py-1 text-xs font-bold tabular-nums text-si shadow-sm">{price(item.priceMinor)}</span>
+      </div>
+      <div className="flex flex-1 items-start justify-between gap-2 p-4">
         <div className="min-w-0">
           <h3 className="truncate font-semibold text-si">{item.name}</h3>
-          {item.description ? <p className="mt-0.5 line-clamp-2 text-xs text-si/55">{item.description}</p> : null}
-          <p className="mt-1.5 text-sm font-semibold text-si">{price(item.priceMinor)}</p>
+          {item.description ? <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-si/55">{item.description}</p> : null}
         </div>
-        <button onClick={press} className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition active:scale-95 ${added ? "bg-emerald-600" : "bg-sp hover:brightness-95"}`} aria-label={`Add ${item.name}`}>
+        <button onClick={press} className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition active:scale-95 ${added ? "bg-emerald-600" : "bg-si hover:bg-sp"}`} aria-label={`Add ${item.name}`}>
           <Icon name={added ? "check" : "plus"} size={17} />
         </button>
       </div>
@@ -329,7 +335,7 @@ export function ItemSheet({ item, onClose }: { item: StoreItem; onClose: () => v
                 add(item, ids, quantity, notes.trim() || undefined);
                 onClose();
               }}
-              className="flex-1 rounded-xl bg-sp py-3.5 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-50"
+              className="flex-1 rounded-full bg-si py-3.5 text-sm font-semibold text-white hover:bg-sp disabled:opacity-50"
             >
               Add to order · {price(unit * quantity)}
             </button>

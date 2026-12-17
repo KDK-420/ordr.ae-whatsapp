@@ -174,3 +174,18 @@ html.dark textarea {
 html.dark ::placeholder {
   color: oklch(70.4% 0.04 256.788);
 }
+
+/*
+ * The customer pages of a shop: a modern look with a bold geometric sans. Headings that use the
+ * display font become heavy and uppercase; the colours still come from the shop's own theme.
+ */
+.store-modern {
+  font-family: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+}
+.store-modern .font-display {
+  font-family: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: -0.015em;
+  line-height: 1.05;
+}

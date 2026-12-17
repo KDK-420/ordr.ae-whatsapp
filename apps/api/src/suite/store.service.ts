@@ -44,6 +44,8 @@ export interface PublicStore {
   vatRate: number;
   vatInclusive: boolean;
   deliveryFeeMinor: number;
+  /** Guests can order from a table by scanning its code. */
+  dineIn: boolean;
   fulfillmentTypes: string[];
   branches: Array<{ id: string; name: string; address?: string; phone?: string }>;
   categories: Array<{ id: string; name: string; items: StoreItem[] }>;
@@ -58,6 +60,8 @@ export interface TrackedOrder {
   step: number;
   steps: string[];
   fulfillmentType: string;
+  /** The table a dine-in order is for. */
+  table?: string;
   branch?: { name: string; address?: string; phone?: string };
   placedAt: string;
   readyAt?: string;
@@ -97,6 +101,11 @@ export class StoreService {
     const tenant = SUBDOMAIN.test(slug) ? await this.tenants.findBySlug(slug) : null;
     if (!tenant || !tenantModules(tenant.settings).includes("storefront")) throw new NotFoundException("no such store");
     return tenant;
+  }
+
+  /** Whether the business serves guests at tables: its kind of business has dine-in. */
+  async dineIn(tenantId: string): Promise<boolean> {
+    return (await this.orderService.blueprintFor(tenantId)).fulfillmentTypes.includes("dine_in");
   }
 
   async store(slug: string, requestedLanguage?: string): Promise<PublicStore> {
@@ -139,6 +148,7 @@ export class StoreService {
       vatInclusive: view.vatInclusive,
       deliveryFeeMinor: view.deliveryFeeMinor,
       fulfillmentTypes: STORE_FULFILLMENT.filter((t) => blueprint.fulfillmentTypes.includes(t)),
+      dineIn: blueprint.fulfillmentTypes.includes("dine_in"),
       branches: view.branches.map((b) => ({ id: b.id, name: b.name, address: b.address, phone: b.phone })),
       categories: grouped,
       featured,
@@ -170,6 +180,7 @@ export function toTracked(order: Order, language: string, vatInclusive: boolean,
     step: steps.indexOf(at),
     steps,
     fulfillmentType: order.fulfillmentType,
+    table: order.fulfillmentType === "dine_in" ? order.tableLabel : undefined,
     branch: branch ? { name: branch.name, address: branch.address, phone: branch.phone } : undefined,
     placedAt: order.createdAt,
     readyAt: order.readyAt,

@@ -280,6 +280,24 @@ Built on branch `claude/restaurant-suite`; see `docs/MODULES_PLAN.md` section 0 
   (`POST /merchant/admin/tenants` with `demoSet: "coffee"`); `AdminService.seedSuite` copies it
   under the new tenant's own ids.
 
+### Store look and table ordering
+
+- **Look**: store pages (`app/site/[slug]/*`) are wrapped in `.store-modern` (Poppins, bold uppercase
+  headings, pill buttons, dark "Order in three steps" band, floating item pills on the home hero).
+  The tenant's own colours (`--suite-*`) still apply; only the shape and type changed. Staff and
+  Admin screens are untouched. The page background is always white; the theme `background` is not used.
+- **Table QR ordering (dine-in)**: a restaurant whose blueprint lists `dine_in` in `fulfillmentTypes`
+  (events does) sets `PublicStore.dineIn`. A guest who opens `<slug>.ordr.ae/menu?table=T4` has the table
+  remembered for the visit (sessionStorage), sees a "Table T4" chip, and checkout needs no address or
+  pickup choice: it posts `fulfillmentType: "dine_in"` with `tableLabel` (1-20 letters, digits, space, `. _ -`).
+  The API refuses `dine_in` without a table or for a shop that does not offer it. The order shows
+  "Table T4" on the tracking page. Payment is at the table (cash or card with staff).
+- **Printing codes**: Settings > "Table QR codes" (`/settings/tables`, shown when the storefront module is
+  on). Staff pick a count (T1..Tn) or type their own names and print; the page prints without the app header.
+- **Not built**: online card payment and payment links. Only `MockPaymentProvider` exists
+  (`PAYMENT_PROVIDER` is `mock`); a real provider (Stripe, Telr, Network International...) and a merchant
+  account are needed first.
+
 ## Money and financial reports (every business type)
 
 Owners (and platform admins) get **Financials** in the dashboard menu (`/financials`; the old `/reports` address redirects there). Staff do not see it and the API refuses them. It has four tabs, all for the period chosen at the top:

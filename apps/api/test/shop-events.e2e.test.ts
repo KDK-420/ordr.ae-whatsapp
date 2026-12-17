@@ -165,5 +165,23 @@ describe("an events business with a shop", () => {
     // A second time would double the menu: refused.
     await request(server()).post(`/merchant/admin/tenants/${id}/shop`).set("authorization", auth).send({}).expect(409);
   });
+  it("a guest scans the code on a table: a dine-in order for that table reaches the kitchen", async () => {
+    const { auth } = await login(ADMIN.email, ADMIN.password);
+    const created = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Razat Cafe", blueprintId: "events", ownerEmail: "owner@razat.test", ownerName: "Sami", demoSet: "coffee" });
+    const owner = await login("owner@razat.test", created.body.owner.temporaryPassword);
+    const store = (await request(server()).get("/v1/store/razat-cafe").expect(200)).body;
+    expect(store.dineIn).toBe(true);
+    const espresso = store.categories.flatMap((c: { items: Array<{ id: string; name: string; modifierGroups: unknown[] }> }) => c.items).find((i: { modifierGroups: unknown[] }) => i.modifierGroups.length === 0);
+    const lines = [{ offeringId: espresso.id, quantity: 1 }];
+    const quote = (await request(server()).post("/v1/store/razat-cafe/quote").send({ lines, fulfillmentType: "dine_in" }).expect(200)).body;
+    expect(quote.deliveryFeeMinor).toBe(0);
+    const body = { clientRef: "table-scan-1", fulfillmentType: "dine_in", lines, name: "Noor", phone: "050 123 4567" };
+    await request(server()).post("/v1/store/razat-cafe/orders").send(body).expect(400);
+    await request(server()).post("/v1/store/razat-cafe/orders").send({ ...body, tableLabel: "<script>" }).expect(400);
+    const placed = (await request(server()).post("/v1/store/razat-cafe/orders").send({ ...body, tableLabel: "T4" }).expect(201)).body;
+    expect(placed.order).toMatchObject({ fulfillmentType: "dine_in", table: "T4", steps: ["placed", "preparing", "ready", "completed"] });
+    const ticket = (await request(server()).get("/merchant/kds/board").set("authorization", owner.auth).expect(200)).body.tickets[0];
+    expect(ticket).toMatchObject({ fulfillmentType: "dine_in", tableLabel: "T4" });
+  });
 });
 

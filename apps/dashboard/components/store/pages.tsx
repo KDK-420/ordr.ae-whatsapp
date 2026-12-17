@@ -7,19 +7,24 @@ import { newClientRef, type Quote, type StoreItem, storeOrder, storeQuote, store
 import { useStore } from "./cart";
 import { ItemCard, ItemSheet, Thumb } from "./chrome";
 
-/** The front page: a promise, the favourites, the categories, and who the restaurant is. */
+/** The front page: a bold promise, the favourites floating over a photo, how ordering works, and who the restaurant is. */
 export function StoreHome() {
-  const { store, base } = useStore();
+  const { store, base, add, price } = useStore();
   const [open, setOpen] = useState<StoreItem | null>(null);
-  const hero = store.heroImageUrl ?? store.theme.coverImageUrl;
   const shots = store.featured.filter((i) => i.imageUrl).slice(0, 3);
+  const hero = store.heroImageUrl ?? store.theme.coverImageUrl ?? shots[0]?.imageUrl;
   const [first, ...restWords] = (store.headline ?? `${store.name}, Delivered.`).split(", ");
+  const quick = (item: StoreItem) => (item.modifierGroups.length ? setOpen(item) : add(item));
+  const perks = [
+    { icon: "bag" as const, text: "Order ahead and skip the queue" },
+    store.fulfillmentTypes.includes("delivery") ? { icon: "purchases" as const, text: "Delivered to your door" } : { icon: "pin" as const, text: "Pick up when it is ready" },
+    { icon: "clock" as const, text: "Follow your order live" },
+  ];
   return (
     <>
-      <section className="mx-auto grid max-w-6xl items-center gap-8 px-4 pb-10 pt-8 md:grid-cols-2 md:px-6 md:pb-16 md:pt-14">
+      <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-12 pt-8 md:grid-cols-[1.05fr_1fr] md:px-6 md:pb-20 md:pt-14">
         <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-sp">{store.fulfillmentTypes.map((t) => (t === "pickup" ? "Pickup" : "Delivery")).join(" or ")}</p>
-          <h1 className="mt-3 font-display text-4xl font-semibold leading-[1.08] text-si sm:text-5xl lg:text-6xl">
+          <h1 className="font-display text-[2.6rem] text-si sm:text-6xl lg:text-7xl">
             {first}
             {restWords.length ? (
               <>
@@ -28,39 +33,86 @@ export function StoreHome() {
               </>
             ) : null}
           </h1>
-          {store.about || store.theme.tagline ? <p className="mt-4 max-w-md text-base text-si/70">{store.about ?? store.theme.tagline}</p> : null}
-          <div className="mt-7 flex flex-wrap gap-3">
-            <Link href={`${base}/menu`} className="rounded-full bg-sp px-7 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-95">
-              Order Now
+          {store.about || store.theme.tagline ? <p className="mt-5 max-w-md text-base leading-relaxed text-si/70">{store.about ?? store.theme.tagline}</p> : null}
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link href={`${base}/menu`} className="group inline-flex items-center gap-3 rounded-full bg-sp py-2 pl-7 pr-2 text-sm font-semibold text-white shadow-sm transition hover:brightness-95">
+              Order now
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-sp transition group-hover:translate-x-0.5">
+                <Icon name="right" size={18} />
+              </span>
             </Link>
-            <Link href={`${base}/menu`} className="rounded-full border border-si/25 px-7 py-3.5 text-sm font-semibold text-si transition hover:bg-si/5">
-              Our Menu
-            </Link>
+            {store.events ? (
+              <Link href={`${base}/events`} className="inline-flex items-center rounded-full border-2 border-si px-7 py-3.5 text-sm font-semibold text-si transition hover:bg-si hover:text-white">
+                Book an event
+              </Link>
+            ) : null}
           </div>
+          <ul className="mt-9 flex flex-wrap gap-x-7 gap-y-3 text-sm text-si/75">
+            {perks.map((p) => (
+              <li key={p.text} className="flex items-center gap-2.5">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-si/10 bg-white text-sp shadow-sm">
+                  <Icon name={p.icon} size={18} />
+                </span>
+                {p.text}
+              </li>
+            ))}
+          </ul>
         </div>
         <div className="relative">
           {hero ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={hero} alt="" className="aspect-[5/4] w-full rounded-[2rem] object-cover shadow-lg" />
-          ) : shots.length ? (
-            <div className="relative mx-auto aspect-[5/4] max-w-lg">
-              <Thumb src={shots[0]!.imageUrl} name={shots[0]!.name} className="absolute inset-y-0 left-0 h-full w-[68%] rounded-[2rem] shadow-lg" />
-              {shots[1] ? <Thumb src={shots[1].imageUrl} name={shots[1].name} className="absolute right-0 top-[6%] h-[44%] w-[38%] rounded-3xl border-4 border-sb shadow-md" /> : null}
-              {shots[2] ? <Thumb src={shots[2].imageUrl} name={shots[2].name} className="absolute bottom-[4%] right-[4%] h-[42%] w-[36%] rounded-3xl border-4 border-sb shadow-md" /> : null}
-            </div>
+            <img src={hero} alt="" className="aspect-[4/5] w-full rounded-[2rem] object-cover shadow-xl md:aspect-square" />
           ) : (
-            <div className="aspect-[5/4] rounded-[2rem] bg-sa/30" />
+            <div className="aspect-[4/5] rounded-[2rem] bg-sa/30 md:aspect-square" />
           )}
+          {shots.length ? (
+            <div className="absolute inset-x-4 bottom-5 space-y-2.5 sm:inset-x-auto sm:right-5 sm:w-80">
+              {shots.map((item, i) => (
+                <div key={item.id} className={`flex items-center gap-3 rounded-full py-1.5 pl-1.5 pr-2 shadow-lg backdrop-blur ${i === shots.length - 1 ? "bg-sp text-white" : "bg-black/50 text-white"}`} style={{ marginLeft: `${i * 14}px` }}>
+                  <Thumb src={item.imageUrl} name={item.name} className="h-11 w-11 rounded-full border-2 border-white/80" />
+                  <div className="min-w-0 flex-1 leading-tight">
+                    <p className="truncate text-sm font-semibold">{item.name}</p>
+                    <p className="truncate text-[11px] text-white/75">{price(item.priceMinor)}</p>
+                  </div>
+                  <button onClick={() => quick(item)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/20 transition hover:bg-white/35" aria-label={`Add ${item.name}`}>
+                    <Icon name="plus" size={16} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </section>
+
+      <section className="bg-si py-14 text-white md:py-20">
+        <div className="mx-auto max-w-6xl px-4 md:px-6">
+          <h2 className="font-display text-3xl md:text-5xl">
+            Order in <span className="text-sa">three steps</span>
+          </h2>
+          <ol className="mt-9 grid gap-4 md:grid-cols-3">
+            {[
+              ["01", "Pick your favourites", "Browse the menu and tap + to add. Choose your size, milk and extras."],
+              ["02", store.fulfillmentTypes.includes("delivery") ? "Pickup or delivery" : "Pick it up", "Tell us who you are and where. At a table, scan the code on it and we bring it to you."],
+              ["03", "Follow it live", "Watch your order go from placed to ready, on your phone."],
+            ].map(([n, title, text]) => (
+              <li key={n} className="rounded-3xl border border-white/10 bg-white/5 p-6">
+                <span className="font-display text-4xl text-sa">{n}</span>
+                <h3 className="mt-4 text-lg font-semibold">{title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-white/65">{text}</p>
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
 
       {store.categories.length > 1 ? (
-        <section className="mx-auto max-w-6xl px-4 md:px-6">
-          <div className="no-scrollbar flex gap-4 overflow-x-auto pb-2 md:justify-center md:gap-8">
+        <section className="mx-auto mt-14 max-w-6xl px-4 md:px-6">
+          <h2 className="font-display text-2xl text-si md:text-4xl">Browse the menu</h2>
+          <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5">
             {store.categories.map((c) => (
-              <Link key={c.id} href={`${base}/menu#${c.id}`} className="flex w-20 shrink-0 flex-col items-center gap-2 text-center">
-                <Thumb src={c.items.find((i) => i.imageUrl)?.imageUrl} name={c.name} className="h-16 w-16 rounded-full border-2 border-white shadow-sm" />
-                <span className="text-xs font-semibold text-si">{c.name}</span>
+              <Link key={c.id} href={`${base}/menu#${c.id}`} className="group relative aspect-[4/3] overflow-hidden rounded-3xl bg-si">
+                <Thumb src={c.items.find((i) => i.imageUrl)?.imageUrl} name={c.name} className="h-full w-full opacity-80 transition duration-300 group-hover:scale-105" />
+                <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-4 text-base font-bold text-white">{c.name}</span>
               </Link>
             ))}
           </div>
@@ -68,14 +120,14 @@ export function StoreHome() {
       ) : null}
 
       {store.featured.length ? (
-        <section className="mx-auto mt-12 max-w-6xl px-4 md:px-6">
+        <section className="mx-auto mt-16 max-w-6xl px-4 md:px-6">
           <div className="flex items-end justify-between">
-            <h2 className="font-display text-2xl font-semibold text-si md:text-3xl">Featured Favourites</h2>
+            <h2 className="font-display text-2xl text-si md:text-4xl">Featured favourites</h2>
             <Link href={`${base}/menu`} className="flex items-center gap-1 text-sm font-semibold text-sp">
               Full menu <Icon name="right" size={16} />
             </Link>
           </div>
-          <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5">
+          <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5">
             {store.featured.slice(0, 4).map((item) => (
               <ItemCard key={item.id} item={item} onChoose={setOpen} />
             ))}
@@ -83,25 +135,24 @@ export function StoreHome() {
         </section>
       ) : null}
 
-      <section id="about" className="mx-auto mt-16 max-w-6xl scroll-mt-20 px-4 md:px-6">
-        <div className="grid gap-6 rounded-[2rem] bg-white p-7 md:grid-cols-3 md:p-10">
-          <div className="md:col-span-2">
-            <h2 className="font-display text-2xl font-semibold text-si md:text-3xl">About {store.name}</h2>
-            <p className="mt-3 max-w-2xl text-si/70">{store.about ?? store.theme.tagline ?? "Made fresh, every order."}</p>
+      {store.events ? (
+        <section className="mx-auto mt-16 max-w-6xl px-4 md:px-6">
+          <div className="flex flex-col items-start justify-between gap-5 rounded-[2rem] bg-sp p-8 text-white md:flex-row md:items-center md:p-12">
+            <div>
+              <h2 className="font-display text-3xl md:text-5xl">Planning an event?</h2>
+              <p className="mt-3 max-w-lg text-white/85">We bring the baristas and the coffee station to your venue. Pick a package, a day and a time.</p>
+            </div>
+            <Link href={`${base}/events`} className="rounded-full bg-white px-8 py-4 text-sm font-semibold text-si transition hover:bg-si hover:text-white">
+              Book an event
+            </Link>
           </div>
-          <ul className="space-y-3 text-sm text-si/75">
-            <li className="flex gap-2.5">
-              <Icon name="bag" size={18} className="shrink-0 text-sp" /> Order ahead and skip the queue
-            </li>
-            {store.fulfillmentTypes.includes("delivery") ? (
-              <li className="flex gap-2.5">
-                <Icon name="purchases" size={18} className="shrink-0 text-sp" /> Delivered to your door
-              </li>
-            ) : null}
-            <li className="flex gap-2.5">
-              <Icon name="clock" size={18} className="shrink-0 text-sp" /> Follow your order live
-            </li>
-          </ul>
+        </section>
+      ) : null}
+
+      <section id="about" className="mx-auto mt-16 max-w-6xl scroll-mt-20 px-4 md:px-6">
+        <div className="rounded-[2rem] border border-si/10 bg-si/[0.03] p-7 md:p-12">
+          <h2 className="font-display text-2xl text-si md:text-4xl">About {store.name}</h2>
+          <p className="mt-4 max-w-2xl leading-relaxed text-si/70">{store.about ?? store.theme.tagline ?? "Made fresh, every order."}</p>
         </div>
       </section>
       {open ? <ItemSheet item={open} onClose={() => setOpen(null)} /> : null}
@@ -138,23 +189,23 @@ export function StoreMenu() {
   return (
     <div className="mx-auto max-w-6xl px-4 pb-24 md:px-6">
       <div className="pt-8">
-        <h1 className="font-display text-3xl font-semibold text-si md:text-4xl">Menu</h1>
+        <h1 className="font-display text-4xl text-si md:text-6xl">Our menu</h1>
         <label className="relative mt-4 block max-w-md">
           <Icon name="search" size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-si/40" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the menu" className="w-full rounded-full border border-si/15 bg-white py-3 pl-11 pr-4 text-sm text-si outline-none focus:border-sp" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the menu" className="w-full rounded-full border border-si/15 bg-si/[0.03] py-3.5 pl-11 pr-4 text-sm text-si outline-none focus:border-si" />
         </label>
       </div>
-      <div className="no-scrollbar sticky top-[61px] z-20 -mx-4 mt-4 flex gap-2 overflow-x-auto bg-sb/95 px-4 py-3 backdrop-blur md:-mx-6 md:px-6">
+      <div className="no-scrollbar sticky top-[61px] z-20 -mx-4 mt-4 flex gap-2 overflow-x-auto bg-white/95 px-4 py-3 backdrop-blur md:-mx-6 md:px-6">
         {categories.map((c) => (
-          <a key={c.id} href={`#${c.id}`} className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition ${active === c.id ? "bg-sp text-white" : "border border-si/15 bg-white text-si"}`}>
+          <a key={c.id} href={`#${c.id}`} className={`shrink-0 rounded-full px-5 py-2.5 text-sm font-semibold transition ${active === c.id ? "bg-si text-white" : "border border-si/15 bg-white text-si hover:border-si"}`}>
             {c.name}
           </a>
         ))}
       </div>
       {categories.map((c) => (
         <section key={c.id} id={c.id} className="scroll-mt-36 pt-6">
-          <h2 className="font-display text-2xl font-semibold text-si">{c.name}</h2>
-          <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-5 lg:grid-cols-4">
+          <h2 className="font-display text-2xl text-si md:text-3xl">{c.name}</h2>
+          <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-6 lg:grid-cols-4">
             {c.items.map((item) => (
               <ItemCard key={item.id} item={item} onChoose={setOpen} />
             ))}
@@ -171,8 +222,11 @@ const CONTACT_KEY = "ordr.store.contact";
 
 /** Who it is for, pickup or delivery, and the bill as the restaurant's system prices it. */
 export function StoreCheckout() {
-  const { store, base, lines, count, clear, price, ready, setQuantity } = useStore();
-  const [type, setType] = useState<"pickup" | "delivery">(store.fulfillmentTypes.includes("pickup") ? "pickup" : "delivery");
+  const { store, base, lines, count, clear, price, ready, setQuantity, table } = useStore();
+  const [chosen, setType] = useState<"pickup" | "delivery">(store.fulfillmentTypes.includes("pickup") ? "pickup" : "delivery");
+  // Sitting at a table, the order is for the table: no pickup or delivery to choose.
+  const atTable = !!table && !!store.dineIn;
+  const type: "pickup" | "delivery" | "dine_in" = atTable ? "dine_in" : chosen;
   const [branchId, setBranchId] = useState(store.branches[0]?.id ?? "");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -211,7 +265,7 @@ export function StoreCheckout() {
     setBusy(true);
     setError(null);
     try {
-      const res = await storeOrder(store.slug, { clientRef: clientRef.current, branchId: branchId || undefined, fulfillmentType: type, lines: orderLines, name: name.trim(), phone: phone.trim(), address: type === "delivery" ? address.trim() : undefined, notes: notes.trim() || undefined });
+      const res = await storeOrder(store.slug, { clientRef: clientRef.current, branchId: branchId || undefined, fulfillmentType: type, tableLabel: atTable ? table! : undefined, lines: orderLines, name: name.trim(), phone: phone.trim(), address: type === "delivery" ? address.trim() : undefined, notes: notes.trim() || undefined });
       try {
         window.localStorage.setItem(CONTACT_KEY, JSON.stringify({ name: name.trim(), phone: phone.trim(), address: address.trim() }));
       } catch {
@@ -241,7 +295,13 @@ export function StoreCheckout() {
     <form onSubmit={submit} className="mx-auto grid max-w-5xl gap-6 px-4 py-8 md:grid-cols-[1fr_22rem] md:px-6">
       <div className="space-y-5">
         <h1 className="font-display text-3xl font-semibold text-si">Checkout</h1>
-        {store.fulfillmentTypes.length > 1 ? (
+        {atTable ? (
+          <p className="flex items-center gap-3 rounded-2xl bg-sp/10 p-4 text-sm text-si">
+            <span className="shrink-0 whitespace-nowrap rounded-full bg-sp px-3.5 py-1.5 text-xs font-bold uppercase tracking-wide text-white">Table {table}</span>
+            We will bring your order to your table.
+          </p>
+        ) : null}
+        {!atTable && store.fulfillmentTypes.length > 1 ? (
           <div className="grid grid-cols-2 gap-1 rounded-2xl bg-si/5 p-1">
             {(["pickup", "delivery"] as const).map((t) => (
               <button key={t} type="button" onClick={() => setType(t)} aria-pressed={type === t} className={`flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold transition ${type === t ? "bg-white text-si shadow-sm" : "text-si/60"}`}>
@@ -294,7 +354,7 @@ export function StoreCheckout() {
         <div className="rounded-2xl bg-white p-4 text-sm text-si/75">
           <p className="font-semibold text-si">Payment</p>
           <p className="mt-1 flex items-center gap-2">
-            <Icon name="cash" size={18} className="text-sp" /> {type === "pickup" ? "Pay at the counter when you collect, cash or card." : "Pay the driver on delivery."}
+            <Icon name="cash" size={18} className="text-sp" /> {type === "dine_in" ? "Pay at the table when you are done, cash or card. Just ask us." : type === "pickup" ? "Pay at the counter when you collect, cash or card." : "Pay the driver on delivery."}
           </p>
         </div>
       </div>
@@ -331,7 +391,7 @@ export function StoreCheckout() {
           </div>
         </dl>
         {error ? <p className="mt-3 text-sm text-red-700">{error}</p> : null}
-        <button type="submit" disabled={busy || !quote} className="mt-4 w-full rounded-xl bg-sp py-3.5 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-50">
+        <button type="submit" disabled={busy || !quote} className="mt-4 w-full rounded-full bg-si py-4 text-sm font-semibold text-white hover:bg-sp disabled:opacity-50">
           {busy ? "Placing your order…" : "Place order"}
         </button>
       </aside>
@@ -358,7 +418,7 @@ function trackHeadline(order: TrackedOrder): string {
     placed: "We have your order",
     accepted: "Your order is confirmed",
     preparing: "Your order is being prepared",
-    ready: delivery ? "Your order is ready and waiting for the driver" : "Your order is ready for pickup",
+    ready: delivery ? "Your order is ready and waiting for the driver" : order.fulfillmentType === "dine_in" ? "Your order is on its way to your table" : "Your order is ready for pickup",
     out_for_delivery: "Your order is on its way",
     delivered: "Delivered. Enjoy!",
     completed: "All done. Enjoy!",
@@ -386,7 +446,7 @@ export function StoreTrack({ token, initial }: { token: string; initial: Tracked
       <p className="text-sm font-semibold uppercase tracking-[0.18em] text-sp">Order #{order.number}</p>
       <h1 className="mt-2 font-display text-3xl font-semibold text-si md:text-4xl">{trackHeadline(order)}</h1>
       <p className="mt-2 text-sm text-si/65">
-        {order.fulfillmentType === "delivery" ? "Delivery" : "Pickup"}
+        {order.fulfillmentType === "delivery" ? "Delivery" : order.fulfillmentType === "dine_in" ? `Table ${order.table ?? ""}`.trim() : "Pickup"}
         {order.branch ? ` · ${order.branch.name}` : ""} · placed {new Date(order.placedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
       </p>
 
@@ -428,7 +488,7 @@ export function StoreTrack({ token, initial }: { token: string; initial: Tracked
             <dd className="tabular-nums">{order.total}</dd>
           </div>
         </dl>
-        <p className="mt-3 text-sm text-si/65">{order.paymentStatus === "paid" ? "Paid" : order.fulfillmentType === "delivery" ? "Pay the driver on delivery" : "Pay at the counter when you collect"}</p>
+        <p className="mt-3 text-sm text-si/65">{order.paymentStatus === "paid" ? "Paid" : order.fulfillmentType === "delivery" ? "Pay the driver on delivery" : order.fulfillmentType === "dine_in" ? "Pay at the table when you are done" : "Pay at the counter when you collect"}</p>
       </div>
 
       {order.branch?.address || order.branch?.phone ? (

@@ -28,6 +28,8 @@ interface StoreContextValue {
   cartOpen: boolean;
   setCartOpen: (open: boolean) => void;
   price: (minor: number) => string;
+  /** The table a guest sat down at (from the code on it); null for everyone else. */
+  table: string | null;
   /** False until the saved cart has been read, so pages do not flash "empty". */
   ready: boolean;
 }
@@ -48,6 +50,20 @@ export function StoreProvider({ store, base, children }: { store: PublicStore; b
   const [lines, setLines] = useState<CartLine[]>([]);
   const [ready, setReady] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  const [table, setTable] = useState<string | null>(null);
+
+  // The code on a table opens <menu>?table=T4. It is remembered for this visit, so moving between pages keeps the table.
+  useEffect(() => {
+    if (!store.dineIn) return;
+    const key = `ordr.table.${store.slug}`;
+    try {
+      const fromUrl = new URLSearchParams(window.location.search).get("table")?.trim().slice(0, 20);
+      if (fromUrl && /^[\p{L}\p{N} ._-]+$/u.test(fromUrl)) window.sessionStorage.setItem(key, fromUrl);
+      setTable(window.sessionStorage.getItem(key));
+    } catch {
+      // no storage: the table only lasts for this page
+    }
+  }, [store.slug, store.dineIn]);
 
   useEffect(() => {
     try {
@@ -95,9 +111,10 @@ export function StoreProvider({ store, base, children }: { store: PublicStore; b
       cartOpen,
       setCartOpen,
       price: (minor) => money(minor, store.currency),
+      table,
       ready,
     }),
-    [store, base, lines, add, setQuantity, clear, cartOpen, ready],
+    [store, base, lines, add, setQuantity, clear, cartOpen, table, ready],
   );
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

@@ -385,7 +385,9 @@ export class InventoryController {
 const StoreOrderSchema = z.object({
   clientRef: z.string().min(8).max(80),
   branchId: z.string().min(1).optional(),
-  fulfillmentType: z.enum(["pickup", "delivery"]),
+  fulfillmentType: z.enum(["pickup", "delivery", "dine_in"]),
+  /** Set by the QR code on a table: the order is for that table. */
+  tableLabel: z.string().trim().regex(/^[\p{L}\p{N} ._-]{1,20}$/u, "that table name does not look right").optional(),
   lines: Lines,
   name: z.string().trim().min(1).max(80),
   phone: z.string().trim().min(8).max(30),
@@ -414,7 +416,7 @@ export class StoreController {
   async quote(@Param("slug") slug: string, @Body() body: unknown, @Req() req: Request) {
     this.limiter.hit(`quote:${req.ip}`, 120, 60_000);
     const tenant = await this.store.storeTenant(slug.toLowerCase());
-    const input = parse(z.object({ lines: Lines, fulfillmentType: z.enum(["pickup", "delivery"]), language: z.enum(["en", "ar"]).optional() }), body);
+    const input = parse(z.object({ lines: Lines, fulfillmentType: z.enum(["pickup", "delivery", "dine_in"]), language: z.enum(["en", "ar"]).optional() }), body);
     return this.orders.quote(tenant.id, input);
   }
 
@@ -426,7 +428,9 @@ export class StoreController {
     const tenant = await this.store.storeTenant(slug.toLowerCase());
     const input = parse(StoreOrderSchema, body);
     if (input.fulfillmentType === "delivery" && !input.address?.trim()) throw new BadRequestException("a delivery needs an address");
-    const { order, branch } = await this.orders.create({ tenantId: tenant.id, source: "web", branchId: input.branchId, fulfillmentType: input.fulfillmentType, lines: input.lines, contactName: input.name, contactPhone: input.phone, address: input.address, notes: input.notes, clientRef: `web:${input.clientRef}`, language: input.language, paymentMethod: "cash" });
+    if (input.fulfillmentType === "dine_in" && !input.tableLabel) throw new BadRequestException("a table order needs the table: scan the code on the table");
+    if (input.fulfillmentType === "dine_in" && !(await this.store.dineIn(tenant.id))) throw new BadRequestException("this business does not take table orders");
+    const { order, branch } = await this.orders.create({ tenantId: tenant.id, source: "web", branchId: input.branchId, fulfillmentType: input.fulfillmentType, tableLabel: input.fulfillmentType === "dine_in" ? input.tableLabel : undefined, lines: input.lines, contactName: input.name, contactPhone: input.phone, address: input.address, notes: input.notes, clientRef: `web:${input.clientRef}`, language: input.language, paymentMethod: "cash" });
     const view = await this.suite.view(tenant.id);
     return { token: order.publicToken, order: toTracked(order, input.language ?? tenant.defaultLanguage, view.vatInclusive, branch) };
   }

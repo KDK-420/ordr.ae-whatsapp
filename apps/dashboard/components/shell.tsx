@@ -90,7 +90,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const fill = FILL_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   return (
     <div className={fill ? "flex h-dvh flex-col overflow-hidden" : "flex min-h-screen flex-col"}>
-      <header className="shrink-0 border-b border-slate-200 bg-white">
+      <header className="shrink-0 border-b border-slate-200 bg-white print:hidden">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5 md:py-3">
           <div className="flex min-w-0 items-center gap-6">
             <Link href="/orders" className="text-lg font-semibold tracking-tight">
