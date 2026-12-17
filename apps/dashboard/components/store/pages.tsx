@@ -125,7 +125,7 @@ export function StoreHome() {
         <section className="mx-auto mt-16 max-w-6xl px-4 md:px-6">
           <div className="flex items-end justify-between">
             <h2 className="font-display text-2xl text-si md:text-4xl">Featured favourites</h2>
-            <Link href={`${base}/menu`} className="flex items-center gap-1 text-sm font-semibold text-sp">
+            <Link href={`${base}/menu`} className="flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-semibold text-sp">
               Full menu <Icon name="right" size={16} />
             </Link>
           </div>

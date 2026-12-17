@@ -262,6 +262,9 @@ export class AdminService {
       const stations = branch.stations.map((st, i) => (/bakery|kitchen/i.test(st.name) ? { ...st, categoryIds: sweets ? [sweets] : [] } : i === 0 || /bar/i.test(st.name) ? { ...st, categoryIds: drinks } : st));
       await this.suite.updateBranch(tenantId, branch.id, { stations });
     }
+    // The cafe's own logo; its page, colours and hero photo are left as they are.
+    const fresh = (await this.tenants.findById(tenantId)) ?? tenant;
+    await this.tenants.updateSettings(tenantId, { theme: { ...((fresh.settings.theme as Record<string, unknown> | undefined) ?? {}), logoUrl: "/art/razat/logo.jpg" } });
     return { categories: menu.categories.length, items: menu.offerings.length };
   }
 

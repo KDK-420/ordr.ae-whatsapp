@@ -1,4 +1,6 @@
 import "reflect-metadata";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { FakeSender, fixtures, parseWebhook } from "@ordr/whatsapp";
@@ -179,6 +181,12 @@ describe("an events business with a shop", () => {
     expect(hot).toHaveLength(18);
     expect(hot.find((i) => i.name === "Espresso")?.price).toBe("AED 15.00");
     expect(store.categories.flatMap((c) => c.items).some((i) => i.name === "Latte" && i.price === "AED 18.00")).toBe(false);
+    // Every item has its photo, and the file is really there.
+    const all = (await request(server()).get("/merchant/catalog").set("authorization", owner.auth).expect(200)).body.offerings as Array<{ name: { en: string }; type: string; isActive: boolean; imageUrl?: string | null }>;
+    const razat = all.filter((o) => o.type === "product" && o.isActive && o.imageUrl?.startsWith("/art/razat/"));
+    expect(razat).toHaveLength(52);
+    for (const o of razat) expect(existsSync(join(__dirname, "../../dashboard/public", o.imageUrl!)), o.name.en).toBe(true);
+    expect(existsSync(join(__dirname, "../../dashboard/public/art/razat/logo.jpg"))).toBe(true);
     // Every new category is served by a station, so tickets reach the display.
     const branch = (await request(server()).get("/merchant/suite").set("authorization", owner.auth).expect(200)).body.branches[0] as { stations: Array<{ name: string; categoryIds: string[] }> };
     expect(branch.stations.find((st) => st.name === "Bar")?.categoryIds).toHaveLength(4);

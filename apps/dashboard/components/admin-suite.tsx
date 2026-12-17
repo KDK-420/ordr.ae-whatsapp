@@ -105,7 +105,7 @@ export function TenantSuiteDrawer({ tenant, onClose }: { tenant: { id: string; n
   const [loadingMenu, setLoadingMenu] = useState(false);
   const [menuLoaded, setMenuLoaded] = useState<string | null>(null);
   async function loadMenu() {
-    if (!window.confirm(`Replace the example menu of ${tenant.name} with RAZAT Cafe's own menu (52 items from Talabat, no photos)? The example items are switched off, not deleted.`)) return;
+    if (!window.confirm(`Replace the example menu of ${tenant.name} with RAZAT Cafe's own menu (52 items with their photos, and the cafe's logo)? The example items are switched off, not deleted.`)) return;
     setLoadingMenu(true);
     setError(null);
     try {
@@ -168,7 +168,7 @@ export function TenantSuiteDrawer({ tenant, onClose }: { tenant: { id: string; n
               {adding ? "Adding…" : "Add the example shop"}
             </button>
             <p className="mt-4 font-medium">RAZAT Cafe&apos;s own menu</p>
-            <p className="mt-0.5 text-xs text-slate-500">Loads the cafe&apos;s real menu (hot and cold coffee, sweets, drinks, soft drinks) and switches the example items off. Photos are added in the Catalog.</p>
+            <p className="mt-0.5 text-xs text-slate-500">Loads the cafe&apos;s real menu (hot and cold coffee, sweets, drinks, soft drinks) and switches the example items off. Photos and the logo are included.</p>
             {menuLoaded ? <p className="mt-2 text-xs text-green-700">Loaded: {menuLoaded}. Reload the business&apos;s dashboard.</p> : null}
             <button type="button" onClick={() => void loadMenu()} disabled={loadingMenu || !!menuLoaded} className="mt-2 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 disabled:opacity-50">
               {loadingMenu ? "Loading…" : "Use RAZAT Cafe's menu"}

@@ -3,12 +3,13 @@ import type { Category, Offering } from "@ordr/domain";
 /**
  * RAZAT Cafe's real menu, copied from the cafe's Talabat page. Prices are the regular prices
  * (the struck-through ones on Talabat), in fils, as the page shows them: VAT is added on top the
- * way the shop's other prices are. Photos are not included: the cafe adds its own in the Catalog.
+ * way the shop's other prices are. Photos are the cafe's own, shipped with the dashboard in `public/art/razat/<group>/<name>.jpg`.
  */
 export function razatMenu(tenantId: string): Pick<{ categories: Category[]; offerings: Offering[] }, "categories" | "offerings"> {
-  const groups: Array<{ id: string; name: string; ar: string; items: Array<[name: string, description: string | undefined, priceMinor: number]> }> = [
+  const groups: Array<{ id: string; dir: string; name: string; ar: string; items: Array<[name: string, description: string | undefined, priceMinor: number]> }> = [
     {
       id: "rz_hot",
+      dir: "hot-coffee",
       name: "Hot Coffee",
       ar: "قهوة ساخنة",
       items: [
@@ -34,6 +35,7 @@ export function razatMenu(tenantId: string): Pick<{ categories: Category[]; offe
     },
     {
       id: "rz_cold",
+      dir: "cold-coffee",
       name: "Cold Coffee",
       ar: "قهوة باردة",
       items: [
@@ -55,6 +57,7 @@ export function razatMenu(tenantId: string): Pick<{ categories: Category[]; offe
     },
     {
       id: "rz_sweets",
+      dir: "sweets",
       name: "Sweets",
       ar: "حلويات",
       items: [
@@ -69,6 +72,7 @@ export function razatMenu(tenantId: string): Pick<{ categories: Category[]; offe
     },
     {
       id: "rz_drinks",
+      dir: "drinks",
       name: "Drinks",
       ar: "مشروبات",
       items: [
@@ -83,6 +87,7 @@ export function razatMenu(tenantId: string): Pick<{ categories: Category[]; offe
     },
     {
       id: "rz_soft",
+      dir: "soft-drinks",
       name: "Soft Drinks",
       ar: "مشروبات غازية",
       items: [
@@ -95,6 +100,10 @@ export function razatMenu(tenantId: string): Pick<{ categories: Category[]; offe
       ],
     },
   ];
+
+  /** Items whose photo file is named differently from the item (the names were tidied on the way in). */
+  const photoName: Record<string, string> = { "Cold Saffron Latte": "saffron-latte", "Red Bull Passion Fruit": "red-bull-fashion-frit", "Mojito Passion Fruit": "mojito-pasionfruit" };
+  const slug = (name: string) => photoName[name] ?? name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
   const categories: Category[] = groups.map((g, i) => ({ id: g.id, tenantId, name: { en: g.name, ar: g.ar }, sortOrder: i + 1, isActive: true }));
   const offerings: Offering[] = [];
@@ -110,6 +119,7 @@ export function razatMenu(tenantId: string): Pick<{ categories: Category[]; offe
         ...(description ? { description: { en: description } } : {}),
         priceMinor,
         currency: "AED",
+        imageUrl: `/art/razat/${g.dir}/${slug(name)}.jpg`,
         sortOrder: order,
         isActive: true,
         modifierGroups: [],

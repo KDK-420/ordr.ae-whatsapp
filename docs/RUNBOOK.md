@@ -297,8 +297,8 @@ Built on branch `claude/restaurant-suite`; see `docs/MODULES_PLAN.md` section 0 
 - **RAZAT Cafe's own menu**: Admin > merchant "modules" link > "Use RAZAT Cafe's menu" calls
   `POST /merchant/admin/tenants/:id/menu` `{ menu: "razat" }` (`AdminService.loadRazatMenu`, data in
   `apps/api/src/actions/menu-razat.ts`). 52 items in Hot Coffee, Cold Coffee, Sweets, Drinks and Soft Drinks,
-  copied from the cafe's Talabat page at its regular prices (not the struck-through discount), no photos
-  (add them in the Catalog). It sets the shop up first if the business has none, switches the example
+  copied from the cafe's Talabat page at its regular prices (not the struck-through discount), with photos
+  (the cafe photos ship in `apps/dashboard/public/art/razat`; the cover image from Talabat was a stock pasta photo and is not used; the logo becomes the theme logo). It sets the shop up first if the business has none, switches the example
   items and their categories off (not deleted), and points the Bar station at the drinks and the Bakery
   station at Sweets. A second call is refused. VAT is added on top, like the rest of the shop.
 - **Not built**: online card payment and payment links. Only `MockPaymentProvider` exists
