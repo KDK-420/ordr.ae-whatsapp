@@ -143,5 +143,27 @@ describe("an events business with a shop", () => {
     // A business without events has nothing on this address.
     await request(server()).get("/v1/store/nobody/events").expect(404);
   });
+  it("Admin can add the coffee shop to an events business that already exists, once, without touching its page or colours", async () => {
+    const { auth } = await login(ADMIN.email, ADMIN.password);
+    const created = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Old Razat", blueprintId: "events", ownerEmail: "owner@old.test", ownerName: "Sami" });
+    expect(created.body.tenant.settings.modules).toBeUndefined();
+    const before = created.body.tenant.settings as Record<string, unknown>;
+    const owner = await login("owner@old.test", created.body.owner.temporaryPassword);
+    expect((await request(server()).get("/merchant/suite").set("authorization", owner.auth).expect(200)).body.modules).toEqual(["whatsapp"]);
+    const id = created.body.tenant.id as string;
+    await request(server()).post(`/merchant/admin/tenants/${id}/shop`).set("authorization", owner.auth).send({}).expect(403);
+    const added = (await request(server()).post(`/merchant/admin/tenants/${id}/shop`).set("authorization", auth).send({}).expect(200)).body;
+    expect(added.modules).toEqual(["storefront", "pos", "kds", "inventory", "whatsapp"]);
+    const menu = (await request(server()).get("/merchant/catalog").set("authorization", owner.auth).expect(200)).body.offerings as Array<{ type: string }>;
+    expect(menu.filter((o) => o.type === "product").length).toBeGreaterThan(10);
+    expect(menu.filter((o) => o.type === "service")).toHaveLength(6);
+    expect((await request(server()).get("/merchant/kds/board").set("authorization", owner.auth).expect(200)).body).toHaveProperty("tickets");
+    // The page, address and colours it had are still its own.
+    const after = (await request(server()).get("/merchant/admin/overview").set("authorization", auth).expect(200)).body.tenants.find((t: { tenant: { id: string } }) => t.tenant.id === id).tenant.settings as Record<string, unknown>;
+    expect(after.site).toEqual(before.site);
+    expect(after.theme).toEqual(before.theme);
+    // A second time would double the menu: refused.
+    await request(server()).post(`/merchant/admin/tenants/${id}/shop`).set("authorization", auth).send({}).expect(409);
+  });
 });
 

@@ -221,6 +221,21 @@ export class AdminService {
     return slug;
   }
 
+  /**
+   * Puts the coffee shop (menu, stations, stock, recipes, suppliers) onto a business that already
+   * exists, such as an events business that now also sells coffee. Refused when it already has
+   * products, so nothing the business added is ever doubled up or overwritten.
+   */
+  async addShop(tenantId: string, modules?: SuiteModule[]): Promise<Tenant> {
+    const tenant = await this.tenants.findById(tenantId);
+    if (!tenant) throw new AdminError("not_found", "merchant not found");
+    if (tenant.blueprintId !== "events" && tenant.blueprintId !== "restaurant") throw new AdminError("invalid", "a shop can be added to events and restaurant businesses");
+    if ((await this.catalog.listAllOfferings(tenantId)).some((o) => o.type === "product")) throw new AdminError("conflict", "this business already has products: add to them in the Catalog instead");
+    const coffee = demoCoffee(tenant.id);
+    const ids = await this.loadCatalog(tenant.id, coffee, new Map());
+    return this.seedSuite(tenant, coffee, ids, { modules }, true);
+  }
+
   /** Loads a demo's categories and offerings for a tenant; the maps say which stored id each demo id became. */
   private async loadCatalog(tenantId: string, demo: Pick<DemoData, "categories" | "offerings">, propertyIds: Map<string, string>) {
     const categoryIds = new Map<string, string>();
@@ -421,7 +436,7 @@ export class AdminService {
    * opening levels, a recipe per menu item, suppliers, and the shop's settings. Every id is the
    * new tenant's own; the demo's ids only say what points at what.
    */
-  private async seedSuite(tenant: Tenant, demo: CoffeeDemo, ids: { categoryIds: Map<string, string>; offeringIds: Map<string, string>; optionIds: Map<string, string> }, req: Pick<CreateTenantRequest, "modules" | "swatch">): Promise<Tenant> {
+  private async seedSuite(tenant: Tenant, demo: CoffeeDemo, ids: { categoryIds: Map<string, string>; offeringIds: Map<string, string>; optionIds: Map<string, string> }, req: Pick<CreateTenantRequest, "modules" | "swatch">, keepLook = false): Promise<Tenant> {
     let firstBranchId: string | undefined;
     for (const b of demo.branches) {
       const stations = b.stations.map((st) => ({ ...st, categoryIds: st.categoryIds.map((c) => ids.categoryIds.get(c)).filter((c): c is string => !!c) }));
@@ -453,6 +468,11 @@ export class AdminService {
     }
     // The shop's own settings come from the demo; which modules it has and how it looks stay the operator's choice.
     const { modules: demoModules, theme: demoTheme, ...shop } = demo.settings;
+    // A business that already exists keeps its own page, address and colours, and any setting it already has.
+    if (keepLook) {
+      const { site: _site, profile: _profile, ...own } = shop;
+      return (await this.tenants.updateSettings(tenant.id, { ...Object.fromEntries(Object.entries(own).filter(([k]) => !(k in tenant.settings))), modules: req.modules ? SUITE_MODULES.filter((m) => req.modules!.includes(m)) : demoModules })) ?? tenant;
+    }
     const theme = { ...(demoTheme as Record<string, unknown>), ...(req.swatch ? { swatch: req.swatch } : {}) };
     const modules = req.modules ? SUITE_MODULES.filter((m) => req.modules!.includes(m)) : demoModules;
     return (await this.tenants.updateSettings(tenant.id, { ...shop, modules, theme })) ?? tenant;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getTenantSuite, MODULE_LABELS, setTenantSuite, type SuiteModule, SWATCHES } from "@/lib/suite";
+import { addTenantShop, getTenantSuite, MODULE_LABELS, setTenantSuite, type SuiteModule, SWATCHES } from "@/lib/suite";
 
 export const ALL_MODULES = Object.keys(MODULE_LABELS) as SuiteModule[];
 
@@ -61,7 +61,7 @@ const COLOR_FIELDS = [
 ] as const;
 
 /** Change a restaurant's modules and look after it was created. */
-export function TenantSuiteDrawer({ tenant, onClose }: { tenant: { id: string; name: string; slug: string }; onClose: () => void }) {
+export function TenantSuiteDrawer({ tenant, onClose }: { tenant: { id: string; name: string; slug: string; blueprintId?: string }; onClose: () => void }) {
   const [modules, setModules] = useState<SuiteModule[] | null>(null);
   const [swatch, setSwatch] = useState("espresso");
   const [colors, setColors] = useState<Record<string, string>>({});
@@ -84,6 +84,23 @@ export function TenantSuiteDrawer({ tenant, onClose }: { tenant: { id: string; n
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Could not load"));
   }, [tenant.id]);
+
+  const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState(false);
+  async function addShop() {
+    if (!window.confirm(`Add the example coffee shop (menu, bar and bakery stations, stock, recipes, suppliers) to ${tenant.name}? It can be edited or deleted afterwards.`)) return;
+    setAdding(true);
+    setError(null);
+    try {
+      const r = await addTenantShop(tenant.id);
+      setModules(r.modules as SuiteModule[]);
+      setAdded(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add the shop");
+    } finally {
+      setAdding(false);
+    }
+  }
 
   const pickSwatch = (id: string) => {
     setSwatch(id);
@@ -125,6 +142,17 @@ export function TenantSuiteDrawer({ tenant, onClose }: { tenant: { id: string; n
         <h3 className="mt-6 text-sm font-semibold">Modules</h3>
         <p className="mb-2 text-xs text-slate-500">The restaurant sees menus only for what is ticked. Changes apply on their next page load.</p>
         {modules ? <ModulePicker value={modules} onChange={setModules} /> : <p className="text-sm text-slate-400">Loading…</p>}
+
+        {tenant.blueprintId === "events" || tenant.blueprintId === "restaurant" ? (
+          <div className="mt-4 rounded-lg border border-slate-200 p-3 text-sm">
+            <p className="font-medium">Example coffee shop</p>
+            <p className="mt-0.5 text-xs text-slate-500">Loads a coffee and bakery menu with photos, kitchen stations, stock, recipes and suppliers, and switches on all the modules. Only for a business with no products yet; its own page and colours are kept.</p>
+            {added ? <p className="mt-2 text-xs text-green-700">Added. Reload the business&apos;s dashboard to see Apps, the store and Shop orders.</p> : null}
+            <button type="button" onClick={() => void addShop()} disabled={adding || added} className="mt-2 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 disabled:opacity-50">
+              {adding ? "Adding…" : "Add the example shop"}
+            </button>
+          </div>
+        ) : null}
 
         <h3 className="mt-6 text-sm font-semibold">Theme</h3>
         <p className="mb-2 text-xs text-slate-500">One look for the ordering site and the staff apps.</p>

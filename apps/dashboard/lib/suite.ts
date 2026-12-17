@@ -130,6 +130,7 @@ export interface AdminSuite {
   listInSearch: boolean;
 }
 export const getTenantSuite = (tenantId: string) => call<AdminSuite>(`/merchant/admin/tenants/${encodeURIComponent(tenantId)}/suite`);
+export const addTenantShop = (tenantId: string) => call<{ modules: string[] }>(`/merchant/admin/tenants/${encodeURIComponent(tenantId)}/shop`, json({}));
 export const setTenantSuite = (tenantId: string, patch: { modules?: SuiteModule[]; theme?: Partial<Theme>; listInSearch?: boolean }) =>
   call<unknown>(`/merchant/admin/tenants/${encodeURIComponent(tenantId)}/suite`, json(patch, "PATCH"));
 

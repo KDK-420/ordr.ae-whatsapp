@@ -35,7 +35,7 @@ export function AdminConsole() {
   const [templatesOf, setTemplatesOf] = useState<{ id: string; name: string } | null>(null);
   const [reveal, setReveal] = useState<{ title: string; email: string; password: string } | null>(null);
   const [creating, setCreating] = useState(false);
-  const [suiteOf, setSuiteOf] = useState<{ id: string; name: string; slug: string } | null>(null);
+  const [suiteOf, setSuiteOf] = useState<{ id: string; name: string; slug: string; blueprintId?: string } | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -118,7 +118,7 @@ export function AdminConsole() {
                   </td>
                   <td className="px-4 py-3 capitalize">
                     {t.tenant.blueprintId}
-                    {t.tenant.blueprintId === "restaurant" ? (
+                    {t.tenant.blueprintId === "restaurant" || t.tenant.blueprintId === "events" ? (
                       <button type="button" onClick={() => setSuiteOf(t.tenant)} className="mt-0.5 block text-xs normal-case text-slate-500 underline hover:text-slate-800">
                         {Array.isArray(t.tenant.settings?.modules) ? `${(t.tenant.settings.modules as string[]).length} of 5 modules` : "WhatsApp only"} · theme
                       </button>

@@ -106,6 +106,16 @@ export class AdminController {
     return this.admin.createTenant(parse(CreateTenantSchema, body)).catch(rethrow);
   }
 
+  /** Adds the example coffee shop (menu, stations, stock) to an existing events or restaurant business. */
+  @Post("tenants/:tenantId/shop")
+  @HttpCode(200)
+  async addShop(@CurrentUser() user: AuthUser, @Param("tenantId") tenantId: string, @Body() body: unknown) {
+    requirePlatformAdmin(user);
+    const { modules } = parse(z.object({ modules: z.array(z.enum(SUITE_MODULES)).max(SUITE_MODULES.length).optional() }), body ?? {});
+    const tenant = await this.admin.addShop(tenantId, modules).catch(rethrow);
+    return { modules: (tenant.settings.modules as string[] | undefined) ?? [] };
+  }
+
   @Post("tenants/:tenantId/owners/:userId/reset-password")
   @HttpCode(200)
   resetOwnerPassword(@CurrentUser() user: AuthUser, @Param("tenantId") tenantId: string, @Param("userId") userId: string) {
