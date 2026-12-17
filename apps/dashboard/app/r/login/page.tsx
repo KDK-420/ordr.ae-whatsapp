@@ -20,5 +20,5 @@ export default async function StaffLoginPage() {
     .then((res) => (res.ok ? (res.json() as Promise<PublicStore>) : null))
     .catch(() => null);
   const name = store?.name ?? slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-  return <StaffLogin name={name} style={themeStyle(store?.theme ?? ESPRESSO)} next="/admin" />;
+  return <StaffLogin name={name} logoUrl={store?.theme?.logoUrl} style={themeStyle(store?.theme ?? ESPRESSO)} next="/admin" />;
 }

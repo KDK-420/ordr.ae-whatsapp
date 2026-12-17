@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import {
   addPooledNumber,
@@ -17,7 +18,7 @@ import { NumberSetupPanel } from "./admin/number-setup";
 import { TemplatesPanel } from "./admin/templates";
 import { AdminSales } from "./admin-sales";
 import type { SuiteModule } from "@/lib/suite";
-import { ALL_MODULES, ModulePicker, SwatchPicker, TenantSuiteDrawer } from "./admin-suite";
+import { ALL_MODULES, ModulePicker, SwatchPicker } from "./admin-suite";
 
 const inputCls = "w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand";
 
@@ -35,7 +36,7 @@ export function AdminConsole() {
   const [templatesOf, setTemplatesOf] = useState<{ id: string; name: string } | null>(null);
   const [reveal, setReveal] = useState<{ title: string; email: string; password: string } | null>(null);
   const [creating, setCreating] = useState(false);
-  const [suiteOf, setSuiteOf] = useState<{ id: string; name: string; slug: string; blueprintId?: string } | null>(null);
+  const [addingNumber, setAddingNumber] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -64,14 +65,19 @@ export function AdminConsole() {
 
   return (
     <div className="max-w-6xl space-y-8">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">Admin</h1>
-          <p className="mt-1 text-sm text-slate-600">Merchants on this platform and the WhatsApp numbers they use. Numbers come from ordr.ae's own WhatsApp account; onboarding a merchant is: add a number once, create the tenant, hand over the login.</p>
+          <p className="mt-1 text-sm text-slate-600">Merchants, their WhatsApp numbers and what they sell.</p>
         </div>
-        <button type="button" onClick={() => setCreating(true)} className="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark">
-          New merchant
-        </button>
+        <div className="flex gap-2">
+          <Link href="/admin/stores" className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50">
+            Store setup
+          </Link>
+          <button type="button" onClick={() => setCreating(true)} className="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark">
+            New merchant
+          </button>
+        </div>
       </div>
       {error ? (
         <div role="alert" className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-xl items-start justify-between gap-3 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 shadow-lg">
@@ -96,17 +102,19 @@ export function AdminConsole() {
       ) : null}
 
       <section>
-        <h2 className="mb-2 font-semibold">Merchants</h2>
+        <h2 className="mb-2 font-semibold">
+          Merchants {data ? <span className="font-normal text-slate-400">({data.tenants.length})</span> : null}
+        </h2>
         <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-start text-xs uppercase tracking-wide text-slate-500">
               <tr>
-                <th className="px-4 py-2">Name</th>
-                <th className="px-4 py-2">Vertical</th>
-                <th className="px-4 py-2">WhatsApp number</th>
-                <th className="px-4 py-2">Owners</th>
-                <th className="px-4 py-2">Templates</th>
-                <th className="px-4 py-2"></th>
+                <th className="px-4 py-2 text-start">Name</th>
+                <th className="px-4 py-2 text-start">Vertical</th>
+                <th className="px-4 py-2 text-start">WhatsApp number</th>
+                <th className="px-4 py-2 text-start">Owners</th>
+                <th className="px-4 py-2 text-start">Templates</th>
+                <th className="px-4 py-2 text-start"></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -118,11 +126,6 @@ export function AdminConsole() {
                   </td>
                   <td className="px-4 py-3 capitalize">
                     {t.tenant.blueprintId}
-                    {t.tenant.blueprintId === "restaurant" || t.tenant.blueprintId === "events" ? (
-                      <button type="button" onClick={() => setSuiteOf(t.tenant)} className="mt-0.5 block text-xs normal-case text-slate-500 underline hover:text-slate-800">
-                        {Array.isArray(t.tenant.settings?.modules) ? `${(t.tenant.settings.modules as string[]).length} of 5 modules` : t.tenant.blueprintId === "events" ? "WhatsApp only · add shop" : "WhatsApp only"} · theme
-                      </button>
-                    ) : null}
                   </td>
                   <td className="px-4 py-3">{t.channel ? t.channel.displayPhone : <span className="text-slate-400">none</span>}</td>
                   <td className="px-4 py-3 text-xs">
@@ -169,24 +172,34 @@ export function AdminConsole() {
       </section>
 
       <section>
-        <h2 className="mb-2 font-semibold">Number pool</h2>
-        <p className="mb-3 text-sm text-slate-600">
-          Add each number from Meta's WhatsApp Manager: the values are on the number's API setup page, and the token is a system user token with messaging and management permissions. Then open WhatsApp setup on the number to verify the SIM, register it with Meta, and set its display name, profile and picture.
-        </p>
-        <AddNumberForm
-          onAdded={async () => {
-            await refresh();
-          }}
-        />
-        <div className="mt-4 overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <h2 className="font-semibold">
+            WhatsApp numbers {data ? <span className="font-normal text-slate-400">({data.numbers.filter((n) => !n.tenantId).length} free of {data.numbers.length})</span> : null}
+          </h2>
+          <button type="button" onClick={() => setAddingNumber((v) => !v)} aria-expanded={addingNumber} className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-50">
+            {addingNumber ? "Close" : "Add number"}
+          </button>
+        </div>
+        {addingNumber ? (
+          <div className="mb-4">
+            <p className="mb-2 text-xs text-slate-500">The values are on the number's API setup page in Meta's WhatsApp Manager; the token is a system user token with messaging and management permissions.</p>
+            <AddNumberForm
+              onAdded={async () => {
+                setAddingNumber(false);
+                await refresh();
+              }}
+            />
+          </div>
+        ) : null}
+        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-start text-xs uppercase tracking-wide text-slate-500">
               <tr>
-                <th className="px-4 py-2">Number</th>
-                <th className="px-4 py-2">Label</th>
-                <th className="px-4 py-2">Phone number ID</th>
-                <th className="px-4 py-2">Used by</th>
-                <th className="px-4 py-2"></th>
+                <th className="px-4 py-2 text-start">Number</th>
+                <th className="px-4 py-2 text-start">Label</th>
+                <th className="px-4 py-2 text-start">Phone number ID</th>
+                <th className="px-4 py-2 text-start">Used by</th>
+                <th className="px-4 py-2 text-start"></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -236,15 +249,6 @@ export function AdminConsole() {
             setCreating(false);
             setReveal({ title: `${r.tenant.name} is ready${r.channel ? ` on ${r.channel.displayPhone}` : ""}`, email: r.owner.email, password: r.owner.temporaryPassword });
             await refresh();
-          }}
-        />
-      ) : null}
-      {suiteOf ? (
-        <TenantSuiteDrawer
-          tenant={suiteOf}
-          onClose={() => {
-            setSuiteOf(null);
-            void refresh();
           }}
         />
       ) : null}

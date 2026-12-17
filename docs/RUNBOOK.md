@@ -246,8 +246,8 @@ The subdomain is the tenant's slug.
 Built on branch `claude/restaurant-suite`; see `docs/MODULES_PLAN.md` section 0 for the status.
 
 - **Modules** are per restaurant, in `tenant.settings.modules`: `storefront`, `pos`, `kds`,
-  `inventory`, `whatsapp`. The operator sets them in the Admin console (New merchant, or the
-  "modules · theme" link on a restaurant row), which calls `PATCH /merchant/admin/tenants/:id/suite`.
+  `inventory`, `whatsapp`. The operator sets them in the Admin console (New merchant, or Admin > Store setup
+  (`/admin/stores`) > Set up on the business), which calls `PATCH /merchant/admin/tenants/:id/suite`.
   A tenant without the key has `whatsapp` only.
 - **Theme** is `tenant.settings.theme`: a swatch (`espresso`, `olive_grove`, `chili`, `ocean`,
   `midnight`, `custom`), optional custom colours, `tagline`, `logoUrl`.
@@ -294,7 +294,7 @@ Built on branch `claude/restaurant-suite`; see `docs/MODULES_PLAN.md` section 0 
   "Table T4" on the tracking page. Payment is at the table (cash or card with staff).
 - **Printing codes**: Settings > "Table QR codes" (`/settings/tables`, shown when the storefront module is
   on). Staff pick a count (T1..Tn) or type their own names and print; the page prints without the app header.
-- **RAZAT Cafe's own menu**: Admin > merchant "modules" link > "Use RAZAT Cafe's menu" calls
+- **RAZAT Cafe's own menu**: Admin > Store setup > RAZAT Cafe > Set up > "Use RAZAT Cafe's menu" calls
   `POST /merchant/admin/tenants/:id/menu` `{ menu: "razat" }` (`AdminService.loadRazatMenu`, data in
   `apps/api/src/actions/menu-razat.ts`). 52 items in Hot Coffee, Cold Coffee, Sweets, Drinks and Soft Drinks,
   copied from the cafe's Talabat page at its regular prices (not the struck-through discount), with photos
@@ -304,6 +304,16 @@ Built on branch `claude/restaurant-suite`; see `docs/MODULES_PLAN.md` section 0 
 - **Not built**: online card payment and payment links. Only `MockPaymentProvider` exists
   (`PAYMENT_PROVIDER` is `mock`); a real provider (Stripe, Telr, Network International...) and a merchant
   account are needed first.
+
+### Admin and sign-in pages
+
+- **Admin** (`/admin`, platform operators only) holds the essentials: merchants (owners, password
+  reset, template status), New merchant, WhatsApp numbers (the add form opens from "Add number") and
+  sales by merchant. **Store setup** (`/admin/stores`) lists restaurants and events businesses only and
+  opens the store drawer: modules, theme and logo, the example shop, RAZAT's menu, search listing.
+- **Sign-in**: `/login` (merchants) and `<slug>.ordr.ae/admin/login` (shop staff, in the shop's colours
+  and logo) share `components/auth/sign-in-form.tsx`. Wide screens get a brand panel beside the form;
+  phones get the form only. `/login` follows the saved light/dark theme (boot script), not the language.
 
 ## Money and financial reports (every business type)
 
