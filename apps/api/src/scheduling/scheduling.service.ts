@@ -216,8 +216,8 @@ export class SchedulingService {
   /** Bookable services, in catalog order. */
   async services(tenantId: string): Promise<Offering[]> {
     const all = await this.catalog.listAllOfferings(tenantId);
-    // Group class programs are booked by the seat (ClassService), never as an appointment.
-    return all.filter((o) => o.isActive && o.type !== "class");
+    // Group class programs are booked by the seat (ClassService), never as an appointment; shop items are bought, not booked.
+    return all.filter((o) => o.isActive && o.type !== "class" && o.type !== "product");
   }
 
   async service(tenantId: string, offeringId: string): Promise<Offering> {

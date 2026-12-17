@@ -420,7 +420,8 @@ export const login = (email: string, password: string) =>
   call<{ token: string; expiresAt: string }>("/merchant/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
 export const logout = () => call<void>("/merchant/auth/logout", { method: "POST" });
 export const me = () => call<Me>("/merchant/me");
-export const listOrders = (scope: "board" | "active" | "all" = "board") => call<OrderList>(`/merchant/orders?scope=${scope}`);
+/** `kind` splits an events business that also runs a shop: "events" are the bookings, "shop" the counter and web orders. */
+export const listOrders = (scope: "board" | "active" | "all" = "board", kind?: "events" | "shop") => call<OrderList>(`/merchant/orders?scope=${scope}${kind ? `&kind=${kind}` : ""}`);
 export const getOrder = (id: string) => call<OrderView>(`/merchant/orders/${encodeURIComponent(id)}`);
 export const transitionOrder = (id: string, event: string) =>
   call<OrderView>(`/merchant/orders/${encodeURIComponent(id)}/transition`, { method: "POST", body: JSON.stringify({ event }) });

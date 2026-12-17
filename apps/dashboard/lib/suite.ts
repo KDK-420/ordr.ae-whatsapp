@@ -472,6 +472,8 @@ export interface StoreItem {
 export interface PublicStore {
   slug: string;
   name: string;
+  /** True for a business that takes event requests: its site gets an Events tab. */
+  events?: boolean;
   language: string;
   languages: string[];
   theme: Theme;
@@ -527,3 +529,44 @@ const store = (slug: string) => `/v1/store/${encodeURIComponent(slug)}`;
 export const storeQuote = (slug: string, input: { lines: LineInput[]; fulfillmentType: "pickup" | "delivery" }) => call<Quote>(`${store(slug)}/quote`, json(input));
 export const storeOrder = (slug: string, input: StoreOrderInput) => call<{ token: string; order: TrackedOrder }>(`${store(slug)}/orders`, json(input));
 export const storeTrack = (slug: string, token: string) => call<TrackedOrder>(`${store(slug)}/orders/${encodeURIComponent(token)}`);
+
+export interface StoreEventPackage {
+  id: string;
+  name: string;
+  description?: string;
+  imageUrl?: string;
+  durationMinutes: number;
+  totalMinor: number;
+  total: string;
+  depositMinor: number;
+  deposit: string;
+}
+export interface StoreEvents {
+  depositPercent: number;
+  emirates: string[];
+  packages: StoreEventPackage[];
+}
+export interface StoreEventRequestInput {
+  packageId: string;
+  startAt: string;
+  eventType: string;
+  emirate: string;
+  venue: string;
+  guests?: number;
+  notes?: string;
+  name: string;
+  phone: string;
+  language?: "en" | "ar";
+}
+export interface StoreEventRequested {
+  number: number;
+  status: string;
+  startAt: string;
+  total: string;
+  deposit: string;
+  depositMinor: number;
+}
+export const storeEvents = (slug: string) => call<StoreEvents>(`${store(slug)}/events`);
+export const storeEventDates = (slug: string, packageId: string) => call<{ dates: string[] }>(`${store(slug)}/events/dates?package=${encodeURIComponent(packageId)}&days=45`);
+export const storeEventTimes = (slug: string, packageId: string, date: string) => call<{ date: string; times: Array<{ startAt: string; label: string }> }>(`${store(slug)}/events/times?package=${encodeURIComponent(packageId)}&date=${date}`);
+export const storeEventRequest = (slug: string, input: StoreEventRequestInput) => call<StoreEventRequested>(`${store(slug)}/events/requests`, json(input));

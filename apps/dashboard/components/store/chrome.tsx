@@ -31,6 +31,7 @@ function Header() {
     { href: home, label: "Home" },
     { href: `${base}/menu`, label: "Menu" },
     { href: `${base}/menu`, label: "Order Online" },
+    ...(store.events ? [{ href: `${base}/events`, label: "Events" }] : []),
     { href: `${home}#about`, label: "About" },
     { href: `${home}#contact`, label: "Contact" },
   ];

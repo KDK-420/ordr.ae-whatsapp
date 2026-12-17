@@ -372,7 +372,7 @@ export class InMemoryOrderRepository implements OrderRepository {
       .map((x) => structuredClone(x));
   }
 
-  async listRecent(tenantId: string, opts: { customerId?: string; branchId?: string; statuses?: string[]; since?: Date; createdSince?: Date; limit?: number } = {}): Promise<Order[]> {
+  async listRecent(tenantId: string, opts: { customerId?: string; branchId?: string; statuses?: string[]; kinds?: string[]; since?: Date; createdSince?: Date; limit?: number } = {}): Promise<Order[]> {
     const limit = opts.limit ?? 100;
     return this.orders
       .filter((x) => x.tenantId === tenantId)
@@ -380,6 +380,7 @@ export class InMemoryOrderRepository implements OrderRepository {
       .filter((x) => !opts.createdSince || new Date(x.createdAt) >= opts.createdSince)
       .filter((x) => !opts.customerId || x.customerId === opts.customerId)
       .filter((x) => !opts.statuses || opts.statuses.includes(x.status))
+      .filter((x) => !opts.kinds || opts.kinds.includes(x.kind))
       .filter((x) => !opts.since || new Date(x.updatedAt) >= opts.since)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.number - a.number)
       .slice(0, limit)

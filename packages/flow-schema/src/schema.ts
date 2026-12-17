@@ -165,6 +165,8 @@ export const BlueprintSchema = z
     offeringType: z.enum(["product", "service", "stay"]),
     fulfillmentTypes: z.array(z.string().min(1)).min(1),
     orderStates: StateMachineSchema,
+    /** For a business that sells goods and also takes bookings: the flow of its shop orders (kind "order"). Bookings use `orderStates`. */
+    shopOrderStates: StateMachineSchema.optional(),
     entryFlow: z.string().min(1),
     /** Flow to run when a session has expired or the customer writes something unrecognized. */
     fallbackFlow: z.string().optional(),
@@ -202,4 +204,10 @@ export function parseBlueprint(input: unknown): Blueprint {
   throw new BlueprintValidationError(
     result.error.issues.map((i) => ({ path: i.path.map(String).join("."), message: i.message })),
   );
+}
+
+/** The order status flow for an order of this kind: shop orders may have their own, everything else follows `orderStates`. */
+type OrderMachine = z.infer<typeof StateMachineSchema>;
+export function machineFor(blueprint: { orderStates: OrderMachine; shopOrderStates?: OrderMachine }, kind: string): OrderMachine {
+  return kind === "order" && blueprint.shopOrderStates ? blueprint.shopOrderStates : blueprint.orderStates;
 }

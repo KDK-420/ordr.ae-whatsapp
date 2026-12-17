@@ -353,6 +353,9 @@ function NewTenantDrawer({ overview, onClose, onCreated }: { overview: AdminOver
   // Events demos can come with an example team and event requests at every stage.
   const events = form.blueprintId === "events";
   const [sampleBookings, setSampleBookings] = useState(true);
+  // An events business can also sell coffee and food: the online store, till, kitchen screen and stock beside the event bookings.
+  const [shop, setShop] = useState(true);
+  const suite = restaurant || (events && shop);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -361,7 +364,7 @@ function NewTenantDrawer({ overview, onClose, onCreated }: { overview: AdminOver
     setBusy(true);
     setError(null);
     try {
-      await onCreated(await createTenant({ ...form, numberId: form.numberId || undefined, ...(restaurant ? { modules, swatch, ...(form.seedDemo && demoSet ? { demoSet } : {}) } : {}), ...((academy || events) && form.seedDemo && sampleBookings ? { sampleBookings: true } : {}) }));
+      await onCreated(await createTenant({ ...form, numberId: form.numberId || undefined, ...(suite ? { modules, swatch, ...(form.seedDemo && (restaurant ? demoSet === "coffee" : true) ? { demoSet: "coffee" as const } : {}) } : {}), ...((academy || events) && form.seedDemo && sampleBookings ? { sampleBookings: true } : {}) }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create the merchant");
     } finally {
@@ -425,11 +428,20 @@ function NewTenantDrawer({ overview, onClose, onCreated }: { overview: AdminOver
             </select>
             {free.length === 0 ? <span className="mt-1 block text-xs text-slate-500">No free numbers in the pool; add one below the merchants list first.</span> : null}
           </label>
-          {restaurant ? (
+          {events ? (
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" checked={shop} onChange={(e) => setShop(e.target.checked)} />
+              <span>
+                Also run a shop: online store, till, kitchen screen and stock
+                <span className="mt-0.5 block text-xs text-slate-500">Coffee and food orders next to the event bookings. With the demo loaded, the shop comes with a coffee menu, stations, stock and recipes.</span>
+              </span>
+            </label>
+          ) : null}
+          {suite ? (
             <>
               <div>
                 <p className="text-sm font-medium">Modules</p>
-                <p className="mb-2 text-xs text-slate-500">The restaurant sees menus only for what is ticked. You can change this later.</p>
+                <p className="mb-2 text-xs text-slate-500">The business sees menus only for what is ticked. You can change this later.</p>
                 <ModulePicker value={modules} onChange={setModules} />
               </div>
               <div>

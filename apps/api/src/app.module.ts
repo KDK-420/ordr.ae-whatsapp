@@ -120,6 +120,7 @@ import { PosService } from "./suite/pos.service";
 import { RateLimiter } from "./suite/rate-limit";
 import { RealtimeHub } from "./suite/realtime";
 import { SuiteRouting } from "./suite/routing";
+import { StoreEventsController } from "./suite/store-events.controller";
 import { StoreService } from "./suite/store.service";
 import { SuiteOrderService } from "./suite/suite-order.service";
 import { InventoryController, KdsController, PosController, StoreController, SuiteAdminController, SuiteController } from "./suite/suite.controllers";
@@ -518,6 +519,7 @@ export class AppModule {
               ClassController,
               StaffingController,
               StoreController,
+              StoreEventsController,
             ]
           : [],
       providers,

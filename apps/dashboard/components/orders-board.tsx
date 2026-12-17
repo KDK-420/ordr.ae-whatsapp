@@ -45,7 +45,8 @@ function columnsFor(states: StateMachine | null): Column[] {
   ];
 }
 
-export function OrdersBoard() {
+/** `kind` "shop" is the counter and web orders of an events business that also sells coffee; otherwise the board shows what the business takes (events for an events business). */
+export function OrdersBoard({ kind }: { kind?: "shop" } = {}) {
   const t = useT();
   const [orders, setOrders] = useState<OrderView[]>([]);
   const [states, setStates] = useState<StateMachine | null>(null);
@@ -57,20 +58,27 @@ export function OrdersBoard() {
   /** The kind of business, for its own words on the cards ("At the academy"). */
   const [blueprintId, setBlueprintId] = useState<string | undefined>(undefined);
   const [tz, setTz] = useState("Asia/Dubai");
-  const words = orderWords(blueprintId);
+  /** Which orders this board asks for: set once the business is known, so a mixed business never flashes the other list. */
+  const [ask, setAsk] = useState<"events" | "shop" | undefined | null>(null);
+  const shop = kind === "shop";
+  // The shop board speaks of plain orders; the events board of events.
+  const words = orderWords(shop ? undefined : blueprintId);
 
   useEffect(() => {
     me()
       .then((s) => {
         setBlueprintId(s.tenant?.blueprintId);
         if (s.tenant?.timezone) setTz(s.tenant.timezone);
+        const mixed = s.tenant?.blueprintId === "events" && (s.tenant.suite?.some((m) => m !== "whatsapp") ?? false);
+        setAsk(shop ? "shop" : mixed ? "events" : undefined);
       })
-      .catch(() => undefined);
-  }, []);
+      .catch(() => setAsk(shop ? "shop" : undefined));
+  }, [shop]);
 
   const refresh = useCallback(async () => {
+    if (ask === null) return;
     try {
-      const data = await listOrders("board");
+      const data = await listOrders("board", ask);
       setOrders(data.orders);
       setStates(data.states);
       setError(null);
@@ -79,7 +87,7 @@ export function OrdersBoard() {
     } finally {
       setLoaded(true);
     }
-  }, []);
+  }, [ask]);
 
   useEffect(() => {
     void refresh();
@@ -123,7 +131,7 @@ export function OrdersBoard() {
   return (
     <div>
       <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-xl font-semibold">{t(words.title)}</h1>
+        <h1 className="text-xl font-semibold">{t(shop ? "Shop orders" : words.title)}</h1>
         <div className="text-sm text-slate-500">
           {error ? <span className="text-red-600">{error}</span> : loaded ? t("Refreshes every {n}s", { n: POLL_MS / 1000 }) : t("Loading…")}
         </div>
@@ -139,14 +147,14 @@ export function OrdersBoard() {
             <div className="space-y-3">
               {col.orders.length === 0 ? <p className="py-6 text-center text-xs text-slate-400">{t("Nothing here")}</p> : null}
               {col.orders.map((o) => (
-                <OrderCard key={o.id} order={o} blueprintId={blueprintId} tz={tz} busy={busy} onAction={apply} onOpen={() => setSelected(o.id)} />
+                <OrderCard key={o.id} order={o} blueprintId={shop ? undefined : blueprintId} tz={tz} busy={busy} onAction={apply} onOpen={() => setSelected(o.id)} />
               ))}
             </div>
           </section>
         ))}
       </div>
 
-      {current ? <OrderDetail order={current} states={states} blueprintId={blueprintId} tz={tz} busy={busy} onAction={apply} onChanged={refresh} onClose={() => setSelected(null)} /> : null}
+      {current ? <OrderDetail order={current} states={states} blueprintId={shop ? undefined : blueprintId} tz={tz} busy={busy} onAction={apply} onChanged={refresh} onClose={() => setSelected(null)} /> : null}
     </div>
   );
 }

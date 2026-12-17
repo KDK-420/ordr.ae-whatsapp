@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { machineFor } from "@ordr/flow-schema";
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { type CartModifier, localized, type Offering, type Order, type OrderItem, vatIncludedIn, vatOnTopOf } from "@ordr/domain";
 import { OrderService } from "../orders/order.service";
@@ -106,7 +107,7 @@ export class SuiteOrderService {
 
     const lines: PricedLine[] = input.lines.map((line) => {
       const offering = offerings.get(line.offeringId);
-      if (!offering || !offering.isActive) throw new BadRequestException(`"${line.offeringId}" is not on the menu any more`);
+      if (!offering || !offering.isActive || offering.type !== "product") throw new BadRequestException(`"${line.offeringId}" is not on the menu any more`);
       const title = localized(offering.name, language, settings.tenant.defaultLanguage);
       if (!Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > MAX_QUANTITY) throw new BadRequestException(`quantity of ${title} must be between 1 and ${MAX_QUANTITY}`);
       const chosen = new Set(line.optionIds ?? []);
@@ -161,7 +162,7 @@ export class SuiteOrderService {
             tenantId: input.tenantId,
             customerId: customer.id,
             kind: "order",
-            initialStatus: blueprint.orderStates.initial,
+            initialStatus: machineFor(blueprint, "order").initial,
             fulfillmentType: input.fulfillmentType,
             source: input.source,
             items,

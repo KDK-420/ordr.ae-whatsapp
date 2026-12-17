@@ -2,10 +2,10 @@ import { type NextRequest, NextResponse } from "next/server";
 import { customerSlug, SITE_BASE_DOMAINS } from "./lib/hosts";
 
 const SESSION_COOKIE = "ordr_session";
-const APP_PREFIXES = ["/roster", "/home", "/orders", "/calendar", "/classes", "/team", "/properties", "/inbox", "/catalog", "/reports", "/financials", "/settings", "/demo", "/admin", "/r"];
+const APP_PREFIXES = ["/roster", "/home", "/orders", "/shop-orders", "/calendar", "/classes", "/team", "/properties", "/inbox", "/catalog", "/reports", "/financials", "/settings", "/demo", "/admin", "/r"];
 
 /** Ordering-site pages a restaurant's host serves besides its front page. */
-const STORE_PREFIXES = ["/menu", "/checkout", "/o"];
+const STORE_PREFIXES = ["/menu", "/checkout", "/o", "/events"];
 
 /** The old marketing pages on the app host moved to the product website. */
 const MOVED_PAGES: Record<string, string> = {
@@ -95,4 +95,4 @@ export function proxy(request: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/", "/chat", "/for/:path*", "/roster/:path*", "/home/:path*", "/orders/:path*", "/calendar/:path*", "/classes/:path*", "/team/:path*", "/properties/:path*", "/inbox/:path*", "/catalog/:path*", "/reports/:path*", "/financials/:path*", "/settings/:path*", "/demo/:path*", "/admin/:path*", "/r/:path*", "/menu/:path*", "/checkout/:path*", "/o/:path*", "/login"] };
+export const config = { matcher: ["/", "/chat", "/for/:path*", "/roster/:path*", "/home/:path*", "/orders/:path*", "/shop-orders/:path*", "/calendar/:path*", "/classes/:path*", "/team/:path*", "/properties/:path*", "/inbox/:path*", "/catalog/:path*", "/reports/:path*", "/financials/:path*", "/settings/:path*", "/demo/:path*", "/admin/:path*", "/r/:path*", "/menu/:path*", "/events/:path*", "/checkout/:path*", "/o/:path*", "/login"] };

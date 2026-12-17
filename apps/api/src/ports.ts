@@ -578,7 +578,7 @@ export interface OrderRepository {
   updateStatus(tenantId: string, orderId: string, status: string, event: { type: string; payload?: unknown }, outbox?: OutboxFactory): Promise<Order>;
   listByStatus(tenantId: string, statuses: string[], limit?: number): Promise<Order[]>;
   /** Newest first, optionally restricted to one customer or branch, to statuses, to orders updated after `since` or created after `createdSince`. */
-  listRecent(tenantId: string, opts?: { customerId?: string; branchId?: string; statuses?: string[]; since?: Date; createdSince?: Date; limit?: number }): Promise<Order[]>;
+  listRecent(tenantId: string, opts?: { customerId?: string; branchId?: string; statuses?: string[]; kinds?: string[]; since?: Date; createdSince?: Date; limit?: number }): Promise<Order[]>;
   /** Every order and booking placed in [from, to), oldest first, whatever became of it: the financial report reads these. */
   listCreated(tenantId: string, opts: { from: Date; to: Date; branchId?: string }): Promise<Order[]>;
   /** Changes order fields and line kitchen fields in one write; no status change, no event. */

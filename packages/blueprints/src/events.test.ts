@@ -38,7 +38,10 @@ describe("events blueprint", () => {
     expect(blueprints.events).toBe(events);
     expect(events.flows.map((f) => f.id).sort()).toEqual(["book_event", "language", "main_menu", "my_bookings", "packages", "photos", "talk_to_us"]);
     expect(events.offeringType).toBe("service");
-    expect(events.fulfillmentTypes).toEqual(["at_venue"]);
+    // An event is at the venue; the shop beside it also takes pickup, delivery and dine-in. The first one is what an event uses.
+    expect(events.fulfillmentTypes).toEqual(["at_venue", "pickup", "delivery", "dine_in"]);
+    expect(events.shopOrderStates?.initial).toBe("placed");
+    expect(events.shopOrderStates?.states).toContain("preparing");
     expect(events.orderStates.initial).toBe("requested");
     expect(events.orderStates.transitions).toContainEqual({ from: "confirmed", to: "in_progress", on: "begin" });
     expect(events.dashboardModules).toContain("staffing");

@@ -28,10 +28,10 @@ export class MerchantOrdersController {
   constructor(@Inject(MerchantOrdersService) private readonly orders: MerchantOrdersService) {}
 
   @Get()
-  list(@CurrentUser() user: AuthUser, @Query("scope") scope?: string, @Query("limit") limit?: string) {
+  list(@CurrentUser() user: AuthUser, @Query("scope") scope?: string, @Query("limit") limit?: string, @Query("kind") kind?: string) {
     const s = (SCOPES as string[]).includes(scope ?? "") ? (scope as OrderScope) : "board";
     const n = Math.min(Math.max(Number(limit) || 100, 1), 500);
-    return this.orders.list(user.tenantId, s, n);
+    return this.orders.list(user.tenantId, s, n, kind === "shop" || kind === "events" ? kind : undefined);
   }
 
   @Get(":id")

@@ -182,4 +182,5 @@ export const AR_EVENTS: Record<string, string> = {
   "People working that day get their events at this hour, for example 7 for 07:00.": "يتلقى العاملون في ذلك اليوم مناسباتهم في هذه الساعة، مثلاً 7 تعني 07:00.",
   "Nobody is on this event yet. Put people on it below: each is told on WhatsApp and sees it on their roster.": "لا أحد ضمن هذه المناسبة بعد. أضف الأشخاص أدناه: يُبلَّغ كل منهم على واتساب وتظهر المناسبة في جدوله.",
   "Nobody is on this event yet.": "لا أحد ضمن هذه المناسبة بعد.",
+  "Shop orders": "طلبات المتجر",
 };

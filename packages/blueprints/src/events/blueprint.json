@@ -10,7 +10,10 @@
   ],
   "offeringType": "service",
   "fulfillmentTypes": [
-    "at_venue"
+    "at_venue",
+    "pickup",
+    "delivery",
+    "dine_in"
   ],
   "orderStates": {
     "initial": "requested",
@@ -50,6 +53,77 @@
       },
       {
         "from": "in_progress",
+        "to": "completed",
+        "on": "complete"
+      }
+    ],
+    "terminal": [
+      "completed",
+      "cancelled",
+      "rejected"
+    ]
+  },
+  "shopOrderStates": {
+    "initial": "placed",
+    "states": [
+      "placed",
+      "accepted",
+      "preparing",
+      "ready",
+      "out_for_delivery",
+      "delivered",
+      "completed",
+      "cancelled",
+      "rejected"
+    ],
+    "transitions": [
+      {
+        "from": "placed",
+        "to": "accepted",
+        "on": "accept"
+      },
+      {
+        "from": "placed",
+        "to": "rejected",
+        "on": "reject"
+      },
+      {
+        "from": "placed",
+        "to": "cancelled",
+        "on": "cancel"
+      },
+      {
+        "from": "accepted",
+        "to": "preparing",
+        "on": "start"
+      },
+      {
+        "from": "accepted",
+        "to": "cancelled",
+        "on": "cancel"
+      },
+      {
+        "from": "preparing",
+        "to": "ready",
+        "on": "ready"
+      },
+      {
+        "from": "ready",
+        "to": "out_for_delivery",
+        "on": "dispatch"
+      },
+      {
+        "from": "ready",
+        "to": "completed",
+        "on": "complete"
+      },
+      {
+        "from": "out_for_delivery",
+        "to": "delivered",
+        "on": "deliver"
+      },
+      {
+        "from": "delivered",
         "to": "completed",
         "on": "complete"
       }
@@ -174,6 +248,7 @@
         "driver",
         "supervisor"
       ]
-    }
+    },
+    "deliveryFeeMinor": 1000
   }
 }

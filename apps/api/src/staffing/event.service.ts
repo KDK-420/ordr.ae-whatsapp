@@ -57,17 +57,25 @@ export class EventService {
     @Inject(MoneyService) private readonly money: MoneyService,
   ) {}
 
-  packages(tenantId: string): Promise<Offering[]> {
-    return this.scheduling.services(tenantId);
+  /** The event packages: services only. An events business that also runs a shop keeps its coffee and food (products) out of this list. */
+  async packages(tenantId: string): Promise<Offering[]> {
+    return (await this.scheduling.services(tenantId)).filter((o) => o.type === "service");
   }
 
   rules(tenantId: string): Promise<EventRules> {
     return this.staffing.rules(tenantId);
   }
 
+  /** One package; a shop item is not one. */
+  private async package(tenantId: string, offeringId: string): Promise<Offering> {
+    const offering = await this.scheduling.service(tenantId, offeringId);
+    if (offering.type !== "service") throw new BookingError("unavailable", "that is not an event package");
+    return offering;
+  }
+
   /** The price of a package as the order will carry it, with the advance payment that confirms it. */
   async quote(tenantId: string, offeringId: string): Promise<EventQuote> {
-    const [offering, settings, rules] = await Promise.all([this.scheduling.service(tenantId, offeringId), this.orders.settingsFor(tenantId), this.staffing.rules(tenantId)]);
+    const [offering, settings, rules] = await Promise.all([this.package(tenantId, offeringId), this.orders.settingsFor(tenantId), this.staffing.rules(tenantId)]);
     const cart = addItem(emptyCart(offering.currency), { offeringId: offering.id, title: "", quantity: 1, unitPriceMinor: offering.priceMinor, modifiers: [] });
     const q = buildQuote(cart, { fulfillmentType: "at_venue", deliveryFeeMinor: 0, vatRate: settings.vatRate, vatInclusive: settings.vatInclusive });
     return { offering, totalMinor: q.totalMinor, depositMinor: depositFor(q.totalMinor, rules.depositPercent), currency: q.currency, durationMinutes: offering.durationMinutes ?? 0 };
@@ -95,6 +103,7 @@ export class EventService {
     if (!emirate) throw new BookingError("unavailable", "the emirate is needed");
     if (!eventType) throw new BookingError("unavailable", "the kind of event is needed");
     const rules = await this.staffing.rules(input.tenantId);
+    await this.package(input.tenantId, input.offeringId);
     const { order, offering } = await this.scheduling.book({
       tenantId: input.tenantId,
       customerId: input.customerId,

@@ -66,8 +66,10 @@ export function PosSale() {
   useEffect(() => {
     getCatalog()
       .then((c) => {
-        setCategories(c.categories.filter((x) => x.isActive).sort((a, b) => a.sortOrder - b.sortOrder));
-        setOfferings(c.offerings.filter((o) => o.isActive && o.type === "product").sort((a, b) => a.sortOrder - b.sortOrder));
+        const items = c.offerings.filter((o) => o.isActive && o.type === "product").sort((a, b) => a.sortOrder - b.sortOrder);
+        // Only categories with something to sell: an events business keeps its packages in a category of their own.
+        setCategories(c.categories.filter((x) => x.isActive && items.some((o) => o.categoryId === x.id)).sort((a, b) => a.sortOrder - b.sortOrder));
+        setOfferings(items);
         setLoaded(true);
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Could not load the menu"));

@@ -29,6 +29,8 @@ export interface StoreItem {
 export interface PublicStore {
   slug: string;
   name: string;
+  /** True for a business that takes event requests: its site gets an Events tab. */
+  events: boolean;
   language: string;
   languages: string[];
   theme: TenantTheme;
@@ -123,6 +125,7 @@ export class StoreService {
     return {
       slug: tenant.slug,
       name: tenant.name,
+      events: tenant.blueprintId === "events",
       language,
       languages: LANGUAGES,
       theme: view.theme,

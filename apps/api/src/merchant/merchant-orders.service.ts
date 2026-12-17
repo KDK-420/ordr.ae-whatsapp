@@ -1,4 +1,5 @@
 import { Inject, Injectable, Optional } from "@nestjs/common";
+import { machineFor } from "@ordr/flow-schema";
 import { type Customer, isTerminal, type Order, type Resource, type StateMachine } from "@ordr/domain";
 import { OrderService } from "../orders/order.service";
 import type { BlueprintRegistry, ConversationRepository, OrderRepository, PropertyRepository, ResourceRepository } from "../ports";
@@ -50,51 +51,59 @@ export class MerchantOrdersService {
   /** Every booking scheduled in [from, to), any status, plus the resources to lay them out by. */
   async bookings(tenantId: string, from: Date, to: Date): Promise<BookingListResult> {
     const settings = await this.orderService.settingsFor(tenantId);
-    const states = await this.machine(tenantId);
+    const blueprint = await this.blueprintOf(tenantId);
+    const states = blueprint.orderStates;
     const [rows, resources] = await Promise.all([this.orders.listBookings(tenantId, { from, to }), this.resources.list(tenantId, { includeInactive: true })]);
-    return { bookings: await this.present(rows, states), resources, states, timezone: settings.tenant.timezone || "Asia/Dubai" };
+    return { bookings: await this.present(rows, blueprint), resources, states, timezone: settings.tenant.timezone || "Asia/Dubai" };
   }
 
-  async list(tenantId: string, scope: OrderScope = "board", limit = 100): Promise<OrderListResult> {
-    const states = await this.machine(tenantId);
+  /**
+   * The Orders board. A business that takes bookings and also sells goods keeps two lists: its
+   * events (`events`) and its shop orders (`shop`), each with its own status flow. Anyone else
+   * has one flow and one list.
+   */
+  async list(tenantId: string, scope: OrderScope = "board", limit = 100, which?: "events" | "shop"): Promise<OrderListResult> {
+    const blueprint = await this.blueprintOf(tenantId);
+    const kinds = which === "shop" ? ["order"] : which === "events" ? ["booking", "appointment", "stay"] : undefined;
+    const states = which === "shop" ? machineFor(blueprint, "order") : blueprint.orderStates;
     const active = states.states.filter((s) => !isTerminal(states, s));
     let rows: Order[];
     if (scope === "all") {
-      rows = await this.orders.listRecent(tenantId, { limit });
+      rows = await this.orders.listRecent(tenantId, { kinds, limit });
     } else if (scope === "active") {
-      rows = await this.orders.listRecent(tenantId, { statuses: active, limit });
+      rows = await this.orders.listRecent(tenantId, { statuses: active, kinds, limit });
     } else {
       const [open, done] = await Promise.all([
-        this.orders.listRecent(tenantId, { statuses: active, limit }),
-        this.orders.listRecent(tenantId, { statuses: states.terminal, since: new Date(Date.now() - DONE_WINDOW_MS), limit }),
+        this.orders.listRecent(tenantId, { statuses: active, kinds, limit }),
+        this.orders.listRecent(tenantId, { statuses: states.terminal, kinds, since: new Date(Date.now() - DONE_WINDOW_MS), limit }),
       ]);
       rows = [...open, ...done];
     }
-    return { orders: await this.present(rows, states), states };
+    return { orders: await this.present(rows, blueprint), states };
   }
 
   async get(tenantId: string, orderId: string): Promise<OrderView | null> {
     const order = await this.orders.findById(tenantId, orderId);
     if (!order) return null;
-    const [view] = await this.present([order], await this.machine(tenantId));
+    const [view] = await this.present([order], await this.blueprintOf(tenantId));
     return view ?? null;
   }
 
   /** Applies a blueprint event on behalf of a dashboard user. Throws like OrderService.transition. */
   async transition(tenantId: string, orderId: string, event: string, actor: string): Promise<OrderView> {
     const order = await this.orderService.transition(tenantId, orderId, event, actor);
-    const [view] = await this.present([order], await this.machine(tenantId));
+    const [view] = await this.present([order], await this.blueprintOf(tenantId));
     return view!;
   }
 
-  private async machine(tenantId: string): Promise<StateMachine> {
+  private async blueprintOf(tenantId: string) {
     const settings = await this.orderService.settingsFor(tenantId);
     const blueprint = this.blueprints.get(settings.tenant.blueprintId);
     if (!blueprint) throw new Error(`blueprint ${settings.tenant.blueprintId} not found`);
-    return blueprint.orderStates;
+    return blueprint;
   }
 
-  private async present(orders: Order[], states: StateMachine): Promise<OrderView[]> {
+  private async present(orders: Order[], blueprint: { orderStates: StateMachine; shopOrderStates?: StateMachine }): Promise<OrderView[]> {
     const tenantId = orders[0]?.tenantId;
     const [customers, properties] = await Promise.all([
       this.conversations.findCustomersByIds([...new Set(orders.map((o) => o.customerId))]),
@@ -106,6 +115,7 @@ export class MerchantOrdersService {
     const propertyNames = new Map(properties.map((p) => [p.id, localized(p.name, "en")]));
     return orders.map((order) => {
       const c = byId.get(order.customerId);
+      const states = machineFor(blueprint, order.kind);
       return {
         ...order,
         customer: c ? { id: c.id, name: c.name, waId: c.waId, language: c.language } : null,

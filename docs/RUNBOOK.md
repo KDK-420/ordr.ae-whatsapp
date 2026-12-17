@@ -165,14 +165,28 @@ catering team, a photo booth. The first customer is RAZAT Cafe.
   then presses Confirm. Confirming without a recorded advance asks twice. States:
   `requested → confirmed → in_progress → completed`, or rejected / cancelled.
 - **The team.** Team (in the menu) lists the people who work events, with their roles, WhatsApp
-  numbers, language and days off. They do not sign in. Event rules say how many people each
-  package needs per role. When an event comes in (or once it is confirmed, the owner chooses)
-  everyone who can do a needed role and is free is asked on WhatsApp with Yes / No buttons; the
-  first to say yes get the places and the others are told the place is taken. Nobody can be on
-  two events whose times overlap, including setup and pack-up. This part is fixed rules, never
-  the assistant. The office is alerted on its handoff numbers when places stay open, and can ask
-  again, put someone on an event by hand, record an answer taken by phone, or take someone off.
-  Accepted people get a reminder the day before, and are told when an event moves or is cancelled.
+  numbers, language and days off. Event rules say how many people each package needs per role.
+  Nobody can be on two events whose times overlap, including setup and pack-up. This part is
+  fixed rules, never the assistant. Rules › "Putting the team on events" chooses how people get
+  on an event:
+  - **The owner assigns (the default for new businesses).** The office puts people on each event
+    (Events › the event › Team). Nobody is asked and there are no Yes / No messages: the person
+    is told on WhatsApp straight away ("You have been put on event #n") and sees it on their
+    roster. Every morning (Event rules › morning hour, 07:00 Dubai time by default) each person
+    working that day gets one message listing their events (`ordr_staff_daily`); it is sent
+    once per person per day, and an event added after the morning message is announced when it
+    is assigned.
+  - **The team is asked.** The older flow: everyone who can do a needed role and is free is asked
+    with Yes / No buttons, the first to say yes get the places. Used by businesses whose rules
+    say `assign: "invite"`; the day-before reminder applies only here.
+  - **Crew login.** Team › a person › Login creates a sign-in (an email and a temporary password
+    shown once; Reset and Remove are there too). A crew member sees one page, **My roster**: their
+    events by day with the time, place, package, role and who else is on it, never prices or
+    customer phone numbers. Every other page and API route answers 403 to them. The people work
+    events, the owner and office staff use the dashboard as before.
+  The office is alerted on its handoff numbers when places stay open, and can put someone on an
+  event by hand, record an answer taken by phone, or take someone off. People are told when an
+  event moves or is cancelled.
 - **WhatsApp templates.** Outside the 24 hour window the team is reached with `ordr_staff_invite`
   and `ordr_staff_update`. Both are sent to Meta on their own once the business has a number;
   until Meta approves them someone who has not written to the business number in the last
@@ -190,9 +204,27 @@ catering team, a photo booth. The first customer is RAZAT Cafe.
   The `demo_merchant_team` input (`Name=+971501234567; Name=+971501234568`) adds real people to
   that merchant's team with every role, to try the WhatsApp invitations; their numbers are kept
   out of the workflow logs.
-- **Not built:** paying the advance online, a second price list, events entered by staff from
-  the dashboard (they come from WhatsApp, the web chat or the demo screen), standby staff,
-  travel time between venues, payroll and stock.
+- **A shop beside the events.** An events business can also sell coffee and food: Admin › New
+  merchant › Events has "Also run a shop" (tick the modules, load the coffee demo). The same
+  tenant then has the Restaurant suite: online store, point of sale, kitchen display and
+  inventory. Event packages are catalog items of type *service* and stay off the menu, the till
+  and the stock; coffee and food are type *product*. One tenant has one blueprint, so a second
+  order flow is chosen by order kind: event requests keep `orderStates` (requested → confirmed →
+  in_progress → completed), shop orders use `shopOrderStates` from the blueprint (placed →
+  accepted → preparing → ready → out for delivery / completed). Orders in the menu is split in
+  two for such a business: **Events** and **Shop orders** (`GET /merchant/orders?kind=events|shop`).
+  The WhatsApp assistant still takes event requests only; food ordering by WhatsApp for an
+  events business is not built.
+- **Events tab on the public site.** `<slug>.ordr.ae/events` (also `/site/<slug>/events`): the
+  packages with price and advance, the days and start times a station is free, and a request
+  form. Public routes: `GET /v1/store/:slug/events`, `/events/dates?package=`,
+  `/events/times?package=&date=` and `POST /v1/store/:slug/events/requests` (5 requests per hour
+  per address). It makes a *request*: nothing is charged and the office confirms it as above.
+  Needs the business to have the Online store module.
+- **Not built:** paying the advance online, a second price list, standby staff, travel time
+  between venues, payroll, events entered by staff from the dashboard, food ordering on WhatsApp
+  for events businesses. Changing a live business (for example RAZAT Cafe) to owner-assigns is
+  done by setting its event rules; nothing is migrated for it.
 
 ## Customer pages (`<tenant slug>.ordr.ae`)
 

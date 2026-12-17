@@ -1,8 +1,9 @@
 import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { addDays, type Channel, localDateKey, type Tenant, zonedToUtc } from "@ordr/domain";
-import { type DemoSet, demoDataFor } from "../actions/demo";
+import { type DemoData, type DemoSet, demoDataFor } from "../actions/demo";
+import { type CoffeeDemo, demoCoffee } from "../actions/demo-coffee";
 import type { AcademyDemo } from "../actions/demo-academy";
-import type { CoffeeDemo } from "../actions/demo-coffee";
+
 import type { EventsDemo } from "../actions/demo-events";
 import { hashPassword } from "../auth/password";
 import { ClassFullError, type ClassRepository, type ClassSchedule, occurrences } from "../classes/types";
@@ -128,7 +129,7 @@ export class AdminService {
   async createTenant(req: CreateTenantRequest): Promise<CreateTenantResult> {
     const blueprint = this.blueprints.get(req.blueprintId);
     if (!blueprint) throw new AdminError("invalid", `unknown vertical "${req.blueprintId}"`);
-    if (req.demoSet === "coffee" && req.blueprintId !== "restaurant") throw new AdminError("invalid", "the coffee shop demo is for the restaurant vertical");
+    if (req.demoSet === "coffee" && req.blueprintId !== "restaurant" && req.blueprintId !== "events") throw new AdminError("invalid", "the coffee shop demo is for the restaurant and events verticals");
     const email = req.ownerEmail.trim().toLowerCase();
     if (await this.users.findByEmail(email)) throw new AdminError("conflict", `${email} already has an account`);
     const number = req.numberId ? await this.pooled(req.numberId) : null;
@@ -220,23 +221,17 @@ export class AdminService {
     return slug;
   }
 
-  /** The same demo data the seed loads, with fresh ids so several tenants can have it. */
-  private async seedDemo(tenant: Tenant, req: Pick<CreateTenantRequest, "demoSet" | "modules" | "swatch" | "sampleBookings"> = {}): Promise<Tenant> {
-    const demo = demoDataFor(tenant.blueprintId, tenant.id, req.demoSet);
-    const propertyIds = new Map<string, string>();
-    for (const p of demo.properties) {
-      const created = await this.properties.create(tenant.id, { name: p.name, description: p.description ?? null, address: p.address ?? null, mapsUrl: p.mapsUrl ?? null, phone: p.phone ?? null, checkInTime: p.checkInTime, checkOutTime: p.checkOutTime, amenities: p.amenities, imageUrls: p.imageUrls, sortOrder: p.sortOrder, isActive: p.isActive });
-      propertyIds.set(p.id, created.id);
-    }
+  /** Loads a demo's categories and offerings for a tenant; the maps say which stored id each demo id became. */
+  private async loadCatalog(tenantId: string, demo: Pick<DemoData, "categories" | "offerings">, propertyIds: Map<string, string>) {
     const categoryIds = new Map<string, string>();
     for (const c of demo.categories) {
-      const created = await this.catalog.createCategory(tenant.id, { name: c.name, sortOrder: c.sortOrder, isActive: c.isActive });
+      const created = await this.catalog.createCategory(tenantId, { name: c.name, sortOrder: c.sortOrder, isActive: c.isActive });
       categoryIds.set(c.id, created.id);
     }
     const offeringIds = new Map<string, string>();
     const optionIds = new Map<string, string>();
     for (const o of demo.offerings) {
-      const created = await this.catalog.createOffering(tenant.id, {
+      const created = await this.catalog.createOffering(tenantId, {
         categoryId: o.categoryId ? (categoryIds.get(o.categoryId) ?? null) : null,
         type: o.type,
         name: o.name,
@@ -267,13 +262,32 @@ export class AdminService {
         }
       }
     }
+    return { categoryIds, offeringIds, optionIds };
+  }
+
+  /** The same demo data the seed loads, with fresh ids so several tenants can have it. */
+  private async seedDemo(tenant: Tenant, req: Pick<CreateTenantRequest, "demoSet" | "modules" | "swatch" | "sampleBookings"> = {}): Promise<Tenant> {
+    const demo = demoDataFor(tenant.blueprintId, tenant.id, req.demoSet);
+    const propertyIds = new Map<string, string>();
+    for (const p of demo.properties) {
+      const created = await this.properties.create(tenant.id, { name: p.name, description: p.description ?? null, address: p.address ?? null, mapsUrl: p.mapsUrl ?? null, phone: p.phone ?? null, checkInTime: p.checkInTime, checkOutTime: p.checkOutTime, amenities: p.amenities, imageUrls: p.imageUrls, sortOrder: p.sortOrder, isActive: p.isActive });
+      propertyIds.set(p.id, created.id);
+    }
+    const { categoryIds, offeringIds, optionIds } = await this.loadCatalog(tenant.id, demo, propertyIds);
     const resourceIds = new Map<string, string>();
     for (const r of demo.resources) {
       const created = await this.resources.create(tenant.id, { name: r.name, type: r.type, hours: r.hours, skills: r.skills.map((s) => offeringIds.get(s) ?? s), sortOrder: r.sortOrder, isActive: r.isActive });
       resourceIds.set(r.id, created.id);
     }
     if (demo.academy) return this.seedAcademy(tenant, demo.academy, { offeringIds, resourceIds }, req.sampleBookings === true);
-    if (demo.events) return this.seedEvents(tenant, demo.events, offeringIds, req.sampleBookings === true);
+    if (demo.events) {
+      const events = await this.seedEvents(tenant, demo.events, offeringIds, req.sampleBookings === true);
+      // An events business can also run a shop: the coffee menu, its stations, stock and recipes beside the packages.
+      if (req.demoSet !== "coffee") return events;
+      const coffee = demoCoffee(tenant.id);
+      const shop = await this.loadCatalog(tenant.id, coffee, propertyIds);
+      return this.seedSuite(events, coffee, shop, req);
+    }
     return demo.suite ? this.seedSuite(tenant, demo.suite, { categoryIds, offeringIds, optionIds }, req) : tenant;
   }
 

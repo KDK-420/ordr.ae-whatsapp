@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
+import { machineFor } from "@ordr/flow-schema";
 import { addItem, type Cart, type DeliveryLocation, type DomainEvent, emptyCart, nextState, type Offering, type Order, type Quote, quote as buildQuote, type Tenant } from "@ordr/domain";
 import type { BlueprintRegistry, EventBus, OrderRepository, OutboxFactory, OutboxStore, TenantRepository } from "../ports";
 import { BOOKING_REMINDER_EVENT, type BookingReminderPayload, reminderEventId } from "./booking-reminder";
@@ -119,7 +120,7 @@ export class OrderService {
       customerId: input.customerId,
       conversationId: input.conversationId,
       kind: "order",
-      initialStatus: blueprint.orderStates.initial,
+      initialStatus: machineFor(blueprint, "order").initial,
       fulfillmentType: input.fulfillmentType,
       source: input.source ?? "whatsapp",
       items: routed?.items ?? input.cart.items.map((i) => ({ ...i })),
@@ -221,7 +222,7 @@ export class OrderService {
     const s = await this.settingsFor(tenantId);
     const blueprint = this.blueprints.get(s.tenant.blueprintId);
     if (!blueprint) throw new OrderError(`blueprint ${s.tenant.blueprintId} not found`);
-    const to = nextState(blueprint.orderStates, order.status, event);
+    const to = nextState(machineFor(blueprint, order.kind), order.status, event);
     const payload = { from: order.status, to, event, actor };
     const eventId = randomUUID();
     const changed = (o: Order) => this.event(eventId, "order.status_changed", o, payload);
