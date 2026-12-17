@@ -120,7 +120,7 @@ export function AdminConsole() {
                     {t.tenant.blueprintId}
                     {t.tenant.blueprintId === "restaurant" || t.tenant.blueprintId === "events" ? (
                       <button type="button" onClick={() => setSuiteOf(t.tenant)} className="mt-0.5 block text-xs normal-case text-slate-500 underline hover:text-slate-800">
-                        {Array.isArray(t.tenant.settings?.modules) ? `${(t.tenant.settings.modules as string[]).length} of 5 modules` : "WhatsApp only"} · theme
+                        {Array.isArray(t.tenant.settings?.modules) ? `${(t.tenant.settings.modules as string[]).length} of 5 modules` : t.tenant.blueprintId === "events" ? "WhatsApp only · add shop" : "WhatsApp only"} · theme
                       </button>
                     ) : null}
                   </td>
