@@ -2,7 +2,7 @@
 
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, me } from "@/lib/api";
-import { addLeave, createStaff, getTeam, removeLeave, removeStaff, roleLabel, type StaffInput, type StaffLeave, type StaffMember, type TeamView, type UpcomingAssignment, updateStaff } from "@/lib/events";
+import { addLeave, createLogin, createStaff, getTeam, removeLogin, resetLogin, removeLeave, removeStaff, roleLabel, type StaffInput, type StaffLeave, type StaffMember, type TeamView, type UpcomingAssignment, updateStaff } from "@/lib/events";
 import { dayOf, timeOf } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 
@@ -87,7 +87,11 @@ export function Team() {
   return (
     <div className="max-w-3xl">
       <h1 className="text-xl font-semibold">{t("Team")}</h1>
-      <p className="mt-1 text-sm text-slate-600">{t("The people who work your events. When an event comes in they are asked on WhatsApp, and the first to say yes get the places. They do not sign in here.")}</p>
+      <p className="mt-1 text-sm text-slate-600">
+        {view?.assign === "invite"
+          ? t("The people who work your events. When an event comes in they are asked on WhatsApp, and the first to say yes get the places. They do not sign in here.")
+          : t("The people who work your events. You put them on each event yourself and they are told on WhatsApp. Give a person a login and they see their own roster, with the events they are on.")}
+      </p>
 
       {demoCount > 0 ? (
         <p className="mt-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -120,6 +124,7 @@ export function Team() {
             editing={editing === s.id}
             leave={view?.leave.filter((l) => l.staffId === s.id) ?? []}
             assignments={view?.assignments.filter((a) => a.staffId === s.id) ?? []}
+            ownerAssigns={view?.assign !== "invite"}
             onEdit={(on) => setEditing(on ? s.id : null)}
             run={run}
           />
@@ -181,6 +186,7 @@ function Member({
   editing,
   leave,
   assignments,
+  ownerAssigns,
   onEdit,
   run,
 }: {
@@ -192,6 +198,7 @@ function Member({
   editing: boolean;
   leave: StaffLeave[];
   assignments: UpcomingAssignment[];
+  ownerAssigns: boolean;
   onEdit: (on: boolean) => void;
   run: (action: () => Promise<unknown>) => Promise<boolean>;
 }) {
@@ -272,6 +279,8 @@ function Member({
         </div>
       )}
 
+      {owner ? <LoginBox staff={staff} busy={busy} run={run} /> : null}
+
       <div className="mt-4 grid gap-4 border-t border-slate-100 pt-3 sm:grid-cols-2">
         <div>
           <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("Coming events")}</h3>
@@ -288,7 +297,7 @@ function Member({
                 <div className="text-xs text-slate-600">
                   {t(roleLabel(a.role))} · <bdi>{[a.venue, a.emirate].filter(Boolean).join(", ")}</bdi>
                 </div>
-                <div className={`text-xs ${a.status === "accepted" ? "text-emerald-700" : "text-amber-700"}`}>{t(a.status === "accepted" ? "Said yes" : "Asked, no answer yet")}</div>
+                <div className={`text-xs ${a.status === "accepted" ? "text-emerald-700" : "text-amber-700"}`}>{t(a.status === "accepted" ? (ownerAssigns ? "On the event" : "Said yes") : "Asked, no answer yet")}</div>
               </li>
             ))}
           </ul>
@@ -339,5 +348,75 @@ function Member({
         </div>
       </div>
     </li>
+  );
+}
+
+/**
+ * The person's dashboard login: it opens only their roster. The temporary password is shown once,
+ * for the owner to pass on.
+ */
+function LoginBox({ staff, busy, run }: { staff: StaffMember; busy: boolean; run: (action: () => Promise<unknown>) => Promise<boolean> }) {
+  const t = useT();
+  const [email, setEmail] = useState("");
+  const [secret, setSecret] = useState<{ email?: string; password: string } | null>(null);
+
+  async function create(e: FormEvent) {
+    e.preventDefault();
+    let made: { email: string; temporaryPassword: string } | null = null;
+    if (await run(async () => (made = await createLogin(staff.id, email.trim())))) {
+      if (made) setSecret({ email: (made as { email: string }).email, password: (made as { temporaryPassword: string }).temporaryPassword });
+      setEmail("");
+    }
+  }
+  async function reset() {
+    let made: { temporaryPassword: string } | null = null;
+    if (await run(async () => (made = await resetLogin(staff.id)))) if (made) setSecret({ email: staff.loginEmail, password: (made as { temporaryPassword: string }).temporaryPassword });
+  }
+
+  return (
+    <div className="mt-4 border-t border-slate-100 pt-3">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("Login")}</h3>
+      {staff.userId ? (
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+          <span>
+            {t("Signs in with")} <bdi dir="ltr">{staff.loginEmail}</bdi>
+          </span>
+          <button type="button" disabled={busy} onClick={() => void reset()} className={smallBtn}>
+            {t("New password")}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              if (window.confirm(t("Take away {name}'s login?", { name: staff.name }))) {
+                setSecret(null);
+                void run(() => removeLogin(staff.id));
+              }
+            }}
+            className={`${smallBtn} text-red-600`}
+          >
+            {t("Remove login")}
+          </button>
+        </div>
+      ) : (
+        <form onSubmit={create} className="mt-1 flex flex-wrap items-center gap-2">
+          <input type="email" required dir="ltr" placeholder={t("Their email")} value={email} onChange={(e) => setEmail(e.target.value)} className={`${field} max-w-xs`} />
+          <button type="submit" disabled={busy} className={smallBtn}>
+            {t("Create login")}
+          </button>
+        </form>
+      )}
+      {secret ? (
+        <p role="status" className="mt-2 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+          {t("Give them this password now. It is not shown again.")} <bdi dir="ltr" className="font-mono font-semibold">{secret.password}</bdi>
+          {secret.email ? (
+            <span>
+              {" "}
+              · <bdi dir="ltr">{secret.email}</bdi>
+            </span>
+          ) : null}
+        </p>
+      ) : null}
+    </div>
   );
 }

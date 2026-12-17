@@ -166,6 +166,8 @@
       "dismantleMinutes": 30,
       "inviteExpiryMinutes": 180,
       "allocateOn": "request",
+      "assign": "owner",
+      "digestHour": 7,
       "roles": [
         "barista",
         "assistant",

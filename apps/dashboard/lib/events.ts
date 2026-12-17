@@ -61,6 +61,9 @@ export interface StaffMember {
   language?: string;
   notes?: string;
   isActive: boolean;
+  /** Set when the person has a login that shows their roster. */
+  userId?: string;
+  loginEmail?: string;
 }
 export interface StaffInput {
   name: string;
@@ -102,6 +105,7 @@ export interface TeamView {
   leave: StaffLeave[];
   assignments: UpcomingAssignment[];
   roles: string[];
+  assign: "owner" | "invite";
 }
 
 export interface EventRules {
@@ -110,6 +114,9 @@ export interface EventRules {
   dismantleMinutes: number;
   inviteExpiryMinutes: number;
   allocateOn: "request" | "confirmed";
+  assign: "owner" | "invite";
+  /** Hour of the day (0 to 23) when people working that day get their events on WhatsApp. */
+  digestHour: number;
   roles: string[];
   /** Package id to role to head count. */
   staffing: Record<string, Record<string, number>>;
@@ -122,6 +129,30 @@ export interface RulesView {
 export interface EventDetail {
   event: EventView;
   candidates: Candidate[];
+  assign?: "owner" | "invite";
+}
+
+/** One event on a signed-in team member's roster. */
+export interface RosterEvent {
+  assignmentId: string;
+  orderId: string;
+  number: number;
+  title: string;
+  status: string;
+  role: string;
+  date: string;
+  reportAt: string;
+  serviceAt: string;
+  serviceEnd: string;
+  venue: string;
+  emirate: string;
+  eventType: string;
+  guests?: number;
+  team: Array<{ name: string; role: string }>;
+}
+export interface RosterView {
+  person: { id: string; name: string; roles: string[] } | null;
+  events: RosterEvent[];
 }
 
 const json = (method: string, body?: unknown): RequestInit => ({ method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
@@ -131,6 +162,10 @@ export const createStaff = (input: StaffInput) => call<StaffMember>("/merchant/e
 export const updateStaff = (id: string, input: Partial<StaffInput>) => call<StaffMember>(`/merchant/events/team/${id}`, json("PATCH", input));
 export const removeStaff = (id: string) => call<void>(`/merchant/events/team/${id}`, json("DELETE"));
 export const addLeave = (staffId: string, input: { fromDate: string; toDate: string; note?: string }) => call<StaffLeave>(`/merchant/events/team/${staffId}/leave`, json("POST", input));
+export const getRoster = () => call<RosterView>("/merchant/events/roster");
+export const createLogin = (staffId: string, email: string) => call<{ email: string; temporaryPassword: string }>(`/merchant/events/team/${staffId}/login`, json("POST", { email }));
+export const resetLogin = (staffId: string) => call<{ temporaryPassword: string }>(`/merchant/events/team/${staffId}/login/reset`, json("POST", {}));
+export const removeLogin = (staffId: string) => call<void>(`/merchant/events/team/${staffId}/login`, json("DELETE"));
 export const removeLeave = (id: string) => call<void>(`/merchant/events/leave/${id}`, json("DELETE"));
 
 export const getRules = () => call<RulesView>("/merchant/events/rules");

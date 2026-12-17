@@ -40,6 +40,22 @@ export const STAFF_COPY = {
       ? `تم تأكيدك للمهمة #${b.number} يوم ${dayOf(b, "ar")}. ${timesLine(b, "ar")}. المكان: ${placeOf(b)}. سنذكّرك قبلها بيوم.`
       : `You are confirmed for #${b.number} on ${dayOf(b)}. ${timesLine(b)}. Place: ${placeOf(b)}. We will remind you the day before.`;
   },
+  /** The owner has put this person on an event; nobody is asked. */
+  assigned(b: EventBrief, role: string, language?: string): string {
+    const l = lang(language);
+    return l === "ar"
+      ? `تمت إضافتك إلى المناسبة #${b.number} يوم ${dayOf(b, "ar")} بصفة ${roleLabel(role, "ar")}. ${timesLine(b, "ar")}. المكان: ${placeOf(b)}. ستصلك رسالة صباح يوم المناسبة، ويمكنك رؤية جدولك بعد تسجيل الدخول.`
+      : `You have been put on event #${b.number} on ${dayOf(b)} as ${roleLabel(role).toLowerCase()}. ${timesLine(b)}. Place: ${placeOf(b)}. You will get a message the morning of the event, and your roster is on your dashboard.`;
+  },
+  /** The morning message: what a person works today. One line per event, so it also fits a template value. */
+  digestLine(b: EventBrief, role: string, language?: string): string {
+    const l = lang(language);
+    return l === "ar" ? `#${b.number} ${b.packageTitle}، ${timesLine(b, "ar")}، ${placeOf(b)} (${roleLabel(role, "ar")})` : `#${b.number} ${b.packageTitle}, ${timesLine(b)}, ${placeOf(b)} (${roleLabel(role)})`;
+  },
+  digest(name: string, lines: string[], language?: string): string {
+    const first = name.split(" ")[0] ?? name;
+    return lang(language) === "ar" ? [`صباح الخير ${first}. مناسباتك اليوم:`, ...lines.map((x) => `• ${x}`)].join("\n") : [`Good morning ${first}. Your events today:`, ...lines.map((x) => `• ${x}`)].join("\n");
+  },
   alreadyOn: (b: EventBrief, language?: string) => (lang(language) === "ar" ? `أنت مؤكد بالفعل للمهمة #${b.number}.` : `You are already confirmed for #${b.number}.`),
   full: (b: EventBrief, language?: string) => (lang(language) === "ar" ? `شكراً لك، لكن المهمة #${b.number} اكتملت للتو بشخص آخر.` : `Thank you, but #${b.number} has just been filled by someone else.`),
   conflict: (b: EventBrief, language?: string) => (lang(language) === "ar" ? `لديك مهمة أخرى في الوقت نفسه، لذلك لم نتمكن من إضافتك إلى المهمة #${b.number}.` : `You already have another event at that time, so we could not add you to #${b.number}.`),

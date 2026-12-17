@@ -20,7 +20,7 @@ export default function LoginPage() {
       await login(email, password);
       // An academy opens on its Home page; everyone else on their orders.
       const who = await me().catch(() => null);
-      router.replace(who?.tenant?.modules.includes("classes") ? "/home" : "/orders");
+      router.replace(who?.user.role === "crew" ? "/roster" : who?.tenant?.modules.includes("classes") ? "/home" : "/orders");
     } catch (err) {
       setError(err instanceof ApiError && err.status === 401 ? "Wrong email or password." : "Could not sign in. Please try again.");
       setBusy(false);

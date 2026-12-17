@@ -308,11 +308,22 @@ export class AdminService {
         const { order, details } = await this.events.request({ tenantId: tenant.id, customerId: customer.id, offeringId, startAt: zonedToUtc(addDays(today, sample.inDays), sample.time, tz), eventType: sample.eventType, emirate: sample.emirate, venue: sample.venue, guests: sample.guests, notes: sample.notes, language: tenant.defaultLanguage, source: "whatsapp" });
         made += 1;
         if (sample.staffed !== "none") {
+          const ownerAssigns = (await this.staffing.rules(tenant.id)).assign === "owner";
           const invited = (await this.staffingRepo.listAssignments(tenant.id, { orderId: order.id })).filter((a) => a.status === "invited");
+          const team = await this.staffingRepo.listStaff(tenant.id);
           for (const [i, need] of details.requirements.entries()) {
             // "some": only the first role gets its people, and one place short when it needs more than one.
             const take = sample.staffed === "all" ? need.count : i === 0 ? Math.max(1, need.count - 1) : 0;
-            for (const a of invited.filter((x) => x.role === need.role).slice(0, take)) await this.staffing.respond(tenant.id, a.id, true, { quiet: true });
+            if (ownerAssigns) {
+              // The owner puts people on by hand: the first free people who can do the role.
+              let placed = 0;
+              for (const person of team.filter((x) => x.roles.includes(need.role))) {
+                if (placed >= take) break;
+                if (await this.staffing.assign(tenant.id, order.id, person.id, need.role).then(() => true, () => false)) placed += 1;
+              }
+            } else {
+              for (const a of invited.filter((x) => x.role === need.role).slice(0, take)) await this.staffing.respond(tenant.id, a.id, true, { quiet: true });
+            }
           }
         }
         if (sample.depositPaid && details.depositMinor > 0) await this.money.payOrder(tenant.id, order.id, { method: "transfer", amountMinor: details.depositMinor, note: "Advance payment", actor: "demo" });

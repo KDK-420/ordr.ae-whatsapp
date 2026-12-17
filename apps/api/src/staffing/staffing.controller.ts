@@ -1,9 +1,11 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, Patch, Post, UseGuards } from "@nestjs/common";
 import { localized } from "@ordr/domain";
 import { z } from "zod";
-import { AuthGuard, CurrentUser } from "../auth/auth.guard";
+import { AuthGuard, CrewAllowed, CurrentUser } from "../auth/auth.guard";
+import { hashPassword } from "../auth/password";
+import { temporaryPassword } from "../merchant/users.controller";
 import type { AuthUser } from "../auth/auth.service";
-import type { OrderRepository } from "../ports";
+import type { OrderRepository, UserRepository } from "../ports";
 import { TOKENS } from "../tokens";
 import { EventService } from "./event.service";
 import { StaffingService } from "./staffing.service";
@@ -43,6 +45,8 @@ const RulesSchema = z.object({
   dismantleMinutes: z.number().int().min(0).max(600),
   inviteExpiryMinutes: z.number().int().min(5).max(7 * 24 * 60),
   allocateOn: z.enum(["request", "confirmed"]),
+  assign: z.enum(["owner", "invite"]),
+  digestHour: z.number().int().min(0).max(23),
   roles: z.array(Role).min(1).max(12),
   staffing: z.record(z.string().min(1).max(60), z.record(Role, z.number().int().min(0).max(50))),
 });
@@ -66,6 +70,7 @@ export class StaffingController {
     @Inject(StaffingService) private readonly staffing: StaffingService,
     @Inject(EventService) private readonly events: EventService,
     @Inject(TOKENS.OrderRepository) private readonly orders: OrderRepository,
+    @Inject(TOKENS.UserRepository) private readonly users: UserRepository,
   ) {}
 
   private owner(user: AuthUser): void {
@@ -84,7 +89,8 @@ export class StaffingController {
       const d = details.find((x) => x.orderId === a.orderId);
       return order?.scheduledAt ? [{ ...a, orderNumber: order.number, orderStatus: order.status, scheduledAt: order.scheduledAt, durationMinutes: order.durationMinutes ?? 0, title: order.items[0]?.title ?? "", venue: d?.venue ?? "", emirate: d?.emirate ?? "" }] : [];
     });
-    return { staff, leave, assignments, roles: rules.roles };
+    const emails = new Map((await this.users.listByTenant(user.tenantId)).filter((u) => u.role === "crew" && u.isActive).map((u) => [u.id, u.email]));
+    return { staff: staff.map((s) => ({ ...s, loginEmail: s.userId ? emails.get(s.userId) : undefined })), leave, assignments, roles: rules.roles, assign: rules.assign };
   }
 
   @Post("team")
@@ -105,6 +111,52 @@ export class StaffingController {
   async removeStaff(@CurrentUser() user: AuthUser, @Param("id") id: string) {
     this.owner(user);
     await this.staffing.removeStaff(user.tenantId, id).catch(rethrow);
+  }
+
+  /** Gives a team member a login that shows only their roster. The temporary password is shown once. */
+  @Post("team/:id/login")
+  @HttpCode(201)
+  async createLogin(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
+    this.owner(user);
+    const { email } = parse(z.object({ email: z.string().trim().toLowerCase().email().max(200) }), body);
+    const person = (await this.staffing.listStaff(user.tenantId)).find((s) => s.id === id);
+    if (!person) throw new NotFoundException("team member not found");
+    if (person.userId) throw new ConflictException("this person already has a login");
+    if (await this.users.findByEmail(email)) throw new ConflictException("an account with this email already exists");
+    const password = temporaryPassword();
+    const created = await this.users.create({ tenantId: user.tenantId, email, name: person.name, role: "crew", passwordHash: hashPassword(password) });
+    await this.staffing.linkLogin(user.tenantId, id, created.id);
+    return { email: created.email, temporaryPassword: password };
+  }
+
+  /** A new temporary password for a team member's login. */
+  @Post("team/:id/login/reset")
+  @HttpCode(200)
+  async resetLogin(@CurrentUser() user: AuthUser, @Param("id") id: string) {
+    this.owner(user);
+    const person = (await this.staffing.listStaff(user.tenantId)).find((s) => s.id === id);
+    if (!person?.userId) throw new NotFoundException("this person has no login");
+    const password = temporaryPassword();
+    await this.users.update(person.userId, { passwordHash: hashPassword(password) });
+    return { temporaryPassword: password };
+  }
+
+  /** Takes the login away; the person stays on the team. */
+  @Delete("team/:id/login")
+  @HttpCode(204)
+  async removeLogin(@CurrentUser() user: AuthUser, @Param("id") id: string) {
+    this.owner(user);
+    const person = (await this.staffing.listStaff(user.tenantId)).find((s) => s.id === id);
+    if (!person?.userId) return;
+    await this.users.update(person.userId, { isActive: false });
+    await this.staffing.linkLogin(user.tenantId, id, null);
+  }
+
+  /** The signed-in team member's own events. Owners and staff get an empty roster. */
+  @Get("roster")
+  @CrewAllowed()
+  async roster(@CurrentUser() user: AuthUser) {
+    return (await this.staffing.roster(user.tenantId, user.id).catch(rethrow)) ?? { person: null, events: [] };
   }
 
   @Post("team/:id/leave")
@@ -141,7 +193,7 @@ export class StaffingController {
     if (!order) throw new NotFoundException("event not found");
     const view = (await this.events.views(user.tenantId, [order])).get(orderId);
     if (!view) throw new NotFoundException("event not found");
-    return { event: view, candidates: await this.staffing.candidates(user.tenantId, orderId).catch(rethrow) };
+    return { event: view, candidates: await this.staffing.candidates(user.tenantId, orderId).catch(rethrow), assign: (await this.staffing.rules(user.tenantId).catch(rethrow)).assign };
   }
 
   @Patch("orders/:orderId")

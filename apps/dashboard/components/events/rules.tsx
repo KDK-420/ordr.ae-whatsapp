@@ -103,6 +103,33 @@ export function EventRulesForm() {
           </section>
 
           <section className={card}>
+            <h2 className="text-sm font-semibold">{t("Putting the team on events")}</h2>
+            <fieldset className="mt-3 space-y-2 text-sm">
+              <label className="flex items-start gap-2">
+                <input type="radio" name="assign" checked={rules.assign === "owner"} onChange={() => setRules({ ...rules, assign: "owner" })} className="mt-1" />
+                <span>
+                  {t("I put people on each event")}
+                  <span className="block text-xs text-slate-500">{t("Nobody is asked. Each person is told when you put them on an event, and gets a message the morning of the event.")}</span>
+                </span>
+              </label>
+              <label className="flex items-start gap-2">
+                <input type="radio" name="assign" checked={rules.assign === "invite"} onChange={() => setRules({ ...rules, assign: "invite" })} className="mt-1" />
+                <span>
+                  {t("Ask the team on WhatsApp")}
+                  <span className="block text-xs text-slate-500">{t("Free people are asked with Yes and No buttons, and the first to say yes get the places.")}</span>
+                </span>
+              </label>
+            </fieldset>
+            {rules.assign === "owner" ? (
+              <label className="mt-4 block text-sm">
+                {t("Morning message at (hour of the day)")}
+                <input type="number" min={0} max={23} required value={rules.digestHour} onChange={(e) => setRules({ ...rules, digestHour: whole(e.target.value, 0, 23) })} className={`${field} mt-1 block w-24`} dir="ltr" />
+                <span className="mt-1 block text-xs text-slate-500">{t("People working that day get their events at this hour, for example 7 for 07:00.")}</span>
+              </label>
+            ) : null}
+          </section>
+
+          <section className={card} hidden={rules.assign === "owner"}>
             <h2 className="text-sm font-semibold">{t("Asking the team")}</h2>
             <fieldset className="mt-3 space-y-2 text-sm">
               <label className="flex items-start gap-2">

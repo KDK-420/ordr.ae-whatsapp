@@ -69,7 +69,7 @@ describe("events: requests, the team and the advance payment", () => {
     clock = NOW;
     sender = new FakeSender();
     const seed = seedTenantFromConfig(config);
-    seed.tenant.settings = { ...seed.tenant.settings, handoffNumbers: [OFFICE] };
+    seed.tenant.settings = { ...seed.tenant.settings, handoffNumbers: [OFFICE], events: { ...(seed.tenant.settings.events as object), assign: "invite" } };
     tenants = new InMemoryTenantRepository([seed]);
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule.register({ config, overrides: { sender, tenants, conversations: new InMemoryConversationRepository(), sessions: new InMemorySessionStore(), orders: new InMemoryOrderRepository(), eventBus: new InMemoryEventBus(), dedupe: new InMemoryDedupeStore() } })],

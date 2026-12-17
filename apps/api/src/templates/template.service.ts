@@ -17,6 +17,7 @@ export const DAILY_SUMMARY_PURPOSE = "daily_summary";
 export const STAFF_INVITE_PURPOSE = "staff_invite";
 /** Anything else about an event for the team or the office: a reminder, a change, a place nobody could fill. */
 export const STAFF_UPDATE_PURPOSE = "staff_update";
+export const STAFF_DAILY_PURPOSE = "staff_daily";
 
 /** While Meta is reviewing, look again this often. */
 const REVIEW_CHECK_MS = 5 * 60_000;
@@ -110,6 +111,18 @@ export const DEFAULT_TEMPLATES: Array<{ purpose: string; name: string; category:
       ar: "تحديث من {{1}} بخصوص المناسبة {{2}} يوم {{3}}: {{4}} راسلنا هنا إذا كان لديك أي سؤال.",
     } as Record<string, string>,
     examples: ["Demo Events", "42", "Sun 20 Dec", "The event has been cancelled. You are no longer needed for it."],
+  },
+  {
+    purpose: STAFF_DAILY_PURPOSE,
+    module: "staffing",
+    name: "ordr_staff_daily",
+    category: "UTILITY",
+    parameters: ["name", "tenant", "events"],
+    bodies: {
+      en: "Good morning {{1}}. Your events today with {{2}}: {{3}} Open your roster on the dashboard for the whole team.",
+      ar: "صباح الخير {{1}}. مناسباتك اليوم مع {{2}}: {{3}} افتح جدولك في لوحة التحكم لمعرفة الفريق كاملاً.",
+    } as Record<string, string>,
+    examples: ["Khalid", "Demo Events", "#42 100 cups, Report 17:00 · Service 18:00 to 23:00, Marina Mall, Dubai (Barista)"],
   },
 ];
 

@@ -73,6 +73,7 @@ export function EventPanel({ order, tz, moneyVersion, onChanged }: { order: Orde
   if (!event) return null;
   const staffing = event.staffing;
   const closed = order.isTerminal;
+  const ownerAssigns = detail?.assign === "owner";
   const when = eventTimeLine(order, tz, t);
 
   return (
@@ -145,8 +146,8 @@ export function EventPanel({ order, tz, moneyVersion, onChanged }: { order: Orde
               ))}
               {staffing.roles.length === 0 ? <li className="text-slate-500">{t("This event needs no team.")}</li> : null}
             </ul>
-            {staffing.status === "shortage" && !closed ? <p className="mt-2 text-sm text-red-700">{t("Nobody is left to ask for a place that is still open. Put someone on it below, or ask the team again.")}</p> : null}
-            {staffing.status === "not_started" && !closed ? <p className="mt-2 text-sm text-slate-600">{t("The team has not been asked yet. Your event rules ask them once the booking is confirmed; you can also ask now.")}</p> : null}
+            {staffing.status === "shortage" && !closed && !ownerAssigns ? <p className="mt-2 text-sm text-red-700">{t("Nobody is left to ask for a place that is still open. Put someone on it below, or ask the team again.")}</p> : null}
+            {staffing.status === "not_started" && !closed ? <p className="mt-2 text-sm text-slate-600">{ownerAssigns ? t("Nobody is on this event yet. Put people on it below: each is told on WhatsApp and sees it on their roster.") : t("The team has not been asked yet. Your event rules ask them once the booking is confirmed; you can also ask now.")}</p> : null}
 
             <ul className="mt-3 divide-y divide-slate-100 text-sm">
               {sorted(staffing.assignments).map((a) => (
@@ -191,14 +192,16 @@ export function EventPanel({ order, tz, moneyVersion, onChanged }: { order: Orde
                   </div>
                 </li>
               ))}
-              {staffing.assignments.length === 0 ? <li className="py-2 text-slate-500">{t("Nobody has been asked yet.")}</li> : null}
+              {staffing.assignments.length === 0 ? <li className="py-2 text-slate-500">{t(ownerAssigns ? "Nobody is on this event yet." : "Nobody has been asked yet.")}</li> : null}
             </ul>
 
             {closed || staffing.status === "fully_staffed" || staffing.status === "not_needed" ? null : (
               <div className="mt-3 space-y-3">
-                <button type="button" className={smallBtn} disabled={busy !== null} onClick={() => run("invite", () => inviteTeam(order.id), (d) => ((d as { invited?: number }).invited === 0 ? t("Nobody else is free to ask for this event.") : null))}>
-                  {busy === "invite" ? "…" : t(staffing.status === "not_started" ? "Ask the team now" : "Ask the team again")}
-                </button>
+                {ownerAssigns ? null : (
+                  <button type="button" className={smallBtn} disabled={busy !== null} onClick={() => run("invite", () => inviteTeam(order.id), (d) => ((d as { invited?: number }).invited === 0 ? t("Nobody else is free to ask for this event.") : null))}>
+                    {busy === "invite" ? "…" : t(staffing.status === "not_started" ? "Ask the team now" : "Ask the team again")}
+                  </button>
+                )}
                 {detail ? <AssignForm detail={detail} busy={busy !== null} onAssign={(staffId, role) => run("assign", () => assignStaff(order.id, staffId, role))} /> : null}
               </div>
             )}

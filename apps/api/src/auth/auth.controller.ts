@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { AppConfig } from "../config";
 import type { BlueprintRegistry, TenantRepository } from "../ports";
 import { TOKENS } from "../tokens";
-import { AuthGuard, CurrentUser, SESSION_COOKIE } from "./auth.guard";
+import { AuthGuard, CrewAllowed, CurrentUser, SESSION_COOKIE } from "./auth.guard";
 import { AuthService, type AuthUser } from "./auth.service";
 import { tenantModules } from "../suite/types";
 
@@ -45,6 +45,7 @@ export class AuthController {
   }
 
   @Get("me")
+  @CrewAllowed()
   @UseGuards(AuthGuard)
   async me(@CurrentUser() user: AuthUser) {
     const tenant = await this.tenants.findById(user.tenantId);

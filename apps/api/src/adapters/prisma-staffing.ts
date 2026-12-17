@@ -9,7 +9,7 @@ type Tx = Prisma.TransactionClient;
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 const needs = (v: unknown): RoleNeed[] => (Array.isArray(v) ? v.flatMap((x) => (x && typeof x === "object" && typeof (x as RoleNeed).role === "string" && Number.isInteger((x as RoleNeed).count) ? [{ role: (x as RoleNeed).role, count: (x as RoleNeed).count }] : [])) : []);
-const toStaff = (r: StaffRow): StaffMember => ({ id: r.id, tenantId: r.tenantId, name: r.name, phone: r.phone, roles: strings(r.roles), language: r.language ?? undefined, notes: r.notes ?? undefined, isActive: r.isActive, createdAt: r.createdAt.toISOString() });
+const toStaff = (r: StaffRow): StaffMember => ({ id: r.id, tenantId: r.tenantId, name: r.name, phone: r.phone, roles: strings(r.roles), language: r.language ?? undefined, notes: r.notes ?? undefined, isActive: r.isActive, userId: r.userId ?? undefined, createdAt: r.createdAt.toISOString() });
 const toLeave = (r: LeaveRow): StaffLeave => ({ id: r.id, tenantId: r.tenantId, staffId: r.staffId, fromDate: r.fromDate, toDate: r.toDate, note: r.note ?? undefined });
 const toEvent = (r: EventRow): EventDetails => ({ orderId: r.orderId, tenantId: r.tenantId, eventType: r.eventType, emirate: r.emirate, venue: r.venue, guests: r.guests ?? undefined, depositMinor: r.depositMinor, requirements: needs(r.requirements), setupMinutes: r.setupMinutes, dismantleMinutes: r.dismantleMinutes, allocationStartedAt: r.allocationStartedAt?.toISOString(), shortageAlertedAt: r.shortageAlertedAt?.toISOString() });
 const toAssignment = (r: AssignmentRow): StaffAssignment => ({ id: r.id, tenantId: r.tenantId, orderId: r.orderId, staffId: r.staffId, role: r.role, status: r.status as AssignmentStatus, source: r.source === "manual" ? "manual" : "auto", startAt: r.startAt.toISOString(), endAt: r.endAt.toISOString(), invitedAt: r.invitedAt.toISOString(), respondedAt: r.respondedAt?.toISOString(), expiresAt: r.expiresAt?.toISOString(), sentAt: r.sentAt?.toISOString(), sendError: r.sendError ?? undefined, remindedAt: r.remindedAt?.toISOString() });
@@ -41,6 +41,16 @@ export class PrismaStaffingRepository implements StaffingRepository {
       if (isUnique(err)) throw new DuplicatePhoneError();
       throw err;
     }
+  }
+
+  async linkUser(tenantId: string, id: string, userId: string | null): Promise<StaffMember | null> {
+    if (!(await this.prisma.staffMember.findFirst({ where: { tenantId, id }, select: { id: true } }))) return null;
+    return toStaff(await this.prisma.staffMember.update({ where: { id }, data: { userId } }));
+  }
+
+  async findStaffByUser(tenantId: string, userId: string): Promise<StaffMember | null> {
+    const r = await this.prisma.staffMember.findFirst({ where: { tenantId, userId } });
+    return r ? toStaff(r) : null;
   }
 
   async deleteStaff(tenantId: string, id: string): Promise<boolean> {
@@ -196,6 +206,10 @@ export class PrismaStaffingRepository implements StaffingRepository {
 
   async dueExpiry(now: Date, limit = 200): Promise<StaffAssignment[]> {
     return (await this.prisma.staffAssignment.findMany({ where: { status: "invited", expiresAt: { lte: now } }, orderBy: { expiresAt: "asc" }, take: limit })).map(toAssignment);
+  }
+
+  async dueDigest(now: Date, until: Date, limit = 500): Promise<StaffAssignment[]> {
+    return (await this.prisma.staffAssignment.findMany({ where: { status: "accepted", remindedAt: null, endAt: { gt: now }, startAt: { lte: until } }, orderBy: { startAt: "asc" }, take: limit })).map(toAssignment);
   }
 
   async dueReminders(now: Date, until: Date, limit = 200): Promise<StaffAssignment[]> {

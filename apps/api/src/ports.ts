@@ -61,7 +61,8 @@ export interface NumberPoolRepository {
   setTenant(id: string, tenantId: string | null): Promise<PooledNumber | null>;
 }
 
-export type UserRole = "owner" | "staff";
+/** owner: everything. staff: the back office without owner-only screens. crew: an event team member who sees only their own roster. */
+export type UserRole = "owner" | "staff" | "crew";
 
 export interface UserRecord {
   id: string;

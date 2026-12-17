@@ -12,7 +12,8 @@ import { orderWords } from "@/lib/vertical";
 const HUMAN_COUNT_POLL_MS = 15000;
 
 /** `module` hides the entry unless the tenant's blueprint lists that dashboard module; `admin` shows it to platform admins only; `owner` to the business's owners. */
-const NAV: Array<{ href: string; label: string; module?: string; admin?: boolean; suite?: boolean; owner?: boolean }> = [
+const NAV: Array<{ href: string; label: string; module?: string; admin?: boolean; suite?: boolean; owner?: boolean; crew?: boolean }> = [
+  { href: "/roster", label: "My roster", crew: true },
   { href: "/r", label: "Apps", suite: true },
   { href: "/home", label: "Home", module: "classes" },
   { href: "/orders", label: "Orders" },
@@ -47,7 +48,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   // Customers waiting for a person (open requests, or threads someone took over): the badge next to Inbox on every page.
   useEffect(() => {
-    if (!session?.tenant) return;
+    if (!session?.tenant || session.user.role === "crew") return;
     const count = () =>
       listConversations()
         .then((r) => setWaiting(r.conversations.filter((c) => c.openRequest || c.status === "human").length))
@@ -64,7 +65,8 @@ export function Shell({ children }: { children: ReactNode }) {
 
   // "Apps" opens the restaurant suite (till, kitchen, inventory) for tenants that have any of it.
   const hasSuite = session?.tenant?.suite?.some((m) => m !== "whatsapp") ?? false;
-  const items = NAV.filter((item) => (!item.module || session?.tenant?.modules.includes(item.module)) && (!item.admin || session?.user.platformAdmin) && (!item.suite || hasSuite) && (!item.owner || session?.user.role === "owner" || session?.user.platformAdmin));
+  const crew = session?.user.role === "crew";
+  const items = NAV.filter((item) => crew ? !!item.crew : !item.crew).filter((item) => (!item.module || session?.tenant?.modules.includes(item.module)) && (!item.admin || session?.user.platformAdmin) && (!item.suite || hasSuite) && (!item.owner || session?.user.role === "owner" || session?.user.platformAdmin));
   const links = items.map((item) => {
     const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
     return (

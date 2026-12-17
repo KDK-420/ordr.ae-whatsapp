@@ -1,4 +1,5 @@
-import { type CanActivate, createParamDecorator, type ExecutionContext, Inject, Injectable, UnauthorizedException } from "@nestjs/common";
+import { type CanActivate, createParamDecorator, type ExecutionContext, ForbiddenException, Inject, Injectable, SetMetadata, UnauthorizedException } from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
 import type { Request } from "express";
 import { AuthService, type AuthUser } from "./auth.service";
 
@@ -19,15 +20,23 @@ export function extractToken(req: Request): string | undefined {
   return undefined;
 }
 
+const CREW_ALLOWED = "ordr:crew-allowed";
+/** Marks a route a "crew" login (an event team member) may use. Every other route refuses them. */
+export const CrewAllowed = () => SetMetadata(CREW_ALLOWED, true);
+
 @Injectable()
 export class AuthGuard implements CanActivate {
-  constructor(@Inject(AuthService) private readonly auth: AuthService) {}
+  constructor(
+    @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(Reflector) private readonly reflector: Reflector,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const token = extractToken(req);
     const user = token ? await this.auth.authenticate(token) : null;
     if (!user) throw new UnauthorizedException("sign in required");
+    if (user.role === "crew" && !this.reflector.getAllAndOverride<boolean>(CREW_ALLOWED, [context.getHandler(), context.getClass()])) throw new ForbiddenException("this login only shows your roster");
     req.user = user;
     return true;
   }

@@ -35,6 +35,19 @@ export class InMemoryStaffingRepository implements StaffingRepository {
     return copy(row);
   }
 
+  async linkUser(tenantId: string, id: string, userId: string | null): Promise<StaffMember | null> {
+    const row = this.staff.find((s) => s.tenantId === tenantId && s.id === id);
+    if (!row) return null;
+    if (userId) row.userId = userId;
+    else delete row.userId;
+    return copy(row);
+  }
+
+  async findStaffByUser(tenantId: string, userId: string): Promise<StaffMember | null> {
+    const s = this.staff.find((x) => x.tenantId === tenantId && x.userId === userId);
+    return s ? copy(s) : null;
+  }
+
   async deleteStaff(tenantId: string, id: string): Promise<boolean> {
     if (this.assignments.some((a) => a.tenantId === tenantId && a.staffId === id)) return false;
     const at = this.staff.findIndex((s) => s.tenantId === tenantId && s.id === id);
@@ -203,6 +216,10 @@ export class InMemoryStaffingRepository implements StaffingRepository {
 
   async dueExpiry(now: Date, limit = 200): Promise<StaffAssignment[]> {
     return this.assignments.filter((a) => a.status === "invited" && a.expiresAt && new Date(a.expiresAt) <= now).slice(0, limit).map(copy);
+  }
+
+  async dueDigest(now: Date, until: Date, limit = 500): Promise<StaffAssignment[]> {
+    return this.assignments.filter((a) => a.status === "accepted" && !a.remindedAt && new Date(a.endAt) > now && new Date(a.startAt) <= until).slice(0, limit).map(copy);
   }
 
   async dueReminders(now: Date, until: Date, limit = 200): Promise<StaffAssignment[]> {

@@ -43,6 +43,8 @@ export function eventRules(blueprintSettings: Record<string, unknown>, tenantSet
     dismantleMinutes: whole(raw.dismantleMinutes, 30, 0, 600),
     inviteExpiryMinutes: whole(raw.inviteExpiryMinutes, 180, 5, 7 * 24 * 60),
     allocateOn: raw.allocateOn === "confirmed" ? "confirmed" : "request",
+    assign: raw.assign === "owner" ? "owner" : "invite",
+    digestHour: whole(raw.digestHour, 7, 0, 23),
     roles: [...new Set(roles)],
     staffing,
   };

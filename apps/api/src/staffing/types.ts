@@ -1,4 +1,4 @@
-/** A person who works events. They are invited on WhatsApp and never sign in to the dashboard. */
+/** A person who works events. The owner puts them on events; they may have a login that shows only their roster. */
 export interface StaffMember {
   id: string;
   tenantId: string;
@@ -11,6 +11,8 @@ export interface StaffMember {
   language?: string;
   notes?: string;
   isActive: boolean;
+  /** The dashboard login (role "crew") that shows this person their roster. */
+  userId?: string;
   createdAt: string;
 }
 
@@ -114,6 +116,9 @@ export interface StaffingRepository {
   /** Throws DuplicatePhoneError when another person of the tenant has the number. */
   createStaff(tenantId: string, input: StaffInput): Promise<StaffMember>;
   updateStaff(tenantId: string, id: string, patch: Partial<StaffInput>): Promise<StaffMember | null>;
+  /** Ties a dashboard login to a team member, or removes the tie with null. */
+  linkUser(tenantId: string, id: string, userId: string | null): Promise<StaffMember | null>;
+  findStaffByUser(tenantId: string, userId: string): Promise<StaffMember | null>;
 
   /** Removes a person who was never asked to an event, with their days off. False when they have any history. */
   deleteStaff(tenantId: string, id: string): Promise<boolean>;
@@ -147,6 +152,8 @@ export interface StaffingRepository {
   dueExpiry(now: Date, limit?: number): Promise<StaffAssignment[]>;
   /** Accepted places starting in (now, until] that were not reminded yet, across tenants. */
   dueReminders(now: Date, until: Date, limit?: number): Promise<StaffAssignment[]>;
+  /** Accepted places not yet announced that are still to be worked: they end after `now` and start before `until`. */
+  dueDigest(now: Date, until: Date, limit?: number): Promise<StaffAssignment[]>;
 }
 
 export class DuplicatePhoneError extends Error {
@@ -176,6 +183,10 @@ export interface EventRules {
   inviteExpiryMinutes: number;
   /** Invite the team when the customer sends the request, or only once the booking is confirmed. */
   allocateOn: "request" | "confirmed";
+  /** "owner": the office puts people on events and they are told, nobody is asked. "invite": the team is asked on WhatsApp and the first to say yes get the places. */
+  assign: "owner" | "invite";
+  /** Hour of the local day (0 to 23) when people working that day are sent their events. */
+  digestHour: number;
   roles: string[];
   /** Who each package needs: offering id to role to head count. */
   staffing: Record<string, Record<string, number>>;

@@ -6,7 +6,7 @@ import type { AppConfig } from "../config";
 import { handoffNumbers } from "../conversation/handoff-notifier";
 import type { BlueprintRegistry, ConversationRepository, EventBus, OrderRepository, TenantRepository } from "../ports";
 import { isDemoWaId } from "../simulator/demo-number";
-import { STAFF_INVITE_PURPOSE, STAFF_UPDATE_PURPOSE, TemplateService } from "../templates/template.service";
+import { STAFF_DAILY_PURPOSE, STAFF_INVITE_PURPOSE, STAFF_UPDATE_PURPOSE, TemplateService } from "../templates/template.service";
 import { TOKENS } from "../tokens";
 import { dayOf, type EventBrief, parseReply, placeOf, STAFF_COPY, timesLine } from "./copy";
 import { eventRules, requirementsFor, roleId, roleLabel } from "./rules";
@@ -54,6 +54,26 @@ export interface Candidate {
   roles: string[];
   available: boolean;
   reason?: "on_leave" | "busy" | "on_event";
+}
+
+/** One event on a team member's roster. No prices, no customer details. */
+export interface RosterEvent {
+  assignmentId: string;
+  orderId: string;
+  number: number;
+  title: string;
+  status: string;
+  role: string;
+  /** The local date of the service. */
+  date: string;
+  reportAt: string;
+  serviceAt: string;
+  serviceEnd: string;
+  venue: string;
+  emirate: string;
+  eventType: string;
+  guests?: number;
+  team: Array<{ name: string; role: string }>;
 }
 
 interface Recipient {
@@ -169,6 +189,11 @@ export class StaffingService implements OnModuleInit {
   }
 
   /** Removes someone added by mistake. A person who was ever asked to an event stays on record and can only be made inactive. */
+  /** Ties a dashboard login to a team member (null removes the tie). */
+  async linkLogin(tenantId: string, id: string, userId: string | null): Promise<void> {
+    if (!(await this.repo.linkUser(tenantId, id, userId))) throw new StaffingError("not_found", "team member not found");
+  }
+
   async removeStaff(tenantId: string, id: string): Promise<void> {
     await this.required(tenantId);
     if (!(await this.repo.getStaff(tenantId, id))) throw new StaffingError("not_found", "team member not found");
@@ -258,6 +283,8 @@ export class StaffingService implements OnModuleInit {
     const event = await this.repo.getEvent(tenantId, orderId);
     if (!order?.scheduledAt || !event || isTerminal(scope.blueprint.orderStates, order.status)) return { invited: 0 };
     const rules = eventRules(scope.blueprint.settings as Record<string, unknown>, scope.tenant.settings);
+    // The owner puts people on events by hand: nobody is asked, nothing is sent until someone is assigned.
+    if (rules.assign === "owner") return { invited: 0 };
     const now = this.now();
     const window = eventWindow(order.scheduledAt, order.durationMinutes ?? 0, event.setupMinutes, event.dismantleMinutes);
     const [staff, leave, busy, mine] = await Promise.all([this.repo.listStaff(tenantId), this.repo.listLeave(tenantId), this.repo.listAssignments(tenantId, { statuses: ["accepted"], from: window.startAt, to: window.endAt }), this.repo.listAssignments(tenantId, { orderId })]);
@@ -361,8 +388,13 @@ export class StaffingService implements OnModuleInit {
     if (!assignment) throw new StaffingError("conflict", "that could not be done");
     if (!event.allocationStartedAt) await this.repo.patchEvent(tenantId, orderId, { allocationStartedAt: this.now().toISOString() });
     const brief = this.brief(order, event, scope.tenant);
-    const body = STAFF_COPY.accepted(brief, person.language);
-    await this.tell(scope.tenant, person, { body, template: this.update(scope.tenant, brief, body, person.language) });
+    const owner = eventRules(scope.blueprint.settings as Record<string, unknown>, scope.tenant.settings).assign === "owner";
+    const body = owner ? STAFF_COPY.assigned(brief, role, person.language) : STAFF_COPY.accepted(brief, person.language);
+    const told = await this.tell(scope.tenant, person, { body, template: this.update(scope.tenant, brief, body, person.language) });
+    await this.repo.markSent(tenantId, assignment.id, told.ok ? { sentAt: this.now(), sendError: null } : { sendError: told.error ?? "could not be sent" });
+    // An event that is today has just been announced to them: the morning message must not say it again.
+    const tz = scope.tenant.timezone || "Asia/Dubai";
+    if (owner && localDateKey(new Date(order.scheduledAt!), tz) === localDateKey(this.now(), tz)) await this.repo.markReminded(tenantId, [assignment.id], this.now());
     await this.evaluate(tenantId, orderId);
     return assignment;
   }
@@ -535,6 +567,8 @@ export class StaffingService implements OnModuleInit {
       const [order, details, person] = await Promise.all([this.orders.findById(a.tenantId, a.orderId), this.repo.getEvent(a.tenantId, a.orderId), this.repo.getStaff(a.tenantId, a.staffId)]);
       // Only a confirmed event is worth a reminder; one still waiting for its advance payment may not happen.
       if (!scope || !order?.scheduledAt || !details || !person || order.status !== "confirmed") continue;
+      // Where the owner assigns, people are told that morning instead (see digest).
+      if (eventRules(scope.blueprint.settings as Record<string, unknown>, scope.tenant.settings).assign === "owner") continue;
       const brief = this.brief(order, details, scope.tenant);
       const body = STAFF_COPY.reminder(brief, person.language);
       const sent = await this.tell(scope.tenant, person, { body, template: this.update(scope.tenant, brief, body, person.language) });
@@ -542,7 +576,86 @@ export class StaffingService implements OnModuleInit {
       await this.repo.markReminded(a.tenantId, [a.id], now);
       if (sent.ok) out.reminded += 1;
     }
+    out.reminded += await this.digest(now);
     return out;
+  }
+
+  /**
+   * The morning message: once the business's digest hour has come, each person working today is
+   * sent their events. Only where the owner assigns; one message per person, however many events.
+   */
+  async digest(now = this.now()): Promise<number> {
+    const due = await this.repo.dueDigest(now, new Date(now.getTime() + 36 * 60 * 60_000));
+    const byTenant = new Map<string, StaffAssignment[]>();
+    for (const a of due) byTenant.set(a.tenantId, [...(byTenant.get(a.tenantId) ?? []), a]);
+    let sent = 0;
+    for (const [tenantId, rows] of byTenant) {
+      const scope = await this.scope(tenantId);
+      if (!scope) continue;
+      const rules = eventRules(scope.blueprint.settings as Record<string, unknown>, scope.tenant.settings);
+      if (rules.assign !== "owner") continue;
+      const tz = scope.tenant.timezone || "Asia/Dubai";
+      const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: tz }).format(now));
+      if (hour < rules.digestHour) continue;
+      const today = localDateKey(now, tz);
+      const byPerson = new Map<string, Array<{ assignment: StaffAssignment; order: Order; details: EventDetails }>>();
+      for (const a of rows) {
+        const [order, details] = await Promise.all([this.orders.findById(tenantId, a.orderId), this.repo.getEvent(tenantId, a.orderId)]);
+        if (!order?.scheduledAt || !details || (order.status !== "confirmed" && order.status !== "in_progress")) continue;
+        if (localDateKey(new Date(order.scheduledAt), tz) !== today) continue;
+        byPerson.set(a.staffId, [...(byPerson.get(a.staffId) ?? []), { assignment: a, order, details }]);
+      }
+      for (const [staffId, items] of byPerson) {
+        const person = await this.repo.getStaff(tenantId, staffId);
+        if (!person?.isActive) continue;
+        items.sort((x, y) => x.order.scheduledAt!.localeCompare(y.order.scheduledAt!));
+        const lines = items.map((i) => STAFF_COPY.digestLine(this.brief(i.order, i.details, scope.tenant), i.assignment.role, person.language));
+        const result = await this.tell(scope.tenant, person, {
+          body: STAFF_COPY.digest(person.name, lines, person.language),
+          template: { purpose: STAFF_DAILY_PURPOSE, values: { name: person.name.split(" ")[0] ?? person.name, tenant: scope.tenant.name, events: lines.join(" | ") } },
+        });
+        // Marked either way, as the reminders are: an undeliverable message is not retried every minute.
+        await this.repo.markReminded(tenantId, items.map((i) => i.assignment.id), now);
+        if (result.ok) sent += 1;
+      }
+    }
+    return sent;
+  }
+
+  /** What a signed-in team member sees: their own events from now on, with who else is on each. */
+  async roster(tenantId: string, userId: string): Promise<{ person: { id: string; name: string; roles: string[] }; events: RosterEvent[] } | null> {
+    const scope = await this.scope(tenantId);
+    const person = await this.repo.findStaffByUser(tenantId, userId);
+    if (!scope || !person) return null;
+    const tz = scope.tenant.timezone || "Asia/Dubai";
+    const mine = await this.repo.listAssignments(tenantId, { staffId: person.id, statuses: ["accepted"], from: this.now() });
+    const staff = new Map((await this.repo.listStaff(tenantId, { includeInactive: true })).map((s) => [s.id, s]));
+    const events: RosterEvent[] = [];
+    for (const a of mine) {
+      const [order, details] = await Promise.all([this.orders.findById(tenantId, a.orderId), this.repo.getEvent(tenantId, a.orderId)]);
+      if (!order?.scheduledAt || !details || isTerminal(scope.blueprint.orderStates, order.status)) continue;
+      const brief = this.brief(order, details, scope.tenant);
+      const team = (await this.repo.listAssignments(tenantId, { orderId: a.orderId, statuses: ["accepted"] })).filter((x) => x.staffId !== person.id);
+      events.push({
+        assignmentId: a.id,
+        orderId: order.id,
+        number: order.number,
+        title: brief.packageTitle,
+        status: order.status,
+        role: a.role,
+        date: localDateKey(brief.serviceAt, tz),
+        reportAt: brief.reportAt.toISOString(),
+        serviceAt: brief.serviceAt.toISOString(),
+        serviceEnd: brief.serviceEnd.toISOString(),
+        venue: details.venue,
+        emirate: details.emirate,
+        eventType: details.eventType,
+        guests: details.guests,
+        team: team.map((x) => ({ name: staff.get(x.staffId)?.name ?? "", role: x.role })),
+      });
+    }
+    events.sort((x, y) => x.reportAt.localeCompare(y.reportAt));
+    return { person: { id: person.id, name: person.name, roles: person.roles }, events };
   }
 
   /**

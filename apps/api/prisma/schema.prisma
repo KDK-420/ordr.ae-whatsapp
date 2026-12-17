@@ -983,6 +983,8 @@ model StaffMember {
   language  String?
   notes     String?
   isActive  Boolean  @default(true)
+  /// The dashboard login (role "crew") that shows this person their roster
+  userId    String?  @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
