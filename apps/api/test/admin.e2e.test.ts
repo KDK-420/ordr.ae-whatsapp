@@ -240,7 +240,7 @@ describe("platform admin: tenants and the number pool", () => {
     expect(created.body.tenant.settings.site).toMatchObject({ published: true });
     const site = await request(server()).get("/v1/sites/bean-cart");
     expect(site.status).toBe(200);
-    expect(site.body).toMatchObject({ name: "Bean Cart", vertical: "events", headline: "Specialty coffee for your event" });
+    expect(site.body).toMatchObject({ name: "Bean Cart", vertical: "events", headline: "Brewed fresh, Served your way." });
     expect(site.body.categories[0].items.map((i: { name: string; price: string }) => [i.name, i.price])[3]).toEqual(["100 cups", "AED 1,600.00"]);
 
     const owner = await login("owner@beancart.test", created.body.owner.temporaryPassword);

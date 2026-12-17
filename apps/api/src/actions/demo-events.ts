@@ -112,7 +112,7 @@ export function demoEvents(tenantId: string): EventsDemo {
     ],
     site: {
       published: true,
-      headline: "Specialty coffee for your event",
+      headline: "Brewed fresh, Served your way.",
       about: "A mobile coffee station with professional baristas for weddings, engagements, corporate events and family gatherings across the UAE. Hot and iced coffee, mojitos and cups printed for your occasion.",
     },
   };
