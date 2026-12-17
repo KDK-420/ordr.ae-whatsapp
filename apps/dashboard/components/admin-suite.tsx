@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { addTenantShop, getTenantSuite, MODULE_LABELS, setTenantSuite, type SuiteModule, SWATCHES } from "@/lib/suite";
+import { addTenantShop, getTenantSuite, loadTenantMenu, MODULE_LABELS, setTenantSuite, type SuiteModule, SWATCHES } from "@/lib/suite";
 
 export const ALL_MODULES = Object.keys(MODULE_LABELS) as SuiteModule[];
 
@@ -102,6 +102,22 @@ export function TenantSuiteDrawer({ tenant, onClose }: { tenant: { id: string; n
     }
   }
 
+  const [loadingMenu, setLoadingMenu] = useState(false);
+  const [menuLoaded, setMenuLoaded] = useState<string | null>(null);
+  async function loadMenu() {
+    if (!window.confirm(`Replace the example menu of ${tenant.name} with RAZAT Cafe's own menu (52 items from Talabat, no photos)? The example items are switched off, not deleted.`)) return;
+    setLoadingMenu(true);
+    setError(null);
+    try {
+      const r = await loadTenantMenu(tenant.id);
+      setMenuLoaded(`${r.items} items in ${r.categories} categories`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load the menu");
+    } finally {
+      setLoadingMenu(false);
+    }
+  }
+
   const pickSwatch = (id: string) => {
     setSwatch(id);
     const s = SWATCHES.find((x) => x.id === id);
@@ -150,6 +166,12 @@ export function TenantSuiteDrawer({ tenant, onClose }: { tenant: { id: string; n
             {added ? <p className="mt-2 text-xs text-green-700">Added. Reload the business&apos;s dashboard to see Apps, the store and Shop orders.</p> : null}
             <button type="button" onClick={() => void addShop()} disabled={adding || added} className="mt-2 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 disabled:opacity-50">
               {adding ? "Adding…" : "Add the example shop"}
+            </button>
+            <p className="mt-4 font-medium">RAZAT Cafe&apos;s own menu</p>
+            <p className="mt-0.5 text-xs text-slate-500">Loads the cafe&apos;s real menu (hot and cold coffee, sweets, drinks, soft drinks) and switches the example items off. Photos are added in the Catalog.</p>
+            {menuLoaded ? <p className="mt-2 text-xs text-green-700">Loaded: {menuLoaded}. Reload the business&apos;s dashboard.</p> : null}
+            <button type="button" onClick={() => void loadMenu()} disabled={loadingMenu || !!menuLoaded} className="mt-2 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 disabled:opacity-50">
+              {loadingMenu ? "Loading…" : "Use RAZAT Cafe's menu"}
             </button>
           </div>
         ) : null}

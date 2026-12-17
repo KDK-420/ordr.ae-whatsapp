@@ -165,6 +165,26 @@ describe("an events business with a shop", () => {
     // A second time would double the menu: refused.
     await request(server()).post(`/merchant/admin/tenants/${id}/shop`).set("authorization", auth).send({}).expect(409);
   });
+  it("Admin loads RAZAT's own menu: the example items are switched off, the new menu is on the store and the kitchen stations, a second time is refused", async () => {
+    const { auth } = await login(ADMIN.email, ADMIN.password);
+    const created = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "RAZAT Cafe", blueprintId: "events", ownerEmail: "owner@razat.test", ownerName: "Sami", demoSet: "coffee" });
+    const id = created.body.tenant.id as string;
+    const owner = await login("owner@razat.test", created.body.owner.temporaryPassword);
+    await request(server()).post(`/merchant/admin/tenants/${id}/menu`).set("authorization", owner.auth).send({ menu: "razat" }).expect(403);
+    const loaded = (await request(server()).post(`/merchant/admin/tenants/${id}/menu`).set("authorization", auth).send({ menu: "razat" }).expect(200)).body;
+    expect(loaded).toEqual({ categories: 5, items: 52 });
+    const store = (await request(server()).get("/v1/store/razat-cafe").expect(200)).body as { categories: Array<{ name: string; items: Array<{ name: string; price: string }> }> };
+    expect(store.categories.map((c) => c.name)).toEqual(["Hot Coffee", "Cold Coffee", "Sweets", "Drinks", "Soft Drinks"]);
+    const hot = store.categories[0]!.items;
+    expect(hot).toHaveLength(18);
+    expect(hot.find((i) => i.name === "Espresso")?.price).toBe("AED 15.00");
+    expect(store.categories.flatMap((c) => c.items).some((i) => i.name === "Latte" && i.price === "AED 18.00")).toBe(false);
+    // Every new category is served by a station, so tickets reach the display.
+    const branch = (await request(server()).get("/merchant/suite").set("authorization", owner.auth).expect(200)).body.branches[0] as { stations: Array<{ name: string; categoryIds: string[] }> };
+    expect(branch.stations.find((st) => st.name === "Bar")?.categoryIds).toHaveLength(4);
+    expect(branch.stations.find((st) => st.name === "Bakery")?.categoryIds).toHaveLength(1);
+    await request(server()).post(`/merchant/admin/tenants/${id}/menu`).set("authorization", auth).send({ menu: "razat" }).expect(409);
+  });
   it("a guest scans the code on a table: a dine-in order for that table reaches the kitchen", async () => {
     const { auth } = await login(ADMIN.email, ADMIN.password);
     const created = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Razat Cafe", blueprintId: "events", ownerEmail: "owner@razat.test", ownerName: "Sami", demoSet: "coffee" });

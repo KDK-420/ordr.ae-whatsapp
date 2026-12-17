@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { addDays, type Channel, localDateKey, type Tenant, zonedToUtc } from "@ordr/domain";
 import { type DemoData, type DemoSet, demoDataFor } from "../actions/demo";
 import { type CoffeeDemo, demoCoffee } from "../actions/demo-coffee";
+import { razatMenu } from "../actions/menu-razat";
 import type { AcademyDemo } from "../actions/demo-academy";
 
 import type { EventsDemo } from "../actions/demo-events";
@@ -234,6 +235,34 @@ export class AdminService {
     const coffee = demoCoffee(tenant.id);
     const ids = await this.loadCatalog(tenant.id, coffee, new Map());
     return this.seedSuite(tenant, coffee, ids, { modules }, true);
+  }
+
+  /**
+   * Replaces the example coffee menu with RAZAT Cafe's own. The shop is set up first when the business has none.
+   * The example items and their categories are switched off, not deleted, so nothing is lost and stock and recipes stay intact.
+   * The new categories go to the Bar and Bakery stations so the kitchen display shows them.
+   */
+  async loadRazatMenu(tenantId: string): Promise<{ categories: number; items: number }> {
+    let tenant = await this.tenants.findById(tenantId);
+    if (!tenant) throw new AdminError("not_found", "merchant not found");
+    if (tenant.blueprintId !== "events" && tenant.blueprintId !== "restaurant") throw new AdminError("invalid", "a menu can be loaded for events and restaurant businesses");
+    if ((await this.catalog.listAllCategories(tenantId)).some((c) => c.isActive && c.name.en === "Hot Coffee")) throw new AdminError("conflict", "this menu is already loaded");
+    const products = (await this.catalog.listAllOfferings(tenantId)).filter((o) => o.type === "product");
+    if (!products.length) tenant = await this.addShop(tenantId);
+    const old = (await this.catalog.listAllOfferings(tenantId)).filter((o) => o.type === "product" && o.isActive);
+    const oldCategoryIds = new Set(old.map((o) => o.categoryId).filter((c): c is string => !!c));
+    for (const o of old) await this.catalog.updateOffering(tenantId, o.id, { isActive: false });
+    for (const id of oldCategoryIds) await this.catalog.updateCategory(tenantId, id, { isActive: false });
+
+    const menu = razatMenu(tenant.id);
+    const ids = await this.loadCatalog(tenant.id, menu, new Map());
+    const sweets = ids.categoryIds.get("rz_sweets");
+    const drinks = ["rz_hot", "rz_cold", "rz_drinks", "rz_soft"].map((k) => ids.categoryIds.get(k)).filter((c): c is string => !!c);
+    for (const branch of await this.suite.listBranches(tenantId)) {
+      const stations = branch.stations.map((st, i) => (/bakery|kitchen/i.test(st.name) ? { ...st, categoryIds: sweets ? [sweets] : [] } : i === 0 || /bar/i.test(st.name) ? { ...st, categoryIds: drinks } : st));
+      await this.suite.updateBranch(tenantId, branch.id, { stations });
+    }
+    return { categories: menu.categories.length, items: menu.offerings.length };
   }
 
   /** Loads a demo's categories and offerings for a tenant; the maps say which stored id each demo id became. */

@@ -63,7 +63,9 @@ export function StoreHome() {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={hero} alt="" className="aspect-[4/5] w-full rounded-[2rem] object-cover shadow-xl md:aspect-square" />
           ) : (
-            <div className="aspect-[4/5] rounded-[2rem] bg-sa/30 md:aspect-square" />
+            <div className="flex aspect-[4/5] items-center justify-center overflow-hidden rounded-[2rem] bg-sp p-8 md:aspect-square">
+              <p className="font-display text-center text-5xl text-white/25 md:text-7xl">{store.name}</p>
+            </div>
           )}
           {shots.length ? (
             <div className="absolute inset-x-4 bottom-5 space-y-2.5 sm:inset-x-auto sm:right-5 sm:w-80">

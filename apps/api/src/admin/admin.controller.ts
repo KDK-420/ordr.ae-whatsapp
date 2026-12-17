@@ -116,6 +116,15 @@ export class AdminController {
     return { modules: (tenant.settings.modules as string[] | undefined) ?? [] };
   }
 
+  /** Replaces the example coffee menu with RAZAT Cafe's own (copied from its Talabat page). */
+  @Post("tenants/:tenantId/menu")
+  @HttpCode(200)
+  async loadMenu(@CurrentUser() user: AuthUser, @Param("tenantId") tenantId: string, @Body() body: unknown) {
+    requirePlatformAdmin(user);
+    parse(z.object({ menu: z.literal("razat") }), body ?? {});
+    return this.admin.loadRazatMenu(tenantId).catch(rethrow);
+  }
+
   @Post("tenants/:tenantId/owners/:userId/reset-password")
   @HttpCode(200)
   resetOwnerPassword(@CurrentUser() user: AuthUser, @Param("tenantId") tenantId: string, @Param("userId") userId: string) {
