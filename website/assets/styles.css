@@ -118,3 +118,6 @@ html[dir="rtl"] .pill{font-size:12px}
 html[dir="rtl"] .bubble time{direction:ltr}
 html[dir="rtl"] .send{transform:scaleX(-1)}
 html[dir="rtl"] :is(.module-card h3,.shot-card h3,.show-copy h2){letter-spacing:0}
+.signin-link{color:#f4f5f8;font-size:15px;white-space:nowrap}
+.signin-link:hover{color:var(--green)}
+@media(max-width:960px){.nav-right>.signin-link{display:none}}
