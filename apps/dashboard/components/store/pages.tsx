@@ -230,24 +230,25 @@ export function StoreMenu() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 pb-24 md:px-6">
-      <div className="pt-8">
-        <h1 className="font-display text-4xl text-si md:text-6xl">Our menu</h1>
-        <label className="relative mt-4 block max-w-md">
+      <div className="flex items-center justify-between gap-4 pt-3 md:pt-4">
+        <h1 className="sr-only font-display text-si md:not-sr-only md:text-3xl">Our menu</h1>
+        <label className="relative block w-full md:max-w-sm">
+          <span className="sr-only">Search the menu</span>
           <Icon name="search" size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-si/40" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the menu" className="w-full rounded-full border border-si/15 bg-si/[0.03] py-3.5 pl-11 pr-4 text-sm text-si outline-none focus:border-si" />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the menu" className="h-10 w-full rounded-full border border-si/15 bg-si/[0.03] pl-10 pr-4 text-base text-si outline-none focus:border-si md:text-sm" />
         </label>
       </div>
-      <div className="no-scrollbar sticky top-[61px] z-20 -mx-4 mt-4 flex gap-2 overflow-x-auto bg-white/95 px-4 py-3 backdrop-blur md:-mx-6 md:px-6">
+      <div className={`no-scrollbar sticky z-20 -mx-4 mt-1 flex gap-2 overflow-x-auto bg-sb px-4 py-1.5 md:-mx-6 md:px-6 ${store.homepage.template === "editorial" && store.theme.logoUrl ? "top-[73px]" : "top-[63px]"}`}>
         {categories.map((c) => (
-          <a key={c.id} href={`#${c.id}`} className={`shrink-0 rounded-full px-5 py-2.5 text-sm font-semibold transition ${active === c.id ? "bg-si text-white" : "border border-si/15 bg-white text-si hover:border-si"}`}>
+          <a key={c.id} href={`#${c.id}`} className={`flex h-10 shrink-0 items-center rounded-full px-4 text-[13px] font-medium transition ${active === c.id ? "bg-si text-white" : "border border-si/15 bg-white text-si hover:border-si"}`}>
             {c.name}
           </a>
         ))}
       </div>
       {categories.map((c) => (
-        <section key={c.id} id={c.id} className="scroll-mt-36 pt-6">
-          <h2 className="font-display text-2xl text-si md:text-3xl">{c.name}</h2>
-          <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-6 lg:grid-cols-4">
+        <section key={c.id} id={c.id} className="scroll-mt-32 pt-6 first-of-type:pt-2">
+          <h2 className="font-display text-xl text-si md:text-3xl">{c.name}</h2>
+          <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-6 lg:grid-cols-4">
             {c.items.map((item) => (
               <ItemCard key={item.id} item={item} onChoose={setOpen} />
             ))}

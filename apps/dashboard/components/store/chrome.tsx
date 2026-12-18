@@ -246,19 +246,19 @@ export function ItemCard({ item, onChoose, editorial = false }: { item: StoreIte
     setTimeout(() => setAdded(false), 900);
   };
   return (
-    <article className={editorial ? "group min-w-0" : "group flex flex-col overflow-hidden rounded-3xl border border-si/10 bg-white transition hover:-translate-y-0.5 hover:shadow-lg"}>
+    <article className={editorial ? "group min-w-0" : "group relative flex min-w-0 flex-col overflow-hidden rounded-3xl border border-si/10 bg-white transition hover:-translate-y-0.5 hover:shadow-lg"}>
       <div className="relative">
         <button onClick={() => onChoose(item)} className="block aspect-[4/3] w-full overflow-hidden text-left" aria-label={`${item.name}, details`}>
           <Thumb src={item.imageUrl} name={item.name} className="h-full w-full transition duration-300 group-hover:scale-[1.04]" />
         </button>
         {!editorial && <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-white/95 px-3 py-1 text-xs font-bold tabular-nums text-si shadow-sm">{price(item.priceMinor)}</span>}
       </div>
-      <div className={`flex flex-1 items-start justify-between gap-2 ${editorial ? "pt-3" : "p-4"}`}>
+      <div className={`flex flex-1 items-start justify-between gap-2 ${editorial ? "pt-3" : "p-3 md:p-4"}`}>
         <div className="min-w-0">
-          <h3 className={editorial ? "text-sm font-medium md:text-lg" : "truncate font-semibold text-si"}>{item.name}</h3>
+          <h3 dir="auto" className={`[overflow-wrap:anywhere] ${editorial ? "text-sm font-medium md:text-lg" : "text-sm font-semibold leading-snug text-si md:text-base"}`}>{item.name}</h3>
           {editorial ? <p className="text-sm tabular-nums">{price(item.priceMinor)}</p> : item.description ? <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-si/55">{item.description}</p> : null}
         </div>
-        <button onClick={press} className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition active:scale-95 ${added ? "bg-emerald-600" : "bg-si hover:bg-sp"}`} aria-label={`Add ${item.name}`}>
+        <button onClick={press} className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition active:scale-95 ${editorial ? "" : "absolute right-2 top-2 shadow-sm md:static md:shadow-none"} ${added ? "bg-emerald-600" : "bg-si hover:bg-sp"}`} aria-label={`Add ${item.name}`}>
           <Icon name={added ? "check" : "plus"} size={17} />
         </button>
       </div>
