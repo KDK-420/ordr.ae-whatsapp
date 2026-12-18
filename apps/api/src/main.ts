@@ -6,6 +6,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { config as loadEnv } from "dotenv";
 import { AppModule } from "./app.module";
 import { loadConfig } from "./config";
+import { apiHostOf, developerCors } from "./developer/cors";
 import { InboundQueue } from "./conversation/inbound-queue";
 import { MaintenanceService } from "./maintenance.service";
 
@@ -18,6 +19,8 @@ async function bootstrap(): Promise<void> {
   app.useBodyParser("json", { limit: "8mb" });
   // Caddy is the one hop in front of the API: take the visitor's address from it, so per-visitor limits count visitors.
   app.set("trust proxy", 1);
+  // Mobile and web apps call api.<domain> from any origin, with a Bearer token.
+  app.use(developerCors(apiHostOf(config)));
   app.enableShutdownHooks();
 
   const queue = app.get(InboundQueue);

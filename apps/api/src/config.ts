@@ -49,6 +49,8 @@ const EnvSchema = z.object({
   WEB_PUSH_SUBJECT: z.string().regex(/^(mailto:|https:)/, "mailto: or https: URL").default("mailto:hello@ordr.ae"),
   /** Customer pages live on <tenant slug>.<this>. */
   SITE_BASE_DOMAIN: z.string().default("ordr.ae"),
+  /** The developer host for mobile apps: answers cross-origin requests and serves /docs. Defaults to api.<SITE_BASE_DOMAIN>. */
+  API_HOST: z.string().optional(),
   /** Where the dashboard (web chat, mock checkout page) is reachable by customers. */
   PUBLIC_BASE_URL: z.string().url().default("http://localhost:3001"),
   /** "mock" ships a hosted-looking checkout page that signs its own webhook; real providers plug in behind the same port. */

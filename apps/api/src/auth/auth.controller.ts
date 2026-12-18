@@ -9,7 +9,12 @@ import { AuthService, type AuthUser } from "./auth.service";
 import { tenantModules } from "../suite/types";
 import { brandingView } from "../tenant-branding";
 
-const LoginSchema = z.object({ email: z.string().email(), password: z.string().min(1) });
+export const LoginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1),
+  /** A business's own app sends its slug, so only that business's staff can sign in there. */
+  slug: z.string().min(1).max(63).optional(),
+});
 
 const isSecure = (req: Request): boolean => req.secure || req.headers["x-forwarded-proto"] === "https";
 
@@ -28,7 +33,7 @@ export class AuthController {
   async login(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const parsed = LoginSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException("email and password are required");
-    const session = await this.auth.login(parsed.data.email, parsed.data.password);
+    const session = await this.auth.login(parsed.data.email, parsed.data.password, parsed.data.slug);
     res.cookie(SESSION_COOKIE, session.token, {
       httpOnly: true,
       sameSite: "lax",
@@ -36,6 +41,19 @@ export class AuthController {
       path: "/",
       maxAge: this.config.AUTH_TOKEN_TTL_SECONDS * 1000,
     });
+    return session;
+  }
+
+  /** Swaps a valid token for a new one with a full lifetime. The cookie, when there is one, follows. */
+  @Post("auth/refresh")
+  @HttpCode(200)
+  @CrewAllowed()
+  @UseGuards(AuthGuard)
+  async refresh(@CurrentUser() user: AuthUser, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const session = await this.auth.refresh(user.id);
+    if (!req.headers.authorization?.startsWith("Bearer ")) {
+      res.cookie(SESSION_COOKIE, session.token, { httpOnly: true, sameSite: "lax", secure: isSecure(req), path: "/", maxAge: this.config.AUTH_TOKEN_TTL_SECONDS * 1000 });
+    }
     return session;
   }
 

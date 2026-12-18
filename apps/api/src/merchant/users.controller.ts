@@ -9,7 +9,7 @@ import { TOKENS } from "../tokens";
 
 const CreateSchema = z.object({ email: z.string().email().max(200), name: z.string().trim().min(1).max(100), role: z.enum(["owner", "staff"]).default("staff") });
 const PatchSchema = z.object({ name: z.string().trim().min(1).max(100).optional(), role: z.enum(["owner", "staff"]).optional(), isActive: z.boolean().optional() });
-const PasswordSchema = z.object({ currentPassword: z.string().min(1), newPassword: z.string().min(8).max(200) });
+export const PasswordSchema = z.object({ currentPassword: z.string().min(1), newPassword: z.string().min(8).max(200) });
 
 /** 14 characters from an unambiguous alphabet; shown once to the owner who created the account. */
 export function temporaryPassword(): string {

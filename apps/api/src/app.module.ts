@@ -151,6 +151,8 @@ import type {
   HandoffRequestRepository,
 } from "./ports";
 import { RootController } from "./root.controller";
+import { DeveloperController } from "./developer/developer.controller";
+import { AppConfigController } from "./developer/app-config.controller";
 import { TOKENS } from "./tokens";
 import { WebhookController } from "./webhook/webhook.controller";
 
@@ -489,6 +491,8 @@ export class AppModule {
         role === "api"
           ? [
               RootController,
+              DeveloperController,
+              AppConfigController,
               HealthController,
               WebhookController,
               AuthController,
