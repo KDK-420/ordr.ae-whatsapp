@@ -72,7 +72,7 @@ export function MoneyPanel({ target, id, currency, timezone = "Asia/Dubai", onCh
   const state = view.totalMinor === 0 ? null : allBack ? "refunded" : view.dueMinor === 0 ? "paid" : view.paidMinor > 0 ? "part" : "unpaid";
   const showForm = mode === "refund" ? view.refundableMinor > 0 : view.dueMinor > 0 || (again && view.payableMinor > 0);
   return (
-    <div className="text-sm">
+    <div className="@container text-sm">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {state ? (
           <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${state === "paid" ? "bg-green-100 text-green-800" : state === "part" ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700"}`}>
@@ -106,10 +106,10 @@ export function MoneyPanel({ target, id, currency, timezone = "Asia/Dubai", onCh
       ) : null}
 
       {showForm ? (
-        <div className="mt-3 flex flex-wrap items-end gap-2">
+        <div className={compact ? "mt-3 flex flex-wrap items-end gap-2" : "mt-4 grid items-end gap-3 @min-[19rem]:grid-cols-2 [&_input]:h-10 [&_select]:h-10"}>
           <label className="text-xs text-slate-500">
             {mode === "payment" ? t("Paid by") : t("Given back by")}
-            <select value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)} className={`${field} mt-1 block`}>
+            <select value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)} className={`${field} mt-1 block ${compact ? "" : "w-full"}`}>
               {DESK_METHODS.map((m) => (
                 <option key={m} value={m}>
                   {t(METHOD_LABEL[m]!)}
@@ -119,15 +119,15 @@ export function MoneyPanel({ target, id, currency, timezone = "Asia/Dubai", onCh
           </label>
           <label className="text-xs text-slate-500">
             {t("Amount ({currency})", { currency })}
-            <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" className={`${field} mt-1 block w-28`} />
+            <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" className={`${field} mt-1 block ${compact ? "w-28" : "w-full"}`} />
           </label>
           {compact ? null : (
-            <label className="min-w-0 flex-1 text-xs text-slate-500">
+            <label className="min-w-0 text-xs text-slate-500">
               {t("Reference (optional)")}
               <input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={80} className={`${field} mt-1 block w-full`} />
             </label>
           )}
-          <button type="button" disabled={busy} onClick={() => void submit()} className={`rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-50 ${mode === "payment" ? "bg-slate-900 text-white hover:bg-slate-800" : "border border-red-200 text-red-700 hover:bg-red-50"}`}>
+          <button type="button" disabled={busy} onClick={() => void submit()} className={`rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-50 ${compact ? "" : "min-h-10"} ${mode === "payment" ? "bg-slate-900 text-white hover:bg-slate-800" : "border border-red-200 text-red-700 hover:bg-red-50"}`}>
             {mode === "payment" ? t("Record payment") : t("Record refund")}
           </button>
         </div>
