@@ -13,7 +13,7 @@ type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ lang?:
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const store = await loadStore((await params).slug);
-  return store ? { title: { absolute: `Menu | ${store.name}` }, description: `Order from ${store.name}: ${store.categories.map((c) => c.name).join(", ")}.`, ...storeSeo(store, "/menu") } : { title: "Not found" };
+  return store ? storeSeo(store, "/menu", `Menu | ${store.name}`, `Order from ${store.name}: ${store.categories.map((c) => c.name).join(", ")}.`) : { title: "Not found" };
 }
 
 /** The restaurant's menu, served at <host>/menu. */

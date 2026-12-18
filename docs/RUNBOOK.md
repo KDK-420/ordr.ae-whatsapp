@@ -308,6 +308,10 @@ Built on branch `claude/restaurant-suite`; see `docs/MODULES_PLAN.md` section 0 
   station images and matching active menu items. Check the preview before publishing.
   It does not replace catalog photos or alter menu prices. Closing a changed draft prompts
   for confirmation. Existing published templates remain unchanged until the operator publishes.
+- **Social previews**: Public storefronts publish Open Graph and X cards for the homepage,
+  menu and events. Use a publicly reachable banner and optional station image (1200 x 630
+  JPEG recommended). RAZAT uses JPEG crops of its bundled banners by default. Social apps
+  can cache an older preview after publication.
 - **RAZAT Cafe's own menu**: Admin > Store setup > RAZAT Cafe > Set up > "Use RAZAT Cafe's menu" calls
   `POST /merchant/admin/tenants/:id/menu` `{ menu: "razat" }` (`AdminService.loadRazatMenu`, data in
   `apps/api/src/actions/menu-razat.ts`). 52 items in Hot Coffee, Cold Coffee, Sweets, Drinks and Soft Drinks,

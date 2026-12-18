@@ -12,7 +12,7 @@ type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ lang?:
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const store = await loadStore((await params).slug);
-  return store?.events ? { title: { absolute: `Events | ${store.name}` }, description: `Book ${store.name} for your event: choose a package, a date and a time.`, ...storeSeo(store, "/events") } : { title: "Not found" };
+  return store?.events ? storeSeo(store, "/events", `Events | ${store.name}`, `Book ${store.name} for your event: choose a package, a date and a time.`) : { title: "Not found" };
 }
 
 /** Event requests: a package, a free date and time, and the details the team needs. Served at <host>/events. */

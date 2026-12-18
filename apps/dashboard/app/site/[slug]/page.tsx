@@ -26,8 +26,9 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const [{ slug }, { lang }] = await Promise.all([params, searchParams]);
   const store = await loadStore(slug, lang);
   if (store) {
-    const about = store.about?.slice(0, 160) ?? store.theme.tagline ?? store.headline;
-    return { title: { absolute: store.name }, description: about, openGraph: { title: store.name, description: about, images: store.heroImageUrl ? [store.heroImageUrl] : undefined }, ...storeSeo(store, "/") };
+    const design = store.homepage.template === "editorial" ? store.homepage.design : undefined;
+    const intro = design?.subtitle && [store.headline, design.emphasis, design.subtitle].filter(Boolean).join(" ");
+    return storeSeo(store, "/", store.name, (intro || store.about || store.theme.tagline || store.headline || store.name).slice(0, 160));
   }
   const site = await load(slug, lang);
   if (!site) return { title: "Not found" };

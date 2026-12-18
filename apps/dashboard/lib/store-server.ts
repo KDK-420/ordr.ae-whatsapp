@@ -30,8 +30,24 @@ export function storeOrigin(slug: string): string {
  * own host (the same page also answers under /site/<slug> on ours), and "do not list" for a
  * shop the operator has not opened to search yet.
  */
-export function storeSeo(store: PublicStore, path: string): Pick<Metadata, "alternates" | "robots"> {
-  return { alternates: { canonical: `${storeOrigin(store.slug)}${path}` }, robots: store.indexable ? { index: true, follow: true } : { index: false, follow: false } };
+export function storeSeo(store: PublicStore, path: "/" | "/menu" | "/events", title: string, description: string): Metadata {
+  const url = `${storeOrigin(store.slug)}${path}`;
+  const design = store.homepage.design;
+  const station = path === "/events" && design?.stationImage;
+  const artwork = station || store.heroImageUrl || store.theme.coverImageUrl;
+  const bundled = store.slug === "razat-cafe" && !station && (path === "/events" || !artwork);
+  const image = absolute(store, bundled
+    ? `/art/razat/${path === "/events" ? "station" : "hero"}-share.jpg`
+    : artwork || design?.mobileImage || store.featured.find((item) => item.imageUrl)?.imageUrl || store.theme.logoUrl);
+  const images = image ? [{ url: image, alt: title, ...(bundled && { width: 1200, height: 630, type: "image/jpeg" }) }] : undefined;
+  return {
+    title: { absolute: title },
+    description,
+    alternates: { canonical: url },
+    robots: { index: store.indexable, follow: store.indexable },
+    openGraph: { type: "website", siteName: store.name, url, title, description, images },
+    twitter: { card: image ? "summary_large_image" : "summary", title, description, images },
+  };
 }
 
 const absolute = (store: PublicStore, url: string | undefined) => (!url ? undefined : /^https?:\/\//.test(url) ? url : `${storeOrigin(store.slug)}${url.startsWith("/") ? "" : "/"}${url}`);
