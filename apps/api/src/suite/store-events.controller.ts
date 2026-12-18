@@ -15,7 +15,7 @@ const EMIRATES = ["Abu Dhabi", "Dubai", "Sharjah", "Ajman", "Umm Al Quwain", "Ra
 /** How far the date picker looks; the station calendar decides what is really free. */
 const MAX_DATES = 45;
 
-const RequestSchema = z.object({
+export const RequestSchema = z.object({
   packageId: z.string().min(1).max(100),
   startAt: z.string().datetime({ offset: true }),
   eventType: z.string().trim().min(2).max(60),

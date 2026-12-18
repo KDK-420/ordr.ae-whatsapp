@@ -29,7 +29,7 @@ const Line = z.object({ offeringId: z.string().min(1).max(100), quantity: z.numb
 const Lines = z.array(Line).min(1).max(60);
 const Discount = z.object({ type: z.enum(["percent", "amount"]), value: z.number().min(0).max(100_000_000), reason: z.string().max(120).optional() });
 const StationSchema = z.object({ id: z.string().min(1).max(40), name: z.string().trim().min(1).max(40), categoryIds: z.array(z.string().min(1).max(100)).max(200).default([]) });
-const BranchSchema = z.object({ name: z.string().trim().min(1).max(80), address: z.string().trim().max(300).nullable().optional(), phone: z.string().trim().max(40).nullable().optional(), stations: z.array(StationSchema).min(1).max(12).optional(), sortOrder: z.number().int().min(0).max(1000).optional(), isActive: z.boolean().optional() });
+export const BranchSchema = z.object({ name: z.string().trim().min(1).max(80), address: z.string().trim().max(300).nullable().optional(), phone: z.string().trim().max(40).nullable().optional(), stations: z.array(StationSchema).min(1).max(12).optional(), sortOrder: z.number().int().min(0).max(1000).optional(), isActive: z.boolean().optional() });
 
 // ---------------------------------------------------------------------------
 // Core: what the restaurant has, its branches, and the live stream
@@ -127,7 +127,7 @@ export class SuiteAdminController {
 // POS
 // ---------------------------------------------------------------------------
 
-const PosOrderSchema = z.object({
+export const PosOrderSchema = z.object({
   branchId: z.string().min(1).optional(),
   clientRef: z.string().min(8).max(80).optional(),
   fulfillmentType: z.enum(["dine_in", "pickup", "delivery"]),
@@ -139,6 +139,9 @@ const PosOrderSchema = z.object({
   notes: z.string().max(300).optional(),
   payment: z.object({ method: z.enum(["cash", "card"]), tenderedMinor: z.number().int().min(0).optional(), reference: z.string().max(80).optional() }).optional(),
 });
+export const PosQuoteSchema = z.object({ lines: Lines, fulfillmentType: z.enum(["dine_in", "pickup", "delivery"]), discount: Discount.optional() });
+export const PosPaymentSchema = z.object({ method: z.enum(["cash", "card"]), amountMinor: z.number().int().positive().optional(), tenderedMinor: z.number().int().min(0).optional(), reference: z.string().max(80).optional() });
+export const HeldTicketSchema = z.object({ branchId: z.string().min(1).optional(), label: z.string().max(60).optional(), payload: z.record(z.string(), z.unknown()) });
 
 @Controller("merchant/pos")
 @UseGuards(AuthGuard)
@@ -154,7 +157,7 @@ export class PosController {
   @HttpCode(200)
   async quote(@CurrentUser() user: AuthUser, @Body() body: unknown) {
     await this.suite.requireModule(user.tenantId, "pos");
-    const input = parse(z.object({ lines: Lines, fulfillmentType: z.enum(["dine_in", "pickup", "delivery"]), discount: Discount.optional() }), body);
+    const input = parse(PosQuoteSchema, body);
     return this.orders.quote(user.tenantId, input);
   }
 
@@ -175,7 +178,7 @@ export class PosController {
   @HttpCode(201)
   async pay(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
     await this.suite.requireModule(user.tenantId, "pos");
-    const input = parse(z.object({ method: z.enum(["cash", "card"]), amountMinor: z.number().int().positive().optional(), tenderedMinor: z.number().int().min(0).optional(), reference: z.string().max(80).optional() }), body);
+    const input = parse(PosPaymentSchema, body);
     const { order } = await this.orders.pay(user.tenantId, id, { ...input, actor: actor(user) });
     return this.pos.view(user.tenantId, order);
   }
@@ -209,7 +212,7 @@ export class PosController {
   @HttpCode(201)
   async hold(@CurrentUser() user: AuthUser, @Body() body: unknown) {
     await this.suite.requireModule(user.tenantId, "pos");
-    const input = parse(z.object({ branchId: z.string().min(1).optional(), label: z.string().max(60).optional(), payload: z.record(z.string(), z.unknown()) }), body);
+    const input = parse(HeldTicketSchema, body);
     if (JSON.stringify(input.payload).length > 20_000) throw new BadRequestException("that ticket is too large to hold");
     const branch = await this.suite.branch(user.tenantId, input.branchId);
     return this.repo.holdTicket({ tenantId: user.tenantId, branchId: branch.id, label: input.label?.trim() || undefined, payload: input.payload, createdBy: actor(user) });
@@ -226,6 +229,9 @@ export class PosController {
 // ---------------------------------------------------------------------------
 // KDS
 // ---------------------------------------------------------------------------
+
+export const KdsAdvanceSchema = z.object({ action: z.enum(["start", "ready", "complete"]), stationId: z.string().min(1).optional() });
+export const KdsLineSchema = z.object({ status: z.enum(["queued", "preparing", "ready"]) });
 
 @Controller("merchant/kds")
 @UseGuards(AuthGuard)
@@ -245,7 +251,7 @@ export class KdsController {
   @HttpCode(200)
   async advance(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
     await this.suite.requireModule(user.tenantId, "kds");
-    const input = parse(z.object({ action: z.enum(["start", "ready", "complete"]), stationId: z.string().min(1).optional() }), body);
+    const input = parse(KdsAdvanceSchema, body);
     return this.kds.advance(user.tenantId, id, input.action, { stationId: input.stationId, actor: actor(user) });
   }
 
@@ -253,7 +259,7 @@ export class KdsController {
   @HttpCode(200)
   async line(@CurrentUser() user: AuthUser, @Param("id") id: string, @Param("itemId") itemId: string, @Body() body: unknown) {
     await this.suite.requireModule(user.tenantId, "kds");
-    const input = parse(z.object({ status: z.enum(["queued", "preparing", "ready"]) }), body);
+    const input = parse(KdsLineSchema, body);
     return this.kds.setLine(user.tenantId, id, itemId, input.status, actor(user));
   }
 }
@@ -263,7 +269,7 @@ export class KdsController {
 // ---------------------------------------------------------------------------
 
 const Qty = z.number().finite().min(-1_000_000).max(1_000_000);
-const StockItemSchema = z.object({
+export const StockItemSchema = z.object({
   name: z.string().trim().min(1).max(120),
   category: z.string().trim().max(60).nullable().optional(),
   kind: z.enum(["ingredient", "packaging", "prepared", "resale", "supply"]).optional(),
@@ -275,7 +281,12 @@ const StockItemSchema = z.object({
   isActive: z.boolean().optional(),
 });
 const PurchaseLineSchema = z.object({ stockItemId: z.string().min(1), quantity: z.number().positive().max(1_000_000), unitCostMinor: z.number().int().min(0).max(100_000_000) });
-const SupplierSchema = z.object({ name: z.string().trim().min(1).max(120), phone: z.string().trim().max(40).optional(), email: z.string().trim().max(200).optional(), notes: z.string().trim().max(300).optional(), leadDays: z.number().int().min(0).max(365).optional(), isActive: z.boolean().optional() });
+export const SupplierSchema = z.object({ name: z.string().trim().min(1).max(120), phone: z.string().trim().max(40).optional(), email: z.string().trim().max(200).optional(), notes: z.string().trim().max(300).optional(), leadDays: z.number().int().min(0).max(365).optional(), isActive: z.boolean().optional() });
+
+export const StockItemCreateSchema = StockItemSchema.extend({ openingStock: z.number().min(0).max(1_000_000).optional(), branchId: z.string().min(1).optional() });
+export const StockAdjustmentSchema = z.object({ branchId: z.string().min(1).optional(), stockItemId: z.string().min(1), type: z.enum(["adjustment", "wastage", "count"]), quantity: Qty, note: z.string().max(200).optional() });
+export const RecipeSchema = z.object({ lines: z.array(z.object({ stockItemId: z.string().min(1), quantity: z.number().positive().max(1_000_000), modifierOptionId: z.string().min(1).optional(), appliesTo: z.enum(["all", "takeaway", "dine_in"]).optional() })).max(60) });
+export const PurchaseSchema = z.object({ branchId: z.string().min(1).optional(), supplierId: z.string().min(1).optional(), lines: z.array(PurchaseLineSchema).min(1).max(100), notes: z.string().max(300).optional(), status: z.enum(["draft", "ordered"]).optional() });
 
 @Controller("merchant/inventory")
 @UseGuards(AuthGuard)
@@ -295,7 +306,7 @@ export class InventoryController {
   @HttpCode(201)
   async createItem(@CurrentUser() user: AuthUser, @Body() body: unknown) {
     await this.suite.requireModule(user.tenantId, "inventory");
-    const input = parse(StockItemSchema.extend({ openingStock: z.number().min(0).max(1_000_000).optional(), branchId: z.string().min(1).optional() }), body);
+    const input = parse(StockItemCreateSchema, body);
     return this.inventory.createItem(user.tenantId, input, actor(user));
   }
 
@@ -316,7 +327,7 @@ export class InventoryController {
   @HttpCode(201)
   async adjust(@CurrentUser() user: AuthUser, @Body() body: unknown) {
     await this.suite.requireModule(user.tenantId, "inventory");
-    const input = parse(z.object({ branchId: z.string().min(1).optional(), stockItemId: z.string().min(1), type: z.enum(["adjustment", "wastage", "count"]), quantity: Qty, note: z.string().max(200).optional() }), body);
+    const input = parse(StockAdjustmentSchema, body);
     return this.inventory.adjust(user.tenantId, input, actor(user));
   }
 
@@ -329,7 +340,7 @@ export class InventoryController {
   @Put("recipes/:offeringId")
   async setRecipe(@CurrentUser() user: AuthUser, @Param("offeringId") offeringId: string, @Body() body: unknown) {
     await this.suite.requireModule(user.tenantId, "inventory");
-    const input = parse(z.object({ lines: z.array(z.object({ stockItemId: z.string().min(1), quantity: z.number().positive().max(1_000_000), modifierOptionId: z.string().min(1).optional(), appliesTo: z.enum(["all", "takeaway", "dine_in"]).optional() })).max(60) }), body);
+    const input = parse(RecipeSchema, body);
     return { lines: await this.inventory.setRecipe(user.tenantId, offeringId, input.lines) };
   }
 
@@ -362,7 +373,7 @@ export class InventoryController {
   @HttpCode(201)
   async createPurchase(@CurrentUser() user: AuthUser, @Body() body: unknown) {
     await this.suite.requireModule(user.tenantId, "inventory");
-    const input = parse(z.object({ branchId: z.string().min(1).optional(), supplierId: z.string().min(1).optional(), lines: z.array(PurchaseLineSchema).min(1).max(100), notes: z.string().max(300).optional(), status: z.enum(["draft", "ordered"]).optional() }), body);
+    const input = parse(PurchaseSchema, body);
     return this.inventory.createPurchase(user.tenantId, input, actor(user));
   }
 
@@ -394,7 +405,7 @@ export class InventoryController {
 // Storefront (public)
 // ---------------------------------------------------------------------------
 
-const StoreOrderSchema = z.object({
+export const StoreOrderSchema = z.object({
   clientRef: z.string().min(8).max(80),
   branchId: z.string().min(1).optional(),
   fulfillmentType: z.enum(["pickup", "delivery", "dine_in"]),
@@ -407,6 +418,8 @@ const StoreOrderSchema = z.object({
   notes: z.string().max(300).optional(),
   language: z.enum(["en", "ar"]).optional(),
 });
+
+export const StoreQuoteSchema = z.object({ lines: Lines, fulfillmentType: z.enum(["pickup", "delivery", "dine_in"]), language: z.enum(["en", "ar"]).optional() });
 
 /** Public, no login: a restaurant's ordering site. Tenants without the Storefront module look like they do not exist. */
 @Controller("v1/store")
@@ -428,7 +441,7 @@ export class StoreController {
   async quote(@Param("slug") slug: string, @Body() body: unknown, @Req() req: Request) {
     this.limiter.hit(`quote:${req.ip}`, 120, 60_000);
     const tenant = await this.store.storeTenant(slug.toLowerCase());
-    const input = parse(z.object({ lines: Lines, fulfillmentType: z.enum(["pickup", "delivery", "dine_in"]), language: z.enum(["en", "ar"]).optional() }), body);
+    const input = parse(StoreQuoteSchema, body);
     return this.orders.quote(tenant.id, input);
   }
 

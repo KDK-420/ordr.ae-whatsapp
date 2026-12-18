@@ -83,6 +83,8 @@ const ERROR_TEXT: Record<number, string> = {
   409: "The request conflicts with the current state (for example the order already moved on).",
   413: "The body is too large.",
   429: "Too many requests. Wait a moment and try again.",
+  502: "WhatsApp (Meta) refused or did not answer. Try again; `message` says why.",
+  503: "That feature is switched off on this server.",
 };
 
 export interface SpecOptions {

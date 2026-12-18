@@ -19,14 +19,14 @@ const OptionalText = z
 
 const Minor = z.number().int().min(0).max(100_000_000);
 
-const CategorySchema = z.object({ name: LocalizedText, sortOrder: z.number().int().min(0).optional(), isActive: z.boolean().optional() });
+export const CategorySchema = z.object({ name: LocalizedText, sortOrder: z.number().int().min(0).optional(), isActive: z.boolean().optional() });
 
 const OptionSchema = z.object({ name: LocalizedText, priceDeltaMinor: z.number().int().min(-100_000_000).max(100_000_000).default(0), sortOrder: z.number().int().min(0).optional(), isActive: z.boolean().optional() });
 const GroupSchema = z
   .object({ name: LocalizedText, minSelect: z.number().int().min(0).default(0), maxSelect: z.number().int().min(1).default(1), sortOrder: z.number().int().min(0).optional(), options: z.array(OptionSchema).min(1).max(50) })
   .refine((g) => g.minSelect <= g.maxSelect, "minSelect cannot exceed maxSelect");
 
-const OfferingSchema = z.object({
+export const OfferingSchema = z.object({
   categoryId: z.string().min(1).nullable().optional(),
   type: z.enum(["product", "service", "stay", "class"]).optional(),
   name: LocalizedText,

@@ -19,7 +19,7 @@ import type { AuthUser } from "../auth/auth.service";
 import { OrderError } from "../orders/order.service";
 import { MerchantOrdersService, type OrderScope } from "./merchant-orders.service";
 
-const TransitionSchema = z.object({ event: z.string().min(1).max(40) });
+export const TransitionSchema = z.object({ event: z.string().min(1).max(40) });
 const SCOPES: OrderScope[] = ["board", "active", "all"];
 
 @Controller("merchant/orders")

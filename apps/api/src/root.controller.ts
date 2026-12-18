@@ -22,6 +22,7 @@ const PAGE = `<!doctype html>
   <h1>ordr<span>.ae</span> API</h1>
   <p>WhatsApp ordering for UAE businesses. This host serves the messaging API.</p>
   <ul>
+    <li><a href="/docs">/docs</a> API reference for mobile apps</li>
     <li><a href="/health">/health</a> service status</li>
     <li><code>/webhooks/whatsapp</code> Meta Cloud API webhook</li>
     <li><code>/merchant/*</code> dashboard API (sign in required)</li>

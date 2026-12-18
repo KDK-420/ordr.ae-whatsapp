@@ -11,7 +11,7 @@ import { TOKENS } from "../tokens";
 export const IMAGE_TYPES = new Set(["image/jpeg", "image/png"]);
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
-const UploadSchema = z.object({
+export const UploadSchema = z.object({
   /** data:image/jpeg;base64,... as a browser's FileReader produces it. */
   dataUrl: z.string().min(30).max(Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 64),
 });

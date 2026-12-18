@@ -182,6 +182,10 @@ describe("platform admin: tenants and the number pool", () => {
     const reset = await request(server()).post(`/merchant/admin/tenants/${created.body.tenant.id}/owners/${created.body.owner.id}/reset-password`).set("authorization", auth);
     expect(reset.body).toMatchObject({ email: "owner@glow.test" });
     await login("owner@glow.test", reset.body.temporaryPassword);
+    // A business called "API" must not take api.ordr.ae.
+    const api = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "API", blueprintId: "salon", ownerEmail: "owner@api.test", ownerName: "Sam" });
+    expect(api.status).toBe(201);
+    expect(api.body.tenant.slug).toBe("api-2");
   });
   it("creates an academy with its timetable, coaches and passes under fresh ids", async () => {
     const { auth } = await login(ADMIN.email, ADMIN.password);

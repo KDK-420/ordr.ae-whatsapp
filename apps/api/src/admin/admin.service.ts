@@ -19,6 +19,9 @@ import type { StaffingRepository } from "../staffing/types";
 import { templateButtons, TemplateService } from "../templates/template.service";
 import { TOKENS } from "../tokens";
 
+/** Subdomains ordr.ae uses itself; the dashboard's host routing (apps/dashboard/lib/hosts.ts) skips the same names. */
+export const RESERVED_SLUGS = ["app", "www", "api", "admin", "mail", "staging", "demo", "pos", "booking"] as const;
+
 export interface TenantOverview {
   tenant: Tenant;
   channel: { id: string; phoneNumberId: string; displayPhone: string } | null;
@@ -217,6 +220,8 @@ export class AdminService {
   private async uniqueSlug(name: string): Promise<string> {
     const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "tenant";
     const taken = new Set((await this.tenants.list()).map((t) => t.tenant.slug));
+    // Hosts of our own (api.ordr.ae, app.ordr.ae, ...) are never a business's address.
+    for (const reserved of RESERVED_SLUGS) taken.add(reserved);
     let slug = base;
     for (let i = 2; taken.has(slug); i++) slug = `${base}-${i}`;
     return slug;

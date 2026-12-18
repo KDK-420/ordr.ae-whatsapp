@@ -584,3 +584,17 @@ gains `web` for the per-tenant virtual web channel.
 - **Settings › Branding** (owners): upload a logo (JPEG or PNG, up to 5 MB) or show text instead (the business name, or a short text up to 40 characters). The logo is also the store's `theme.logoUrl`, so the public store and the staff sign-in page show it too. Choosing text removes the logo from the store; the upload is remembered, so switching back needs no new upload.
 - Apps on the dashboard (`/r`) keeps the dashboard sidebar, language and theme. On the restaurant host (`/admin`) the launcher uses the staff sidebar.
 - The staff apps (POS, KDS, Inventory and the staff sign-in page) use the same ordr look: a light sidebar, graphite and the ordr green (`ORDR_STAFF_THEME` in `apps/dashboard/lib/suite.ts`); the kitchen screen stays dark. A shop's own colours (Admin › Store setup) paint its customer pages; under **Staff apps** the operator can pick **Shop's colours** so its POS, kitchen screen and inventory keep them too (RAZAT Cafe keeps its brown this way). The staff apps always show in light, even when the dashboard is set to dark.
+
+## Mobile apps (developer API)
+
+- Each business can have its own app (RAZAT Cafe first). `GET /v1/apps/<slug>` returns the
+  business's name, logo, colours and features from Store setup › Theme and Settings › Branding.
+  A business with neither the Storefront module nor a published page answers 404.
+- Staff sign in with `slug` in the login body; logins from other businesses get the same 401 as
+  a wrong password. Tokens last `AUTH_TOKEN_TTL_SECONDS` (7 days) and apps renew them with
+  `POST /merchant/auth/refresh`.
+- The reference lives at https://api.ordr.ae/docs and is generated from
+  `apps/api/src/developer/endpoints/*.ts`. When you add or change a route an app uses, update
+  its entry there; `test/developer.e2e.test.ts` fails if a documented route does not exist.
+- Not available yet: push notifications to phones (APNs/FCM), customer accounts (customers order
+  as guests), card payments in the app.

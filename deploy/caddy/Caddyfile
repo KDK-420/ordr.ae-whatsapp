@@ -1,6 +1,7 @@
 # Caddy terminates TLS and routes:
 #   /health, /webhooks/*, /merchant/*, /v1/*  -> the API
 #   everything else                           -> the dashboard (landing page, web chat, checkout, login, orders board)
+# api.ordr.ae is the developer host for mobile apps: everything goes to the API.
 #
 # ordr.ae, pos.ordr.ae and booking.ordr.ae are the product website: static files from website/ in the
 # checkout on the server, with the two product sites in website/pos and website/booking.
@@ -28,6 +29,16 @@
 
 {$DOMAIN} {
 	import routes
+}
+
+# The developer host for mobile apps: every path goes to the API, including the reference at /docs.
+# It answers cross-origin requests itself (see apps/api/src/developer/cors.ts).
+api.ordr.ae {
+	encode gzip
+	reverse_proxy api:3000 {
+		# Keep event streams flowing as they are written.
+		flush_interval -1
+	}
 }
 
 # Style sheets, scripts and pictures of the product website. Pages link to them with a version in

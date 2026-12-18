@@ -166,6 +166,15 @@ All commands from `/opt/ordr/deploy`.
 Backups land in `/opt/ordr/backups` and are kept for 14 days. Copy them off the server (rsync,
 object storage) because a VPS has no managed backups.
 
+## Developer host for mobile apps (api.ordr.ae)
+
+`api.ordr.ae` sends every path to the API: the reference at `/docs`, `/openapi.json`, and the
+same `/v1/*` and `/merchant/*` routes as `app.ordr.ae`. It needs a DNS A record to the server
+(the wildcard already covers it) and the `api.ordr.ae` block in `deploy/caddy/Caddyfile`; Caddy
+gets its certificate on the first request after the deploy. Only this host answers cross-origin
+requests (any origin, Bearer token, no cookies). Set `API_HOST` in `.env` only if the developer
+host is not `api.<SITE_BASE_DOMAIN>`.
+
 ## Hardening after the first login
 
 The bootstrap does not touch SSH so it cannot lock you out. Once you can log in with a key:

@@ -1,4 +1,12 @@
-# Public availability API
+# Public APIs
+
+**Mobile apps:** the full reference for branded customer and staff apps (menu, orders, the till,
+the kitchen screen, inbox) is at **https://api.ordr.ae/docs**, generated from the code
+(`apps/api/src/developer/`). The machine-readable document is `https://api.ordr.ae/openapi.json`;
+load it into Postman, Insomnia or an OpenAPI code generator. This page covers the older
+website-embedding API below.
+
+## Public availability API
 
 For a business that wants to show what can be booked on its own website. One read-only address,
 no key, callable from any website.

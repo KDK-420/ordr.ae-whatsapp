@@ -1,6 +1,9 @@
 import type { Endpoint, JsonSchema } from "../openapi";
 import { appEndpoints } from "./app";
 import { authEndpoints } from "./auth";
+import { customerEndpoints } from "./customer";
+import { staffEndpoints } from "./staff";
+import { suiteEndpoints } from "./suite";
 
 export interface EndpointGroup {
   endpoints: Endpoint[];
@@ -27,4 +30,4 @@ export const TAGS: { name: string; description: string }[] = [
   { name: "Inventory", description: "Staff app: stock, recipes, suppliers and purchases." },
 ];
 
-export const GROUPS: EndpointGroup[] = [appEndpoints, authEndpoints];
+export const GROUPS: EndpointGroup[] = [appEndpoints, customerEndpoints, authEndpoints, staffEndpoints, suiteEndpoints];

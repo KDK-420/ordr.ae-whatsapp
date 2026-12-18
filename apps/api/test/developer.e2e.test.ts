@@ -66,11 +66,11 @@ describe("developer API", () => {
     const endpoints = GROUPS.flatMap((g) => g.endpoints);
     const token = (await login()).body.token as string;
     const missing: string[] = [];
-    for (const ep of endpoints) {
+    // An event stream never ends, so it is checked by its own test below.
+    for (const ep of endpoints.filter((e) => e.responseContentType !== "text/event-stream")) {
       // Fill path parameters with a placeholder; a real route may still answer 404 for an unknown id, but never "Cannot GET".
       const path = ep.path.replace(/\{[^}]+\}/g, "doc-check-placeholder");
       const res = await request(server())[ep.method](path).set("Authorization", `Bearer ${token}`).set("Accept", "application/json").send(ep.method === "get" || ep.method === "delete" ? undefined : {});
-      // An event stream never ends; a status is enough.
       const message = typeof res.body?.message === "string" ? res.body.message : "";
       if (res.status === 404 && /^Cannot (GET|POST|PATCH|PUT|DELETE) /.test(message)) missing.push(`${ep.method.toUpperCase()} ${ep.path}`);
     }

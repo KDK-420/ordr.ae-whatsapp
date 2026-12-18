@@ -10,18 +10,7 @@ The ordr.ae API for mobile apps. Each app belongs to one business and does two j
 
 ## One app per business
 
-Each business gets **its own app** in the App Store and Google Play, with its own name, icon and colours. RAZAT Cafe is the first. Build one codebase and make a copy per business that differs only in its build settings:
-
-| Setting | Example | Where it comes from |
-|---|---|---|
-| \`SLUG\` | \`razat-cafe\` | The business's web name (\`razat-cafe.ordr.ae\`) |
-| App name, bundle id, app icon, splash | RAZAT Cafe, \`ae.ordr.razatcafe\` | Store listing, made per business |
-
-Everything else comes from the API, so the owner can change it in the dashboard without a new release:
-
-1. On launch, call \`GET /v1/apps/{SLUG}\`: the business's name, logo, colours, contact details and which **features** to show (ordering, delivery, dine-in, events, bookings, chat). Cache the answer and refresh it in the background.
-2. Hide screens whose feature is \`false\`. Use \`theme.primary\` for buttons, \`theme.background\` and \`theme.text\` for screens.
-3. The staff side of the same app (or a separate staff app for that business) signs in with \`slug\` in the body of \`POST /merchant/auth/login\`, so only that business's staff can sign in.
+Each business has its own app, built for its **slug** (RAZAT Cafe: \`razat-cafe\`). \`GET /v1/apps/{slug}\` returns the business's name, logo, colours, contact details and which features it has turned on (ordering, delivery, dine-in, events, bookings, chat). The owner can change these in the dashboard at any time, so read them on each launch. Staff sign in with \`slug\` in the login body, which limits the login to that business.
 
 ## Base URL
 

@@ -8,9 +8,9 @@ import type { AuthUser } from "../auth/auth.service";
 import { InboxError, InboxService } from "../inbox/inbox.service";
 import type { ConversationStatus } from "../ports";
 
-const ReplySchema = z.object({ text: z.string().trim().min(1).max(4096), replyToMessageId: z.string().min(1).max(200).optional() });
-const StatusSchema = z.object({ status: z.enum(["bot", "human", "closed"]) });
-const DraftSchema = z.object({ instruction: z.string().trim().max(1000).optional() });
+export const ReplySchema = z.object({ text: z.string().trim().min(1).max(4096), replyToMessageId: z.string().min(1).max(200).optional() });
+export const StatusSchema = z.object({ status: z.enum(["bot", "human", "closed"]) });
+export const DraftSchema = z.object({ instruction: z.string().trim().max(1000).optional() });
 const STATUSES: ConversationStatus[] = ["bot", "human", "closed"];
 
 function rethrow(err: unknown): never {

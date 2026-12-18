@@ -2,8 +2,8 @@ import { BadRequestException, Body, Controller, Get, Headers, HttpCode, Inject, 
 import { z } from "zod";
 import { WebChatError, WebChatService } from "./webchat.service";
 
-const StartSchema = z.object({ slug: z.string().min(1).max(80), name: z.string().max(80).optional(), language: z.enum(["en", "ar"]).optional() });
-const SendSchema = z.object({ text: z.string().min(1).max(2000), clientMessageId: z.string().max(64).optional() });
+export const StartSchema = z.object({ slug: z.string().min(1).max(80), name: z.string().max(80).optional(), language: z.enum(["en", "ar"]).optional() });
+export const SendSchema = z.object({ text: z.string().min(1).max(2000), clientMessageId: z.string().max(64).optional() });
 
 /**
  * Public web chat. No merchant auth: a session token (returned once at start) authorizes the
