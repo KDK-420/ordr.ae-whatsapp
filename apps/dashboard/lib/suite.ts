@@ -484,7 +484,18 @@ export interface StoreItem {
 
 export type HomeSection = "featured" | "categories" | "events" | "about" | "steps";
 export interface Homepage {
-  template: "classic" | "cafe";
+  template: "classic" | "cafe" | "editorial";
+  design?: {
+    font: "serif" | "modern";
+    tone: "light" | "dark";
+    palette: "store" | "plum";
+    emphasis: string;
+    subtitle: string;
+    mobileImage: string;
+    stationImage: string;
+    stationTitle: string;
+    featuredTitle: string;
+  };
   sections: HomeSection[];
   featuredIds: string[];
   menuLabel: string;

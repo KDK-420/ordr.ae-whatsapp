@@ -9,9 +9,13 @@ import { StoreProvider, useStore } from "./cart";
 
 /** Every page of the ordering site: the restaurant's colours, header, cart and footer around the content. */
 export function StoreFrame({ store, base, children, plain = false, preview = false }: { store: PublicStore; base: string; children: ReactNode; plain?: boolean; preview?: boolean }) {
+  const editorial = store.homepage.template === "editorial";
+  const theme = editorial && store.homepage.design?.palette === "plum"
+    ? { primary: "#57263e", ink: "#39182b", accent: "#d7bfd6", background: "#faf4ed", text: "#25151e" }
+    : { ...store.theme, background: editorial ? store.theme.background : "#ffffff" };
   return (
     <StoreProvider store={store} base={base} preview={preview}>
-      <div style={themeStyle({ ...store.theme, background: "#ffffff" })} className="store-modern flex min-h-dvh flex-col bg-sb text-st">
+      <div style={themeStyle(theme)} className="store-modern flex min-h-dvh flex-col bg-sb text-st">
         <Header />
         <div className="flex-1">{children}</div>
         {plain ? null : <Footer />}
@@ -27,23 +31,24 @@ function Header() {
   const { store, base, count, setCartOpen, table } = useStore();
   const [menu, setMenu] = useState(false);
   const home = base || "/";
+  const editorial = store.homepage.template === "editorial";
   const links = [
-    { href: home, label: "Home" },
+    ...(!editorial ? [{ href: home, label: "Home" }] : []),
     { href: `${base}/menu`, label: "Menu" },
-    { href: `${base}/menu`, label: "Order Online" },
-    ...(store.events ? [{ href: `${base}/events`, label: "Events" }] : []),
-    ...(store.homepage.sections.includes("about") ? [{ href: `${home}#about`, label: "About" }] : []),
+    ...(!editorial ? [{ href: `${base}/menu`, label: "Order Online" }] : []),
+    ...(store.events ? [{ href: `${base}/events`, label: editorial ? "Coffee station" : "Events" }] : []),
+    ...(store.homepage.sections.includes("about") ? [{ href: `${home}#about`, label: editorial ? "Our story" : "About" }] : []),
     { href: `${home}#contact`, label: "Contact" },
   ];
   return (
-    <header className="sticky top-0 z-30 border-b border-si/10 bg-white/90 backdrop-blur">
+    <header className={`sticky top-0 z-30 border-b border-si/10 backdrop-blur ${editorial ? "editorial-nav bg-sb" : "bg-white/90"}`}>
       <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3 md:px-6">
         <button className="rounded-lg p-1.5 text-si hover:bg-si/5 md:hidden" onClick={() => setMenu((m) => !m)} aria-label="Menu" aria-expanded={menu}>
           <Icon name={menu ? "close" : "menu"} />
         </button>
-        <Link href={home} className="flex items-center gap-2.5">
+        <Link href={home} className="flex min-w-0 items-center gap-2.5" aria-label={store.name}>
           <Logo theme={store.theme} name={store.name} size={38} />
-          <span className="font-display text-lg font-semibold leading-tight text-si">{store.name}</span>
+          {(!editorial || !store.theme.logoUrl) && <span className="font-display truncate text-lg font-semibold leading-tight text-si">{store.name}</span>}
         </Link>
         <nav className="ml-8 hidden gap-7 text-[13px] font-semibold uppercase tracking-wide text-si/70 md:flex">
           {links.map((l) => (
@@ -53,16 +58,16 @@ function Header() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-1">
-          <Link href={`${base}/menu`} className="rounded-full p-2 text-si hover:bg-si/5" aria-label="Search the menu">
+          {!editorial && <Link href={`${base}/menu`} className="rounded-full p-2 text-si hover:bg-si/5" aria-label="Search the menu">
             <Icon name="search" />
-          </Link>
+          </Link>}
           {table ? <span className="mr-1 whitespace-nowrap rounded-full bg-sp px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-white">Table {table}</span> : null}
-          <Link href={`${base}/menu`} className="mr-1 hidden rounded-full bg-si px-5 py-2.5 text-[13px] font-semibold uppercase tracking-wide text-white transition hover:opacity-90 md:inline-block">
+          {!editorial && <Link href={`${base}/menu`} className="mr-1 hidden rounded-full bg-si px-5 py-2.5 text-[13px] font-semibold uppercase tracking-wide text-white transition hover:opacity-90 md:inline-block">
             Order now
-          </Link>
-          <button onClick={() => setCartOpen(true)} className="relative rounded-full p-2 text-si hover:bg-si/5" aria-label={`Cart, ${count} item${count === 1 ? "" : "s"}`}>
+          </Link>}
+          <button onClick={() => setCartOpen(true)} className="relative flex items-center gap-2 whitespace-nowrap rounded-full p-2 text-si hover:bg-si/5" aria-label={`Cart, ${count} item${count === 1 ? "" : "s"}`}>
             <Icon name="bag" />
-            {count > 0 ? <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-sp px-1 text-[11px] font-bold text-white">{count}</span> : null}
+            {editorial ? <span className="text-sm">Bag ({count})</span> : count > 0 ? <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-sp px-1 text-[11px] font-bold text-white">{count}</span> : null}
           </button>
         </div>
       </div>
@@ -230,7 +235,7 @@ export function Thumb({ src, name, className = "" }: { src?: string; name: strin
 }
 
 /** A menu card: photo, name, price and a round plus. Items with choices open their sheet first. */
-export function ItemCard({ item, onChoose }: { item: StoreItem; onChoose: (item: StoreItem) => void }) {
+export function ItemCard({ item, onChoose, editorial = false }: { item: StoreItem; onChoose: (item: StoreItem) => void; editorial?: boolean }) {
   const { add, price } = useStore();
   const [added, setAdded] = useState(false);
   const hasChoices = item.modifierGroups.length > 0;
@@ -241,17 +246,17 @@ export function ItemCard({ item, onChoose }: { item: StoreItem; onChoose: (item:
     setTimeout(() => setAdded(false), 900);
   };
   return (
-    <article className="group flex flex-col overflow-hidden rounded-3xl border border-si/10 bg-white transition hover:-translate-y-0.5 hover:shadow-lg">
+    <article className={editorial ? "group min-w-0" : "group flex flex-col overflow-hidden rounded-3xl border border-si/10 bg-white transition hover:-translate-y-0.5 hover:shadow-lg"}>
       <div className="relative">
         <button onClick={() => onChoose(item)} className="block aspect-[4/3] w-full overflow-hidden text-left" aria-label={`${item.name}, details`}>
           <Thumb src={item.imageUrl} name={item.name} className="h-full w-full transition duration-300 group-hover:scale-[1.04]" />
         </button>
-        <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-white/95 px-3 py-1 text-xs font-bold tabular-nums text-si shadow-sm">{price(item.priceMinor)}</span>
+        {!editorial && <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-white/95 px-3 py-1 text-xs font-bold tabular-nums text-si shadow-sm">{price(item.priceMinor)}</span>}
       </div>
-      <div className="flex flex-1 items-start justify-between gap-2 p-4">
+      <div className={`flex flex-1 items-start justify-between gap-2 ${editorial ? "pt-3" : "p-4"}`}>
         <div className="min-w-0">
-          <h3 className="truncate font-semibold text-si">{item.name}</h3>
-          {item.description ? <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-si/55">{item.description}</p> : null}
+          <h3 className={editorial ? "text-sm font-medium md:text-lg" : "truncate font-semibold text-si"}>{item.name}</h3>
+          {editorial ? <p className="text-sm tabular-nums">{price(item.priceMinor)}</p> : item.description ? <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-si/55">{item.description}</p> : null}
         </div>
         <button onClick={press} className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition active:scale-95 ${added ? "bg-emerald-600" : "bg-si hover:bg-sp"}`} aria-label={`Add ${item.name}`}>
           <Icon name={added ? "check" : "plus"} size={17} />

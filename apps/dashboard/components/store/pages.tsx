@@ -6,6 +6,7 @@ import { Icon } from "@/components/suite/icons";
 import { newClientRef, type Quote, type StoreItem, storeOrder, storeQuote, storeTrack, type TrackedOrder } from "@/lib/suite";
 import { useStore } from "./cart";
 import { ItemCard, ItemSheet, Thumb } from "./chrome";
+import { EditorialHero, StationBanner } from "./editorial";
 
 /** The front page: a bold promise, the favourites floating over a photo, how ordering works, and who the restaurant is. */
 export function StoreHome() {
@@ -21,9 +22,10 @@ export function StoreHome() {
     store.fulfillmentTypes.includes("delivery") ? { icon: "purchases" as const, text: "Delivered to your door" } : { icon: "pin" as const, text: "Pick up when it is ready" },
     { icon: "clock" as const, text: "Follow your order live" },
   ];
-  const cafe = template === "cafe";
+  const editorial = template === "editorial";
+  const cafe = template !== "classic";
   const cover = store.heroImageUrl ?? store.theme.coverImageUrl ?? (store.slug === "razat-cafe" ? "/art/razat/hot-coffee/latte.jpg" : hero);
-  const banner = cafe ? (
+  const banner = editorial ? <EditorialHero /> : cafe ? (
     <section className="cafe-banner text-white">
       <div className={`mx-auto grid max-w-6xl items-center gap-7 px-5 py-9 md:gap-14 md:px-6 md:py-14 ${cover ? "md:grid-cols-2" : ""}`}>
         <div className="min-w-0">
@@ -155,21 +157,21 @@ export function StoreHome() {
         </section>
       ) : null,
     featured: store.featured.length ? (
-        <section className="mx-auto mt-16 max-w-6xl px-4 md:px-6">
+        <section className={editorial ? "mx-auto max-w-[90rem] px-5 py-8 md:px-10" : "mx-auto mt-16 max-w-6xl px-4 md:px-6"}>
           <div className="flex items-end justify-between">
-            <h2 className="font-display text-2xl text-si md:text-4xl">Featured favourites</h2>
+            <h2 className="font-display text-2xl text-si md:text-4xl">{editorial ? store.homepage.design?.featuredTitle || "Our favourites" : "Featured favourites"}</h2>
             <Link href={`${base}/menu`} className="flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-semibold text-sp">
               Full menu <Icon name="right" size={16} />
             </Link>
           </div>
           <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5">
             {store.featured.slice(0, 4).map((item) => (
-              <ItemCard key={item.id} item={item} onChoose={setOpen} />
+              <ItemCard key={item.id} item={item} onChoose={setOpen} editorial={editorial} />
             ))}
           </div>
         </section>
       ) : null,
-    events: store.events ? (
+    events: !store.events ? null : editorial ? <StationBanner /> : (
         <section className="mx-auto mt-16 max-w-6xl px-4 md:px-6">
           <div className={`flex flex-col items-start justify-between gap-5 p-8 text-white md:flex-row md:items-center md:p-12 ${cafe ? "rounded-lg bg-si" : "rounded-[2rem] bg-sp"}`}>
             <div>
@@ -181,7 +183,7 @@ export function StoreHome() {
             </Link>
           </div>
         </section>
-      ) : null,
+      ),
     about: (
       <section id="about" className="mx-auto mt-16 max-w-6xl scroll-mt-20 px-4 md:px-6">
         <div className={cafe ? "border-t border-si/20 pt-10 md:grid md:grid-cols-2" : "rounded-[2rem] border border-si/10 bg-si/[0.03] p-7 md:p-12"}>
@@ -192,7 +194,7 @@ export function StoreHome() {
     ),
   };
   return (
-    <main className={cafe ? "cafe-home" : undefined}>
+    <main className={editorial ? "editorial-home" : cafe ? "cafe-home" : undefined} data-font={store.homepage.design?.font}>
       {banner}
       {sections.map((key) => <Fragment key={key}>{blocks[key]}</Fragment>)}
       {open ? <ItemSheet item={open} onClose={() => setOpen(null)} /> : null}

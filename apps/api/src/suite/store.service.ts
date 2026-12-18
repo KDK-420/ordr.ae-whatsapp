@@ -29,8 +29,20 @@ export interface StoreItem {
 
 const section = z.enum(["steps", "categories", "featured", "events", "about"]);
 const unique = (values: string[]) => new Set(values).size === values.length;
+const bannerUrl = z.union([z.literal(""), z.string().trim().url().max(500).regex(/^https?:\/\//i)]);
 const layoutSchema = z.object({
-  template: z.enum(["classic", "cafe"]),
+  template: z.enum(["classic", "cafe", "editorial"]),
+  design: z.object({
+    font: z.enum(["serif", "modern"]),
+    tone: z.enum(["light", "dark"]),
+    palette: z.enum(["store", "plum"]),
+    emphasis: z.string().trim().max(80),
+    subtitle: z.string().trim().max(180),
+    mobileImage: bannerUrl,
+    stationImage: bannerUrl,
+    stationTitle: z.string().trim().max(80),
+    featuredTitle: z.string().trim().max(80),
+  }).optional(),
   sections: z.array(section).max(5).refine(unique, "Duplicate section"),
   featuredIds: z.array(z.string().min(1).max(150)).max(4).refine(unique, "Duplicate product"),
   menuLabel: z.string().trim().max(36),
@@ -40,7 +52,7 @@ export const homepageSchema = z.object({
   layout: layoutSchema,
   headline: z.string().trim().max(120),
   about: z.string().trim().max(1200),
-  heroImageUrl: z.union([z.literal(""), z.string().trim().url().max(500).regex(/^https?:\/\//i)]),
+  heroImageUrl: bannerUrl,
 });
 
 function homepageLayout(tenant: Tenant): z.infer<typeof layoutSchema> {

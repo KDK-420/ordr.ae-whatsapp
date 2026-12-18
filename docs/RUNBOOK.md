@@ -301,6 +301,13 @@ Built on branch `claude/restaurant-suite`; see `docs/MODULES_PLAN.md` section 0 
   section order and up to four product IDs live in `tenant.settings.homepage`. Clearing picks
   restores automatic selection. Unconfigured stores use Classic except `razat-cafe`, which
   starts with Premium Café. To switch back, select Classic and publish; section order is independent.
+- **Editorial Café**: In Store setup, search by merchant or subdomain and choose Edit homepage.
+  Pick Editorial Café for a full-width banner, store or plum colours, typography, mobile
+  artwork and an optional coffee-station photo. Event prices come from current packages.
+  On `razat-cafe`, Try RAZAT editorial preset prepares a draft with the bundled hero and
+  station images and matching active menu items. Check the preview before publishing.
+  It does not replace catalog photos or alter menu prices. Closing a changed draft prompts
+  for confirmation. Existing published templates remain unchanged until the operator publishes.
 - **RAZAT Cafe's own menu**: Admin > Store setup > RAZAT Cafe > Set up > "Use RAZAT Cafe's menu" calls
   `POST /merchant/admin/tenants/:id/menu` `{ menu: "razat" }` (`AdminService.loadRazatMenu`, data in
   `apps/api/src/actions/menu-razat.ts`). 52 items in Hot Coffee, Cold Coffee, Sweets, Drinks and Soft Drinks,

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { getHomepage, publishHomepage, type HomepageDraft, type HomeSection, type PublicStore } from "@/lib/suite";
+import { getHomepage, publishHomepage, type Homepage, type HomepageDraft, type HomeSection, type PublicStore } from "@/lib/suite";
 import { StoreFrame } from "./store/chrome";
 import { StoreHome } from "./store/pages";
 
@@ -16,6 +16,8 @@ const labels: Record<HomeSection, string> = {
 const allSections = Object.keys(labels) as HomeSection[];
 const field = "mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-normal";
 const button = "rounded-md border border-slate-300 px-3 py-2 hover:bg-slate-100 disabled:opacity-40";
+type Design = NonNullable<Homepage["design"]>;
+const defaultDesign: Design = { font: "serif", palette: "store", tone: "dark", emphasis: "", subtitle: "", mobileImage: "", stationImage: "", stationTitle: "", featuredTitle: "" };
 
 function draftOf(store: PublicStore): HomepageDraft {
   return { layout: store.homepage, headline: store.headline ?? "", about: store.about ?? "", heroImageUrl: store.heroImageUrl ?? "" };
@@ -24,6 +26,17 @@ function draftOf(store: PublicStore): HomepageDraft {
 // A separate viewport makes the real storefront's responsive breakpoints apply inside the editor.
 function Preview({ store, draft, mobile }: { store: PublicStore; draft: HomepageDraft; mobile: boolean }) {
   const [body, setBody] = useState<HTMLElement>();
+  const container = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setWidth(entry.contentRect.width);
+    });
+    if (container.current) observer.observe(container.current);
+    return () => observer.disconnect();
+  }, []);
+  const viewport = mobile ? 390 : 1280;
+  const scale = width ? Math.min(1, width / viewport) : 1;
   const { layout, headline, about, heroImageUrl } = draft;
   const products = store.categories.flatMap((c) => c.items);
   const featured = layout.featuredIds.length ? layout.featuredIds.flatMap((id) => products.filter((p) => p.id === id)) : store.featured;
@@ -36,17 +49,20 @@ function Preview({ store, draft, mobile }: { store: PublicStore; draft: Homepage
     featured,
   };
   return (
-    <div className="flex-1 overflow-auto bg-slate-100 p-2">
+    <div ref={container} className="min-h-0 flex-1 overflow-hidden bg-slate-100 p-2">
       <iframe
         title="Homepage preview"
         srcDoc="<!doctype html><html><head></head><body></body></html>"
-        width={mobile ? 390 : 1280}
-        className="mx-auto h-full bg-white"
+        width={viewport}
+        style={{ transform: `scale(${scale})`, height: `${100 / scale}%` }}
+        className="mx-auto origin-top-left bg-white rtl:origin-top-right"
         onLoad={(event) => {
           const doc = event.currentTarget.contentDocument;
           if (!doc) return;
           document.querySelectorAll('link[rel="stylesheet"], style').forEach((node) => doc.head.append(node.cloneNode(true)));
+          doc.documentElement.lang = store.language;
           doc.documentElement.className = document.documentElement.className;
+          doc.documentElement.classList.remove("dark");
           doc.body.className = document.body.className;
           setBody(doc.body);
         }}
@@ -73,8 +89,13 @@ export function HomepageEditor({ id, onClose }: { id: string; onClose: () => voi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const dirty = Boolean(store && draft && JSON.stringify(draft) !== JSON.stringify(draftOf(store)));
+  function close() {
+    if (!busy && (!dirty || window.confirm("Discard unpublished homepage changes?"))) onClose();
+  }
   useEffect(() => {
     dialog.current?.showModal();
+    setMobile(window.innerWidth < 1180);
     getHomepage(id)
       .then((data) => {
         setStore(data);
@@ -94,6 +115,11 @@ export function HomepageEditor({ id, onClose }: { id: string; onClose: () => voi
   }
   async function publish() {
     if (!draft) return;
+    if (dialog.current?.querySelector<HTMLInputElement>("input:invalid")) {
+      setShowPreview(false);
+      setError("Check the image URLs before publishing.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -108,9 +134,29 @@ export function HomepageEditor({ id, onClose }: { id: string; onClose: () => voi
     }
   }
   const layout = draft?.layout;
+  const design = layout?.design ?? defaultDesign;
+  function style(change: Partial<Design>) {
+    if (layout) update({ layout: { ...layout, design: { ...design, ...change } } });
+  }
   const sections = layout?.sections.filter((s) => store?.events || s !== "events") ?? [];
   const picks = layout?.featuredIds ?? [];
   const products = store?.categories.flatMap((c) => c.items) ?? [];
+  function applyRazat() {
+    if (!layout || !window.confirm("Preview the RAZAT layout and featured products? This replaces your current draft, not the live homepage.")) return;
+    const featuredIds = ["Spanish Cortado", "Strawberry Matcha", "Saffron Latte", "Umm Ali"].flatMap((name) => {
+      const item = products.find((p) => p.name === name);
+      return item ? [item.id] : [];
+    });
+    update({
+      headline: "Coffee for one.",
+      heroImageUrl: "",
+      layout: {
+        ...layout, template: "editorial", sections: ["featured", "events", "about"], featuredIds,
+        menuLabel: "Order coffee", eventLabel: "Book a coffee station",
+        design: { ...defaultDesign, palette: "plum", emphasis: "Or for everyone.", subtitle: "Order a cup or bring our baristas to your event.", featuredTitle: "Razat favourites", stationTitle: "The Razat coffee station" },
+      },
+    });
+  }
   return (
     <dialog
       ref={dialog}
@@ -118,7 +164,7 @@ export function HomepageEditor({ id, onClose }: { id: string; onClose: () => voi
       onKeyDown={(e) => e.stopPropagation()}
       onCancel={(e) => {
         e.preventDefault();
-        if (!busy) onClose();
+        close();
       }}
       className="m-auto h-[96dvh] max-h-none w-[98vw] max-w-none rounded-xl bg-white text-sm text-slate-900 backdrop:bg-slate-900/50"
     >
@@ -128,7 +174,7 @@ export function HomepageEditor({ id, onClose }: { id: string; onClose: () => voi
           <button className={`${button} md:hidden`} onClick={() => setShowPreview(!showPreview)}>
             {showPreview ? "Edit" : "Preview"}
           </button>
-          <button className={button} onClick={onClose} disabled={busy}>
+          <button className={button} onClick={close} disabled={busy}>
             Close
           </button>
         </header>
@@ -137,16 +183,46 @@ export function HomepageEditor({ id, onClose }: { id: string; onClose: () => voi
             <fieldset disabled={busy} className={`${showPreview ? "hidden" : "block"} w-full min-w-0 space-y-4 overflow-y-auto p-5 md:block md:w-80 lg:w-96`}>
               <label className="block font-semibold">
                 Template
-                <select className={field} value={layout.template} onChange={(e) => update({ layout: { ...layout, template: e.target.value === "cafe" ? "cafe" : "classic" } })}>
+                <select className={field} value={layout.template} onChange={(e) => {
+                  const template = e.target.value;
+                  if (template === "cafe" || template === "classic" || template === "editorial") update({ layout: { ...layout, template } });
+                }}>
                   <option value="classic">Classic</option>
                   <option value="cafe">Premium Café</option>
+                  <option value="editorial">Editorial Café</option>
                 </select>
               </label>
+              {store.slug === "razat-cafe" && <button className={`${button} w-full font-medium`} onClick={applyRazat}>Try RAZAT editorial preset</button>}
+              {layout.template === "editorial" && (
+                <div className="space-y-3 rounded-lg border border-slate-200 p-3">
+                  <h3 className="font-semibold">Appearance</h3>
+                  <label className="block">Colours
+                    <select className={field} value={design.palette} onChange={(e) => style({ palette: e.target.value === "plum" ? "plum" : "store" })}>
+                      <option value="store">Use store colours</option><option value="plum">Plum & ivory</option>
+                    </select>
+                  </label>
+                  <label className="block">Typography
+                    <select className={field} value={design.font} onChange={(e) => style({ font: e.target.value === "modern" ? "modern" : "serif" })}>
+                      <option value="serif">Editorial serif + Poppins</option><option value="modern">Modern Poppins</option>
+                    </select>
+                  </label>
+                  <label className="block">Banner text
+                    <select className={field} value={design.tone} onChange={(e) => style({ tone: e.target.value === "light" ? "light" : "dark" })}>
+                      <option value="dark">Dark on light</option><option value="light">White on dark</option>
+                    </select>
+                  </label>
+                </div>
+              )}
+              <h3 className="font-semibold">Banner & story</h3>
               <p className="text-xs text-slate-600">Headline, description and image also update Settings → Website. Leave fields blank for defaults.</p>
               <label className="block">
                 Headline
                 <input className={field} maxLength={120} value={draft.headline} onChange={(e) => update({ headline: e.target.value })} />
               </label>
+              {layout.template === "editorial" && <>
+                <label className="block">Italic second line<input className={field} maxLength={80} value={design.emphasis} onChange={(e) => style({ emphasis: e.target.value })} /></label>
+                <label className="block">Banner subtitle<input className={field} maxLength={180} value={design.subtitle} onChange={(e) => style({ subtitle: e.target.value })} /></label>
+              </>}
               <label className="block">
                 Description / brand story
                 <textarea className={field} rows={4} maxLength={1200} value={draft.about} onChange={(e) => update({ about: e.target.value })} />
@@ -155,6 +231,14 @@ export function HomepageEditor({ id, onClose }: { id: string; onClose: () => voi
                 Hero image URL
                 <input type="url" placeholder="https://" className={field} maxLength={500} value={draft.heroImageUrl} onChange={(e) => update({ heroImageUrl: e.target.value })} />
               </label>
+              {layout.template === "editorial" && <>
+                <label className="block">Mobile banner URL<input type="url" placeholder="Use desktop image" className={field} maxLength={500} value={design.mobileImage} onChange={(e) => style({ mobileImage: e.target.value })} /></label>
+                <label className="block">Favourites heading<input className={field} maxLength={80} value={design.featuredTitle} onChange={(e) => style({ featuredTitle: e.target.value })} /></label>
+                {store.events && <>
+                  <label className="block">Station heading<input className={field} maxLength={80} value={design.stationTitle} onChange={(e) => style({ stationTitle: e.target.value })} /></label>
+                  <label className="block">Station image URL<input type="url" placeholder="https://" className={field} maxLength={500} value={design.stationImage} onChange={(e) => style({ stationImage: e.target.value })} /></label>
+                </>}
+              </>}
               <label className="block">
                 Menu button
                 <input className={field} maxLength={36} value={layout.menuLabel} onChange={(e) => update({ layout: { ...layout, menuLabel: e.target.value } })} />
@@ -253,7 +337,8 @@ export function HomepageEditor({ id, onClose }: { id: string; onClose: () => voi
               Homepage published.
             </p>
           )}
-          <button className="ml-auto shrink-0 rounded-md bg-slate-900 px-4 py-3 font-semibold text-white disabled:opacity-50" disabled={!draft || busy || saved} onClick={publish}>
+          {dirty && !error && <span className="text-xs text-slate-600">Unpublished changes</span>}
+          <button className="ml-auto shrink-0 rounded-md bg-slate-900 px-4 py-3 font-semibold text-white disabled:opacity-50" disabled={!dirty || busy} onClick={publish}>
             {busy ? "Publishing…" : "Publish homepage"}
           </button>
         </footer>

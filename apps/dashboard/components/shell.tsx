@@ -78,7 +78,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const linkClass = (active: boolean) =>
     `group flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition ${active ? "bg-brand/10 font-semibold text-brand" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`;
   const pageLabel = (item: (typeof NAV)[number]) => t(item.href === "/orders" ? orderWords(session?.tenant?.blueprintId).title : item.label);
-  const links = items.map((item) => {
+  const renderLink = (item: (typeof NAV)[number]) => {
     const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
     return (
       <Link key={item.href} href={item.href} aria-current={pathname === item.href ? "page" : undefined} onClick={() => setMenuOpen(false)} className={linkClass(active)}>
@@ -91,6 +91,19 @@ export function Shell({ children }: { children: ReactNode }) {
         ) : null}
       </Link>
     );
+  };
+  const links = [
+    { label: "Operations", pages: ["/roster", "/home", "/r", "/orders", "/shop-orders", "/calendar", "/team", "/classes", "/properties"] },
+    { label: "Business", pages: ["/inbox", "/catalog", "/financials"] },
+    { label: "Administration", pages: ["/settings", "/admin", "/demo"] },
+  ].map(({ label, pages }) => {
+    const group = items.filter((item) => pages.includes(item.href));
+    return group.length ? (
+      <div key={label} className="mb-5 space-y-1">
+        {!crew && <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t(label)}</p>}
+        {group.map(renderLink)}
+      </div>
+    ) : null;
   });
 
   // The owner's choice in Settings › Branding; until they choose, a logo bundled with the app for that business, if any.

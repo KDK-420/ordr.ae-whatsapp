@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, listOrders, me, type OrderView, type StateMachine, transitionOrder } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { EventBadges, EventPanel, eventTimeLine } from "./events/event-panel";
 import { MoneyPanel } from "./money-panel";
+import { dateKey } from "./calendar-month";
 import { age, dayOf, DESTRUCTIVE_EVENTS, EVENT_LABEL, label, money, STATUS_LABEL } from "@/lib/format";
 import { fulfillmentLabel, orderWords } from "@/lib/vertical";
 
@@ -53,6 +54,8 @@ export function OrdersBoard({ kind }: { kind?: "shop" } = {}) {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [filter, setFilter] = useState("all");
+  const [updatedAt, setUpdatedAt] = useState<Date>();
   const [busy, setBusy] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   /** The kind of business, for its own words on the cards ("At the academy"). */
@@ -81,6 +84,7 @@ export function OrdersBoard({ kind }: { kind?: "shop" } = {}) {
       const data = await listOrders("board", ask);
       setOrders(data.orders);
       setStates(data.states);
+      setUpdatedAt(new Date());
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : t(words.loadError));
@@ -115,28 +119,49 @@ export function OrdersBoard({ kind }: { kind?: "shop" } = {}) {
     }
   }
 
+  const isEvents = !shop && blueprintId === "events";
+  const filters = useMemo(() => {
+    const today = dateKey(new Date(), tz);
+    return [
+      { id: "all", title: "All events", rows: orders },
+      { id: "today", title: "Today", rows: orders.filter((o) => o.scheduledAt && dateKey(new Date(o.scheduledAt), tz) === today) },
+      { id: "advance", title: "Awaiting advance", rows: orders.filter((o) => !o.isTerminal && o.event && o.event.depositMinor > 0 && !o.event.depositPaid) },
+      { id: "team", title: "Needs staff", rows: orders.filter((o) => !o.isTerminal && o.event?.staffing?.roles.some((r) => r.accepted < r.count)) },
+    ];
+  }, [orders, tz]);
+  const visible = isEvents ? filters.find((f) => f.id === filter)?.rows ?? orders : orders;
   const columns = useMemo(() => {
     const layout = columnsFor(states);
     const known = new Set(layout.flatMap((c) => c.statuses));
-    const other = orders.filter((o) => !known.has(o.status));
+    const other = visible.filter((o) => !known.has(o.status));
     // Events are read by their date: the next one first. Everything else keeps the order it arrived in.
     const byDate = (rows: OrderView[]) => (rows.some((o) => o.event) ? [...rows].sort((a, b) => (a.scheduledAt ?? "").localeCompare(b.scheduledAt ?? "")) : rows);
-    const cols = layout.map((c) => ({ ...c, orders: byDate(orders.filter((o) => c.statuses.includes(o.status))) }));
+    const cols = layout.map((c) => ({ ...c, orders: byDate(visible.filter((o) => c.statuses.includes(o.status))) }));
     return other.length ? [...cols, { key: "other", title: "Other", statuses: [], orders: other }] : cols;
-  }, [orders, states]);
+  }, [visible, states]);
 
   const current = selected ? orders.find((o) => o.id === selected) ?? null : null;
   void tick; // re-render so the "x min" ages move
 
   return (
     <div className="@container">
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">{t(shop ? "Shop orders" : words.title)}</h1>
         <div className="text-sm text-slate-500">
-          {error ? <span className="text-red-600">{error}</span> : loaded ? t("Refreshes every {n}s", { n: POLL_MS / 1000 }) : t("Loading…")}
+          {error ? <span role="alert" className="text-red-600">{error} <button className="underline" onClick={() => void refresh()}>{t("Retry")}</button></span> : updatedAt ? t("Updated at {time}", { time: updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }) : t("Loading…")}
         </div>
       </div>
 
+      {isEvents && loaded && (
+        <div className="mb-5 flex flex-wrap gap-2">
+          {filters.map((f) => (
+            <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}
+              className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium hover:border-brand aria-pressed:border-brand aria-pressed:bg-brand/10 aria-pressed:text-brand">
+              {t(f.title)} <span className="text-xs tabular-nums">{f.rows.length}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="grid gap-4 @min-[35rem]:grid-cols-2 @min-[69rem]:grid-cols-4">
         {columns.map((col, idx) => (
           <section key={col.key} className="rounded-2xl border border-slate-200/70 bg-slate-100 p-3">
@@ -148,7 +173,7 @@ export function OrdersBoard({ kind }: { kind?: "shop" } = {}) {
               <span className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-500">{col.orders.length}</span>
             </h2>
             <div className="space-y-3">
-              {col.orders.length === 0 ? <p className="py-6 text-center text-xs text-slate-400">{t("Nothing here")}</p> : null}
+              {loaded && !error && col.orders.length === 0 ? <p className="py-6 text-center text-xs text-slate-500">{t("Nothing here")}</p> : null}
               {col.orders.map((o) => (
                 <OrderCard key={o.id} order={o} blueprintId={shop ? undefined : blueprintId} tz={tz} busy={busy} onAction={apply} onOpen={() => setSelected(o.id)} />
               ))}
@@ -211,15 +236,17 @@ function OrderCard({ order, blueprintId, tz, busy, onAction, onOpen }: { order: 
       className="cursor-pointer rounded-xl border border-slate-200 bg-white p-3.5 shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition hover:-translate-y-px hover:border-slate-300 hover:shadow-md"
     >
       <div className="flex items-baseline justify-between">
-        <span className="font-semibold">#{order.number}</span>
+        <button className="text-start font-semibold hover:underline" type="button" aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); onOpen(); }}>
+          {order.event && <span className="me-2">{order.customer?.name || order.customer?.waId || t("Customer")}</span>}#{order.number}
+        </button>
         <span className="text-xs text-slate-500">{age(order.createdAt, Date.now(), t)}</span>
       </div>
-      <div className="mt-1 text-sm">{order.customer?.name || order.customer?.waId || t("Customer")}</div>
+      {!order.event && <div className="mt-1 text-sm">{order.customer?.name || order.customer?.waId || t("Customer")}</div>}
       <div className="mt-1 line-clamp-2 text-xs text-slate-600">{summary}</div>
       {stayLine(order, t) ? <div className="mt-1 text-xs font-medium text-slate-700">{stayLine(order, t)}</div> : null}
       {order.event ? (
         <>
-          <div className="mt-1 text-xs font-medium text-slate-700" dir="ltr">
+          <div className="mt-3 text-sm font-semibold text-slate-800" dir="ltr">
             {eventTimeLine(order, tz, t)}
           </div>
           <div className="mt-0.5 line-clamp-1 text-xs text-slate-600">
@@ -254,16 +281,26 @@ function OrderDetail({ order, states, blueprintId, tz, busy, onAction, onChanged
   const words = orderWords(blueprintId);
   // Counts the payments written down while the panel is open, so the event's advance is read again.
   const [moneyVersion, setMoneyVersion] = useState(0);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = dialog.current;
+    const trigger = document.activeElement;
+    el?.showModal();
+    return () => {
+      el?.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
+    };
+  }, []);
   const loc = order.deliveryLocation;
   const mapLink = loc ? `https://maps.google.com/?q=${loc.latitude},${loc.longitude}` : null;
   const waLink = order.customer?.waId ? `https://wa.me/${order.customer.waId}` : null;
   void states;
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-slate-900/30" onClick={onClose}>
+    <dialog ref={dialog} aria-labelledby="order-heading" onCancel={(e) => { e.preventDefault(); onClose(); }} className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-transparent text-slate-900 backdrop:bg-slate-900/30 open:flex open:justify-end" onClick={onClose}>
       <aside className={`h-full w-full overflow-y-auto bg-white shadow-xl ${order.event ? "max-w-2xl scroll-py-24 px-5 [overflow-wrap:anywhere] sm:px-8 [&>section+section]:border-t [&>section+section]:border-slate-200 [&>section+section]:pt-6" : "max-w-md p-6"}`} onClick={(e) => e.stopPropagation()}>
         <div className={`flex items-start justify-between gap-3 ${order.event ? "sticky top-0 z-10 -mx-5 border-b border-slate-200 bg-white px-5 py-5 sm:-mx-8 sm:px-8" : ""}`}>
           <div>
-            <h2 className="text-lg font-semibold">{t(words.one, { n: order.number })}</h2>
+            <h2 id="order-heading" className="text-lg font-semibold">{t(words.one, { n: order.number })}</h2>
             <p className="text-sm text-slate-500">
               {t(label(STATUS_LABEL, order.status))} · {t(fulfillmentLabel(blueprintId, order.fulfillmentType))} · {sinceLabel(order.createdAt, t)}
             </p>
@@ -364,7 +401,7 @@ function OrderDetail({ order, states, blueprintId, tz, busy, onAction, onChanged
           {order.isTerminal ? <p className="text-sm text-slate-500">{t(words.ended, { status: t(label(STATUS_LABEL, order.status)).toLowerCase() })}</p> : null}
         </footer>
       </aside>
-    </div>
+    </dialog>
   );
 }
 

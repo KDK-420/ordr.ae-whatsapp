@@ -61,6 +61,11 @@ describe("restaurant suite", () => {
     const live = (await request(server()).get("/v1/store/daybreak").expect(200)).body;
     expect(live).toMatchObject({ homepage: layout, headline: input.headline, featured: [{ id: "cof_mocha" }, { id: "cof_latte" }] });
     expect((await tenants.findById("tenant_seed"))?.settings.site).toMatchObject({ published: true, about: input.about });
+    const design = { font: "serif", tone: "dark", palette: "plum", emphasis: "For everyone.", subtitle: "", mobileImage: "https://example.org/mobile.jpg", stationImage: "", stationTitle: "", featuredTitle: "" };
+    const editorial = { ...layout, template: "editorial", design };
+    await request(server()).patch(path).set(auth).send({ ...input, layout: editorial }).expect(200);
+    await request(server()).patch(path).set(auth).send({ ...input, layout: { ...editorial, design: { ...design, mobileImage: "file:///bad" } } }).expect(400);
+    expect((await request(server()).get("/v1/store/daybreak").expect(200)).body.homepage).toEqual(editorial);
   });
 
   it("a module that is off does not exist for the restaurant", async () => {

@@ -12,6 +12,14 @@ import { AR_SETTINGS } from "@/lib/ar-settings";
 
 export const AR: Record<string, string> = {
   Breadcrumb: "مسار التنقل",
+  Operations: "العمليات",
+  Business: "الأعمال",
+  Administration: "الإدارة",
+  "All events": "كل المناسبات",
+  "Awaiting advance": "بانتظار الدفعة المقدمة",
+  "Needs staff": "بحاجة إلى طاقم",
+  "Updated at {time}": "آخر تحديث في {time}",
+  Retry: "إعادة المحاولة",
   "App settings": "إعدادات التطبيقات",
   "Point of sale": "نقطة البيع",
   "Kitchen display": "شاشة المطبخ",
