@@ -256,6 +256,11 @@ describe("restaurant suite", () => {
     const custom = (await request(server()).patch("/merchant/admin/tenants/tenant_seed/suite").set(auth).send({ theme: { swatch: "custom", primary: "#112233" } }).expect(200)).body;
     expect(custom.theme).toMatchObject({ swatch: "custom", primary: "#112233", accent: "#E9B87A" });
     await request(server()).patch("/merchant/admin/tenants/tenant_seed/suite").set(auth).send({ modules: ["teleport"] }).expect(400);
+    // The staff apps wear ordr's look unless the shop keeps its own colours there too.
+    expect(custom.theme.staffColors).toBe("ordr");
+    const own = (await request(server()).patch("/merchant/admin/tenants/tenant_seed/suite").set(auth).send({ theme: { staffColors: "store" } }).expect(200)).body;
+    expect(own.theme).toMatchObject({ staffColors: "store", swatch: "custom", primary: "#112233" });
+    await request(server()).patch("/merchant/admin/tenants/tenant_seed/suite").set(auth).send({ theme: { staffColors: "purple" } }).expect(400);
 
     const staff = (await request(server()).post("/merchant/users").set(auth).send({ email: "cashier@daybreak.test", name: "Cashier", role: "staff" }).expect(201)).body;
     const staffToken = (await request(server()).post("/merchant/auth/login").send({ email: "cashier@daybreak.test", password: staff.temporaryPassword }).expect(200)).body.token as string;

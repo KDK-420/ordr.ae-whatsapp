@@ -7,6 +7,8 @@ export const MODULE_LABELS: Record<SuiteModule, string> = { storefront: "Online 
 
 export interface Theme {
   swatch: string;
+  /** "store": the staff apps wear the shop's colours too; otherwise ordr's own look. */
+  staffColors?: "ordr" | "store";
   primary: string;
   accent: string;
   ink: string;
@@ -31,6 +33,9 @@ export const SWATCHES: Array<{ id: string; name: string; primary: string; accent
  * dashboard: graphite, cool greys and the ordr green. A restaurant's colours stay on its customer pages.
  */
 export const ORDR_STAFF_THEME = { primary: "#0a804a", accent: "#2fd383", ink: "#15181d", background: "#f6f7f9", text: "#15181d" };
+
+/** The colours the staff apps use for this shop: its own when it chose to keep them, else ordr's look. */
+export const staffTheme = (theme?: Theme | null) => (theme?.staffColors === "store" ? theme : ORDR_STAFF_THEME);
 
 export function themeStyle(theme: Pick<Theme, "primary" | "accent" | "ink" | "background" | "text">): CSSProperties {
   // --color-brand follows too, so screens shared with the WhatsApp dashboard (the menu editor) take the restaurant's colour here.

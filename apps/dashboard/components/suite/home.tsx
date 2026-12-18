@@ -112,7 +112,7 @@ export function SuiteSettings() {
             ))}
             <span className="text-sm font-medium">{swatch?.name ?? "Custom colours"}</span>
           </div>
-          <p className="mt-3 text-xs text-si/55">These colours paint your ordering site. The staff apps use the ordr.ae look.</p>
+          <p className="mt-3 text-xs text-si/55">{suite.theme.staffColors === "store" ? "These colours paint your ordering site and these apps." : "These colours paint your ordering site. The staff apps use the ordr.ae look."}</p>
         </Card>
 
         <Card className="p-5">

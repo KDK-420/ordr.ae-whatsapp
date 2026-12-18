@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { StaffLogin } from "@/components/suite/login";
 import { customerSlug } from "@/lib/hosts";
-import { ORDR_STAFF_THEME, type PublicStore, themeStyle } from "@/lib/suite";
+import { type PublicStore, staffTheme, themeStyle } from "@/lib/suite";
 
 export const metadata: Metadata = { title: "Staff sign in", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -19,5 +19,5 @@ export default async function StaffLoginPage() {
     .then((res) => (res.ok ? (res.json() as Promise<PublicStore>) : null))
     .catch(() => null);
   const name = store?.name ?? slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-  return <StaffLogin name={name} logoUrl={store?.theme?.logoUrl} style={themeStyle(ORDR_STAFF_THEME)} next="/admin" />;
+  return <StaffLogin name={name} logoUrl={store?.theme?.logoUrl} style={themeStyle(staffTheme(store?.theme))} next="/admin" />;
 }

@@ -64,6 +64,7 @@ const COLOR_FIELDS = [
 export function TenantSuiteDrawer({ tenant, onClose }: { tenant: { id: string; name: string; slug: string; blueprintId?: string }; onClose: () => void }) {
   const [modules, setModules] = useState<SuiteModule[] | null>(null);
   const [swatch, setSwatch] = useState("espresso");
+  const [staffColors, setStaffColors] = useState<"ordr" | "store">("ordr");
   const [colors, setColors] = useState<Record<string, string>>({});
   const [tagline, setTagline] = useState("");
   const [logoUrl, setLogoUrl] = useState("");
@@ -77,6 +78,7 @@ export function TenantSuiteDrawer({ tenant, onClose }: { tenant: { id: string; n
       .then((s) => {
         setModules(s.modules);
         setSwatch(s.theme.swatch);
+        setStaffColors(s.theme.staffColors === "store" ? "store" : "ordr");
         setColors({ primary: s.theme.primary, accent: s.theme.accent, ink: s.theme.ink, background: s.theme.background });
         setTagline(s.theme.tagline ?? "");
         setLogoUrl(s.theme.logoUrl ?? "");
@@ -132,7 +134,7 @@ export function TenantSuiteDrawer({ tenant, onClose }: { tenant: { id: string; n
     setError(null);
     setSaved(false);
     try {
-      await setTenantSuite(tenant.id, { modules, listInSearch, theme: { swatch, ...(custom ? colors : {}), tagline, logoUrl } });
+      await setTenantSuite(tenant.id, { modules, listInSearch, theme: { swatch, staffColors, ...(custom ? colors : {}), tagline, logoUrl } });
       setSaved(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save");
@@ -177,7 +179,7 @@ export function TenantSuiteDrawer({ tenant, onClose }: { tenant: { id: string; n
         ) : null}
 
         <h3 className="mt-6 text-sm font-semibold">Theme</h3>
-        <p className="mb-2 text-xs text-slate-500">One look for the ordering site and the staff apps.</p>
+        <p className="mb-2 text-xs text-slate-500">The colours of the ordering site, and of the staff apps when they keep the shop&apos;s colours.</p>
         <SwatchPicker value={swatch} onChange={pickSwatch} />
         <label className="mt-3 flex items-center gap-2 text-sm">
           <input type="checkbox" checked={custom} onChange={(e) => (e.target.checked ? setSwatch("custom") : pickSwatch("espresso"))} /> Custom colours
@@ -195,6 +197,23 @@ export function TenantSuiteDrawer({ tenant, onClose }: { tenant: { id: string; n
             ))}
           </div>
         ) : null}
+        <fieldset className="mt-4">
+          <legend className="text-sm font-medium">Staff apps (POS, kitchen screen, inventory)</legend>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {([
+              ["ordr", "ordr.ae look", "Graphite and ordr green, like the dashboard."],
+              ["store", "Shop's colours", "The same colours as the ordering site."],
+            ] as const).map(([value, title, body]) => (
+              <label key={value} className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm ${staffColors === value ? "border-brand bg-brand/5" : "border-slate-200"}`}>
+                <input type="radio" name="staffColors" checked={staffColors === value} onChange={() => setStaffColors(value)} className="mt-0.5" />
+                <span>
+                  <span className="font-medium">{title}</span>
+                  <span className="block text-xs text-slate-500">{body}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <label className="mt-4 block text-sm font-medium">
           Tagline
           <input value={tagline} onChange={(e) => setTagline(e.target.value)} maxLength={200} placeholder="Freshly roasted, made your way." className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand" />

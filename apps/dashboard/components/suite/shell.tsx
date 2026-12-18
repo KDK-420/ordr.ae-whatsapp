@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { logout } from "@/lib/api";
-import { getSuite, type Branch, ORDR_STAFF_THEME, type SuiteModule, type SuiteView, type Theme, themeStyle } from "@/lib/suite";
+import { getSuite, type Branch, staffTheme, type SuiteModule, type SuiteView, type Theme, themeStyle } from "@/lib/suite";
 import { Icon, type IconName } from "./icons";
 
 interface SuiteContextValue {
@@ -167,7 +167,7 @@ export function SuiteProvider({ base, hostSlug, children }: { base: string; host
 
   return (
     <SuiteContext.Provider value={value}>
-      <div style={themeStyle(ORDR_STAFF_THEME)} className="staff-app min-h-dvh bg-sb text-st">
+      <div style={themeStyle(staffTheme(suite.theme))} className="staff-app min-h-dvh bg-sb text-st">
         {children}
       </div>
     </SuiteContext.Provider>

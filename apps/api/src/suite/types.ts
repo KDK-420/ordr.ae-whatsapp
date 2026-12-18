@@ -279,6 +279,8 @@ export interface ThemeColors {
 
 export interface TenantTheme extends ThemeColors {
   swatch: SwatchId;
+  /** What the staff apps (POS, KDS, inventory) wear: ordr's own look, or the shop's colours like its customer pages. */
+  staffColors: "ordr" | "store";
   logoUrl?: string;
   coverImageUrl?: string;
   tagline?: string;
@@ -301,7 +303,7 @@ export function tenantTheme(settings: Record<string, unknown>): TenantTheme {
   const base = SWATCH_COLORS[swatch === "custom" ? "espresso" : swatch];
   const color = (key: keyof ThemeColors) => (swatch === "custom" && typeof raw[key] === "string" && HEX.test(raw[key] as string) ? (raw[key] as string) : base[key]);
   const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
-  return { swatch, primary: color("primary"), accent: color("accent"), ink: color("ink"), background: color("background"), text: color("text"), logoUrl: text(raw.logoUrl), coverImageUrl: text(raw.coverImageUrl), tagline: text(raw.tagline) };
+  return { swatch, staffColors: raw.staffColors === "store" ? "store" : "ordr", primary: color("primary"), accent: color("accent"), ink: color("ink"), background: color("background"), text: color("text"), logoUrl: text(raw.logoUrl), coverImageUrl: text(raw.coverImageUrl), tagline: text(raw.tagline) };
 }
 
 /** The suite modules a tenant has, from `tenant.settings.modules`. Tenants from before the suite have WhatsApp only. */
