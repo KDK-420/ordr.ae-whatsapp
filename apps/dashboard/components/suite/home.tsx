@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { type FormEvent, useEffect, useState } from "react";
-import { type Category, getCatalog, logout } from "@/lib/api";
+import { type Category, getCatalog } from "@/lib/api";
+import { I18nProvider, useT } from "@/lib/i18n";
+import { Shell } from "@/components/shell";
 import { type Branch, createBranch, MODULE_LABELS, type Station, type SuiteModule, SWATCHES, updateBranch } from "@/lib/suite";
 import { Icon, type IconName } from "./icons";
-import { AppFrame, Card, ghostButton, HOME_NAV, inputClass, Logo, Modal, primaryButton, useSuite } from "./shell";
+import { AppFrame, Card, ghostButton, HOME_NAV, inputClass, Modal, primaryButton, useSuite } from "./shell";
 
 const APPS: Array<{ module: SuiteModule; icon: IconName; blurb: string }> = [
   { module: "pos", icon: "sale", blurb: "Ring up sales at the counter, hold orders, take cash and card." },
@@ -25,31 +27,26 @@ function appOrigin(): string {
 
 /** The front door for staff: one tile per app the restaurant has. */
 export function Launcher() {
+  const { base } = useSuite();
+  if (base === "/admin") return <AppFrame nav={HOME_NAV} title="Apps"><AppTiles /></AppFrame>;
+  return (
+    <I18nProvider>
+      <Shell><AppTiles /></Shell>
+    </I18nProvider>
+  );
+}
+
+function AppTiles() {
   const { suite, base, has } = useSuite();
+  const t = useT();
   const [links, setLinks] = useState<Record<SuiteModule, string>>({ pos: `${base}/pos`, kds: `${base}/kds`, inventory: `${base}/inventory`, storefront: "/", whatsapp: "/inbox" });
   useEffect(() => {
     const onHost = base === "/admin";
     setLinks((l) => ({ ...l, storefront: onHost ? "/" : `/site/${suite.tenant.slug}`, whatsapp: onHost ? `${appOrigin()}/inbox` : "/inbox" }));
   }, [base, suite.tenant.slug]);
 
-  return (
-    <div className="mx-auto max-w-5xl px-4 py-8 md:py-12">
-      <header className="flex items-center gap-4">
-        <Logo theme={suite.theme} name={suite.tenant.name} size={52} />
-        <div className="min-w-0">
-          <h1 className="truncate font-display text-2xl font-semibold text-si md:text-3xl">{suite.tenant.name}</h1>
-          <p className="text-sm text-si/60">Signed in as {suite.user.name || suite.user.email}</p>
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          <Link href={`${base}/settings`} className="rounded-lg p-2 text-si/70 hover:bg-si/5" aria-label="Settings">
-            <Icon name="settings" />
-          </Link>
-          <button onClick={() => void logout().finally(() => window.location.assign(base === "/admin" ? "/admin/login" : "/login"))} className="rounded-lg p-2 text-si/70 hover:bg-si/5" aria-label="Sign out">
-            <Icon name="logout" />
-          </button>
-        </div>
-      </header>
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+  const tiles = (
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {APPS.map((app) => {
           const on = has(app.module);
           const body = (
@@ -57,9 +54,9 @@ export function Launcher() {
               <span className={`flex h-12 w-12 items-center justify-center rounded-xl ${on ? "bg-sp text-white" : "bg-si/10 text-si/40"}`}>
                 <Icon name={app.icon} size={24} />
               </span>
-              <h2 className="mt-4 text-lg font-semibold text-si">{MODULE_LABELS[app.module]}</h2>
-              <p className="mt-1 text-sm text-si/60">{app.blurb}</p>
-              <p className={`mt-4 text-sm font-semibold ${on ? "text-sp" : "text-si/40"}`}>{on ? "Open" : "Not on your plan"}</p>
+              <h2 className="mt-4 text-lg font-semibold text-si">{t(MODULE_LABELS[app.module])}</h2>
+              <p className="mt-1 text-sm text-si/70">{t(app.blurb)}</p>
+              <p className={`mt-4 text-sm font-semibold ${on ? "text-sp" : "text-si/60"}`}>{t(on ? "Open" : "Not on your plan")}</p>
             </>
           );
           return on ? (
@@ -73,7 +70,18 @@ export function Launcher() {
           );
         })}
       </div>
-    </div>
+  );
+  if (base === "/admin") return tiles;
+  return (
+    <section className="[--suite-ink:var(--color-slate-900)] [--suite-primary:var(--color-brand)]">
+      <header className="mb-6 flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">{t("Apps")}</h1>
+        <Link href={`${base}/settings`} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-100">
+          <Icon name="settings" /> {t("App settings")}
+        </Link>
+      </header>
+      {tiles}
+    </section>
   );
 }
 

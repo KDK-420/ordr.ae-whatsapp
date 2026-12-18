@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { logout } from "@/lib/api";
+import { customerSlug } from "@/lib/hosts";
 import { getSuite, type Branch, staffTheme, type SuiteModule, type SuiteView, type Theme, themeStyle } from "@/lib/suite";
 import { Icon, type IconName } from "./icons";
 
@@ -49,7 +50,10 @@ export function useLive(onChange: () => void): void {
 }
 
 /** Loads the restaurant, paints its theme and keeps one live connection open for every screen below. */
-export function SuiteProvider({ base, hostSlug, children }: { base: string; hostSlug: string | null; children: ReactNode }) {
+export function SuiteProvider({ base: serverBase, hostSlug: serverSlug, children }: { base: string; hostSlug: string | null; children: ReactNode }) {
+  // A rewrite to /r can normalize a restaurant's *.localhost host to localhost.
+  const hostSlug = serverSlug ?? (typeof window !== "undefined" ? customerSlug(window.location.host) : null);
+  const base = hostSlug ? "/admin" : serverBase;
   const [suite, setSuite] = useState<SuiteView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [branchId, setBranch] = useState<string | null>(null);
@@ -264,9 +268,9 @@ export function AppFrame({ nav, module, title, actions, children, fill = false }
           ))}
         </nav>
         <div className="space-y-0.5 border-t border-si/10 p-3 text-sm text-si/70">
-          <Link href={base || "/"} className="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-si/5 hover:text-si">
+          {nav !== HOME_NAV && <Link href={base || "/"} className="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-si/5 hover:text-si">
             <Icon name="apps" size={18} /> All apps
-          </Link>
+          </Link>}
           <button onClick={() => void logout().finally(() => window.location.assign(base === "/admin" ? "/admin/login" : "/login"))} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-start hover:bg-red-50 hover:text-red-600">
             <Icon name="logout" size={18} /> Sign out
           </button>
@@ -282,7 +286,7 @@ export function AppFrame({ nav, module, title, actions, children, fill = false }
           <label className="relative ml-1 flex items-center">
             <span className="sr-only">Branch</span>
             <select
-              value={branch.id}
+              value={branch?.id ?? ""}
               onChange={(e) => setBranchId(e.target.value)}
               disabled={branches.length < 2}
               className="appearance-none rounded-lg border border-si/15 bg-white py-1.5 pl-3 pr-8 text-sm font-medium text-si outline-none focus:border-sp disabled:opacity-100"
@@ -337,9 +341,9 @@ export function AppFrame({ nav, module, title, actions, children, fill = false }
                 </Link>
               ))}
             </nav>
-            <Link href={base || "/"} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm">
+            {nav !== HOME_NAV && <Link href={base || "/"} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm">
               <Icon name="apps" size={18} /> All apps
-            </Link>
+            </Link>}
             <button onClick={() => void logout().finally(() => window.location.assign(base === "/admin" ? "/admin/login" : "/login"))} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm">
               <Icon name="logout" size={18} /> Sign out
             </button>
