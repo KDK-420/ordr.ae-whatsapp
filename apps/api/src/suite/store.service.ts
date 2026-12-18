@@ -1,4 +1,5 @@
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { z } from "zod";
 import { formatMoney, localized, type Offering, type Order, type Tenant } from "@ordr/domain";
 import { statusLabel } from "../actions/copy";
 import { OrderService } from "../orders/order.service";
@@ -26,7 +27,34 @@ export interface StoreItem {
   modifierGroups: Array<{ id: string; name: string; minSelect: number; maxSelect: number; options: StoreOption[] }>;
 }
 
+const section = z.enum(["steps", "categories", "featured", "events", "about"]);
+const unique = (values: string[]) => new Set(values).size === values.length;
+const layoutSchema = z.object({
+  template: z.enum(["classic", "cafe"]),
+  sections: z.array(section).max(5).refine(unique, "Duplicate section"),
+  featuredIds: z.array(z.string().min(1).max(150)).max(4).refine(unique, "Duplicate product"),
+  menuLabel: z.string().trim().max(36),
+  eventLabel: z.string().trim().max(36),
+});
+export const homepageSchema = z.object({
+  layout: layoutSchema,
+  headline: z.string().trim().max(120),
+  about: z.string().trim().max(1200),
+  heroImageUrl: z.union([z.literal(""), z.string().trim().url().max(500).regex(/^https?:\/\//i)]),
+});
+
+function homepageLayout(tenant: Tenant): z.infer<typeof layoutSchema> {
+  if (tenant.settings.homepage !== undefined) return layoutSchema.parse(tenant.settings.homepage);
+  const cafe = tenant.slug === "razat-cafe";
+  return {
+    template: cafe ? "cafe" : "classic",
+    sections: cafe ? ["featured", "categories", "events", "about"] : section.options,
+    featuredIds: [], menuLabel: "", eventLabel: "",
+  };
+}
+
 export interface PublicStore {
+  homepage: z.infer<typeof layoutSchema>;
   slug: string;
   name: string;
   /** True for a business that takes event requests: its site gets an Events tab. */
@@ -108,7 +136,24 @@ export class StoreService {
     return (await this.orderService.blueprintFor(tenantId)).fulfillmentTypes.includes("dine_in");
   }
 
-  async store(slug: string, requestedLanguage?: string): Promise<PublicStore> {
+  async editHomepage(id: string) {
+    const tenant = await this.tenants.findById(id);
+    if (!tenant) throw new NotFoundException("no such store");
+    return this.store(tenant.slug, undefined, true);
+  }
+
+  async publishHomepage(id: string, input: z.infer<typeof homepageSchema>) {
+    const tenant = await this.tenants.findById(id);
+    if (!tenant || !tenantModules(tenant.settings).includes("storefront")) throw new NotFoundException("no such store");
+    const { layout, ...content } = input;
+    const active = (await this.catalog.listAllOfferings(id)).filter((o) => o.isActive && o.type === "product" && o.categoryId);
+    if (layout.featuredIds.some((key) => !active.some((o) => o.id === key))) throw new BadRequestException("Select active products from this store");
+    const site = { published: siteSettings(tenant.settings).published, ...content };
+    if (!(await this.tenants.updateSettings(id, { homepage: layout, site }))) throw new NotFoundException("no such store");
+    return this.editHomepage(id);
+  }
+
+  async store(slug: string, requestedLanguage?: string, editing = false): Promise<PublicStore> {
     const tenant = await this.storeTenant(slug);
     const language = requestedLanguage && LANGUAGES.includes(requestedLanguage) ? requestedLanguage : tenant.defaultLanguage;
     // The vertical decides what kinds of fulfilment exist at all; the store offers the ones a website can take.
@@ -130,8 +175,14 @@ export class StoreService {
     const active = offerings.filter((o) => o.isActive && o.type === "product").sort((a, b) => a.sortOrder - b.sortOrder);
     const grouped = categories.map((c) => ({ id: c.id, name: localized(c.name, language, tenant.defaultLanguage), items: active.filter((o) => o.categoryId === c.id).map(item) })).filter((c) => c.items.length > 0);
     // One favourite from each category first, so the row shows the range of the menu.
-    const featured = [...grouped.map((c) => c.items[0]!), ...grouped.flatMap((c) => c.items.slice(1))].filter((i) => i.imageUrl).slice(0, 5);
+    const homepage = homepageLayout(tenant);
+    const items = grouped.flatMap((c) => c.items);
+    const selected = homepage.featuredIds.flatMap((id) => items.filter((item) => item.id === id));
+    homepage.featuredIds = selected.map((item) => item.id);
+    // Editors need the automatic picks for previewing a cleared selection.
+    const featured = selected.length && !editing ? selected : [...grouped.map((c) => c.items[0]!), ...grouped.flatMap((c) => c.items.slice(1))].filter((i) => i.imageUrl).slice(0, 5);
     return {
+      homepage,
       slug: tenant.slug,
       name: tenant.name,
       events: tenant.blueprintId === "events",
@@ -141,7 +192,7 @@ export class StoreService {
       indexable: listedInSearch(tenant.settings),
       headline: site.headline,
       about: site.about,
-      heroImageUrl: site.heroImageUrl ?? view.theme.coverImageUrl,
+      heroImageUrl: editing ? site.heroImageUrl : site.heroImageUrl ?? view.theme.coverImageUrl,
       profile: businessProfile(tenant.settings),
       currency: view.currency,
       vatRate: view.vatRate,

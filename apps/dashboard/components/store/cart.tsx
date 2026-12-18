@@ -45,7 +45,7 @@ export function useStore(): StoreContextValue {
 const keyOf = (itemId: string, optionIds: string[], notes?: string) => `${itemId}|${[...optionIds].sort().join(",")}|${notes ?? ""}`;
 
 /** Holds the restaurant and the customer's cart. The cart lives in this browser until the order is placed. */
-export function StoreProvider({ store, base, children }: { store: PublicStore; base: string; children: ReactNode }) {
+export function StoreProvider({ store, base, children, preview = false }: { store: PublicStore; base: string; children: ReactNode; preview?: boolean }) {
   const storageKey = `ordr.cart.${store.slug}`;
   const [lines, setLines] = useState<CartLine[]>([]);
   const [ready, setReady] = useState(false);
@@ -54,7 +54,7 @@ export function StoreProvider({ store, base, children }: { store: PublicStore; b
 
   // The code on a table opens <menu>?table=T4. It is remembered for this visit, so moving between pages keeps the table.
   useEffect(() => {
-    if (!store.dineIn) return;
+    if (preview || !store.dineIn) return;
     const key = `ordr.table.${store.slug}`;
     try {
       const fromUrl = new URLSearchParams(window.location.search).get("table")?.trim().slice(0, 20);
@@ -63,9 +63,10 @@ export function StoreProvider({ store, base, children }: { store: PublicStore; b
     } catch {
       // no storage: the table only lasts for this page
     }
-  }, [store.slug, store.dineIn]);
+  }, [store.slug, store.dineIn, preview]);
 
   useEffect(() => {
+    if (preview) return;
     try {
       const saved = JSON.parse(window.localStorage.getItem(storageKey) ?? "[]") as CartLine[];
       // Drop anything that left the menu since the cart was saved.
@@ -75,16 +76,16 @@ export function StoreProvider({ store, base, children }: { store: PublicStore; b
       // an unreadable cart starts empty
     }
     setReady(true);
-  }, [storageKey, store.categories]);
+  }, [storageKey, store.categories, preview]);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || preview) return;
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(lines));
     } catch {
       // private mode: the cart lasts as long as the page
     }
-  }, [lines, ready, storageKey]);
+  }, [lines, ready, storageKey, preview]);
 
   const add = useCallback((item: StoreItem, optionIds: string[] = [], quantity = 1, notes?: string) => {
     const options = item.modifierGroups.flatMap((g) => g.options).filter((o) => optionIds.includes(o.id));

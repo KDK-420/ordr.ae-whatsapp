@@ -294,6 +294,13 @@ Built on branch `claude/restaurant-suite`; see `docs/MODULES_PLAN.md` section 0 
   "Table T4" on the tracking page. Payment is at the table (cash or card with staff).
 - **Printing codes**: Settings > "Table QR codes" (`/settings/tables`, shown when the storefront module is
   on). Staff pick a count (T1..Tn) or type their own names and print; the page prints without the app header.
+- **Homepage**: Platform admins open Admin > Store setup > Set up > Edit homepage for a store
+  with Online store enabled. Save module and theme changes first. Preview mobile or desktop,
+  then Publish homepage to update that store only. Closing discards unpublished edits.
+  Headline, description and hero URL share Settings > Website fields. Button labels, template,
+  section order and up to four product IDs live in `tenant.settings.homepage`. Clearing picks
+  restores automatic selection. Unconfigured stores use Classic except `razat-cafe`, which
+  starts with Premium Café. To switch back, select Classic and publish; section order is independent.
 - **RAZAT Cafe's own menu**: Admin > Store setup > RAZAT Cafe > Set up > "Use RAZAT Cafe's menu" calls
   `POST /merchant/admin/tenants/:id/menu` `{ menu: "razat" }` (`AdminService.loadRazatMenu`, data in
   `apps/api/src/actions/menu-razat.ts`). 52 items in Hot Coffee, Cold Coffee, Sweets, Drinks and Soft Drinks,

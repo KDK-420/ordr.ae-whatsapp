@@ -228,3 +228,20 @@ html.dark ::placeholder {
   letter-spacing: -0.015em;
   line-height: 1.05;
 }
+
+.store-modern .cafe-home {
+  background: #faf6ef;
+  color: var(--suite-ink);
+  padding-bottom: 4rem;
+  overflow-wrap: anywhere;
+}
+.store-modern .cafe-home h2.font-display {
+  font-family: Georgia, serif;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: -.035em;
+}
+.cafe-home section article,
+.cafe-home section a.group {
+  border-radius: .5rem;
+}

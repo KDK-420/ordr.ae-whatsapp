@@ -47,6 +47,22 @@ describe("restaurant suite", () => {
     await request(server()).get("/merchant/suite").expect(401);
   });
 
+  it("publishes storefront sections and live picks without changing site publication", async () => {
+    const path = "/merchant/admin/tenants/tenant_seed/homepage";
+    await request(server()).get(path).expect(401);
+    await tenants.updateSettings("tenant_seed", { site: { published: true } });
+    const original = (await request(server()).get(path).set(auth).expect(200)).body;
+    expect(original.homepage.template).toBe("classic");
+    const layout = { ...original.homepage, template: "cafe", sections: ["featured", "about"], featuredIds: ["cof_mocha", "cof_latte"] };
+    const input = { layout, headline: "Morning coffee", about: "Our story", heroImageUrl: "" };
+    await request(server()).patch(path).set(auth).send({ ...input, layout: { ...layout, sections: ["about", "about"] } }).expect(400);
+    await request(server()).patch(path).set(auth).send({ ...input, layout: { ...layout, featuredIds: ["foreign"] } }).expect(400);
+    await request(server()).patch(path).set(auth).send(input).expect(200);
+    const live = (await request(server()).get("/v1/store/daybreak").expect(200)).body;
+    expect(live).toMatchObject({ homepage: layout, headline: input.headline, featured: [{ id: "cof_mocha" }, { id: "cof_latte" }] });
+    expect((await tenants.findById("tenant_seed"))?.settings.site).toMatchObject({ published: true, about: input.about });
+  });
+
   it("a module that is off does not exist for the restaurant", async () => {
     (await tenants.findById("tenant_seed"))!.settings.modules = ["pos"];
     await request(server()).get("/merchant/pos/orders").set(auth).expect(200);

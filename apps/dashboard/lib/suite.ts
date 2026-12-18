@@ -482,7 +482,21 @@ export interface StoreItem {
   modifierGroups: StoreGroup[];
 }
 
+export type HomeSection = "featured" | "categories" | "events" | "about" | "steps";
+export interface Homepage {
+  template: "classic" | "cafe";
+  sections: HomeSection[];
+  featuredIds: string[];
+  menuLabel: string;
+  eventLabel: string;
+}
+export type HomepageDraft = { layout: Homepage; headline: string; about: string; heroImageUrl: string };
+const homepagePath = (id: string) => `/merchant/admin/tenants/${encodeURIComponent(id)}/homepage`;
+export const getHomepage = (id: string) => call<PublicStore>(homepagePath(id));
+export const publishHomepage = (id: string, draft: HomepageDraft) => call<PublicStore>(homepagePath(id), json(draft, "PATCH"));
+
 export interface PublicStore {
+  homepage: Homepage;
   slug: string;
   name: string;
   /** True for a business that takes event requests: its site gets an Events tab. */

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { HomepageEditor } from "./homepage-editor";
 import { addTenantShop, getTenantSuite, loadTenantMenu, MODULE_LABELS, setTenantSuite, type SuiteModule, SWATCHES } from "@/lib/suite";
 
 export const ALL_MODULES = Object.keys(MODULE_LABELS) as SuiteModule[];
@@ -63,6 +64,7 @@ const COLOR_FIELDS = [
 /** Change a restaurant's modules and look after it was created. */
 export function TenantSuiteDrawer({ tenant, onClose }: { tenant: { id: string; name: string; slug: string; blueprintId?: string }; onClose: () => void }) {
   const [modules, setModules] = useState<SuiteModule[] | null>(null);
+  const [editingHome, setEditingHome] = useState(false);
   const [swatch, setSwatch] = useState("espresso");
   const [staffColors, setStaffColors] = useState<"ordr" | "store">("ordr");
   const [colors, setColors] = useState<Record<string, string>>({});
@@ -156,6 +158,15 @@ export function TenantSuiteDrawer({ tenant, onClose }: { tenant: { id: string; n
         <p className="text-xs text-slate-500">
           Customers: <span className="font-mono">{host}</span> · Staff: <span className="font-mono">{host}/admin</span>
         </p>
+
+        {modules?.includes("storefront") && (
+          <div className="mt-5 rounded-lg border border-slate-200 p-4">
+            <h3 className="text-sm font-semibold">Homepage</h3>
+            <p className="mt-1 text-xs text-slate-500">Edit the template, content and featured products for the saved online store.</p>
+            <button type="button" className="mt-3 rounded-md bg-slate-900 px-4 py-2 text-sm text-white" onClick={() => setEditingHome(true)}>Edit homepage</button>
+            {editingHome && <HomepageEditor id={tenant.id} onClose={() => setEditingHome(false)} />}
+          </div>
+        )}
 
         <h3 className="mt-6 text-sm font-semibold">Modules</h3>
         <p className="mb-2 text-xs text-slate-500">The restaurant sees menus only for what is ticked. Changes apply on their next page load.</p>

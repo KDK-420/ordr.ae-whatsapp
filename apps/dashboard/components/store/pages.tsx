@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/suite/icons";
 import { newClientRef, type Quote, type StoreItem, storeOrder, storeQuote, storeTrack, type TrackedOrder } from "@/lib/suite";
 import { useStore } from "./cart";
@@ -11,7 +11,8 @@ import { ItemCard, ItemSheet, Thumb } from "./chrome";
 export function StoreHome() {
   const { store, base, add, price } = useStore();
   const [open, setOpen] = useState<StoreItem | null>(null);
-  const shots = store.featured.filter((i) => i.imageUrl).slice(0, 3);
+  const { sections, template, menuLabel, eventLabel } = store.homepage;
+  const shots = sections.includes("featured") ? store.featured.filter((i) => i.imageUrl).slice(0, 3) : [];
   const hero = store.heroImageUrl ?? store.theme.coverImageUrl ?? shots[0]?.imageUrl;
   const [first, ...restWords] = (store.headline ?? `${store.name}, Delivered.`).split(", ");
   const quick = (item: StoreItem) => (item.modifierGroups.length ? setOpen(item) : add(item));
@@ -20,8 +21,22 @@ export function StoreHome() {
     store.fulfillmentTypes.includes("delivery") ? { icon: "purchases" as const, text: "Delivered to your door" } : { icon: "pin" as const, text: "Pick up when it is ready" },
     { icon: "clock" as const, text: "Follow your order live" },
   ];
-  return (
-    <>
+  const cafe = template === "cafe";
+  const cover = store.heroImageUrl ?? store.theme.coverImageUrl ?? (store.slug === "razat-cafe" ? "/art/razat/hot-coffee/latte.jpg" : hero);
+  const banner = cafe ? (
+    <section className="mx-auto grid max-w-6xl items-center gap-7 px-5 pt-7 md:grid-cols-2 md:gap-14 md:px-6 md:pt-14">
+      <div className="min-w-0">
+        <p className="mb-4 text-xs font-semibold uppercase tracking-[.22em] text-si/70">{store.name}</p>
+        <h1 dir="auto" className="text-balance font-serif text-5xl leading-[1.02] tracking-tight md:text-6xl lg:text-7xl">{store.headline || "Coffee, made to order."}</h1>
+        <p dir="auto" className="mt-5 max-w-md text-sm leading-7 text-si/80">{store.theme.tagline || "Browse the menu and choose your favourites, one cup at a time."}</p>
+        <div className="mt-7 flex flex-wrap items-center gap-6 text-sm font-medium">
+          <Link href={`${base}/menu`} className="inline-flex items-center gap-3 rounded-sm bg-si px-6 py-4 text-white transition hover:bg-sp active:scale-[.98]">{menuLabel || "Shop the menu"} <Icon name="right" size={16} /></Link>
+          {store.events && <Link href={`${base}/events`} className="border-b border-current py-1 transition hover:text-sp">{eventLabel || "Explore events"}</Link>}
+        </div>
+      </div>
+      {cover && <img src={cover} alt="" className="aspect-[4/3] w-full rounded-t-[48%] object-cover md:aspect-square" />}
+    </section>
+  ) : (
       <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-12 pt-8 md:grid-cols-[1.05fr_1fr] md:px-6 md:pb-20 md:pt-14">
         <div>
           <h1 className="font-display text-[2.6rem] text-si sm:text-6xl lg:text-7xl">
@@ -36,14 +51,14 @@ export function StoreHome() {
           {store.about || store.theme.tagline ? <p className="mt-5 max-w-md text-base leading-relaxed text-si/70">{store.about ?? store.theme.tagline}</p> : null}
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href={`${base}/menu`} className="group inline-flex items-center gap-3 rounded-full bg-sp py-2 pl-7 pr-2 text-sm font-semibold text-white shadow-sm transition hover:brightness-95">
-              Order now
+              {menuLabel || "Order now"}
               <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-sp transition group-hover:translate-x-0.5">
                 <Icon name="right" size={18} />
               </span>
             </Link>
             {store.events ? (
               <Link href={`${base}/events`} className="inline-flex items-center rounded-full border-2 border-si px-7 py-3.5 text-sm font-semibold text-si transition hover:bg-si hover:text-white">
-                Book an event
+                {eventLabel || "Book an event"}
               </Link>
             ) : null}
           </div>
@@ -86,6 +101,9 @@ export function StoreHome() {
         </div>
       </section>
 
+  );
+  const blocks = {
+    steps: (
       <section className="bg-si py-14 text-white md:py-20">
         <div className="mx-auto max-w-6xl px-4 md:px-6">
           <h2 className="font-display text-3xl md:text-5xl">
@@ -107,10 +125,11 @@ export function StoreHome() {
         </div>
       </section>
 
-      {store.categories.length > 1 ? (
+    ),
+    categories: store.categories.length > (cafe ? 0 : 1) ? (
         <section className="mx-auto mt-14 max-w-6xl px-4 md:px-6">
           <h2 className="font-display text-2xl text-si md:text-4xl">Browse the menu</h2>
-          <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5">
+          <div className={`mt-6 grid grid-cols-2 gap-3 md:gap-5 ${cafe ? "md:grid-cols-5" : "md:grid-cols-4"}`}>
             {store.categories.map((c) => (
               <Link key={c.id} href={`${base}/menu#${c.id}`} className="group relative aspect-[4/3] overflow-hidden rounded-3xl bg-si">
                 <Thumb src={c.items.find((i) => i.imageUrl)?.imageUrl} name={c.name} className="h-full w-full opacity-80 transition duration-300 group-hover:scale-105" />
@@ -119,9 +138,8 @@ export function StoreHome() {
             ))}
           </div>
         </section>
-      ) : null}
-
-      {store.featured.length ? (
+      ) : null,
+    featured: store.featured.length ? (
         <section className="mx-auto mt-16 max-w-6xl px-4 md:px-6">
           <div className="flex items-end justify-between">
             <h2 className="font-display text-2xl text-si md:text-4xl">Featured favourites</h2>
@@ -135,30 +153,35 @@ export function StoreHome() {
             ))}
           </div>
         </section>
-      ) : null}
-
-      {store.events ? (
+      ) : null,
+    events: store.events ? (
         <section className="mx-auto mt-16 max-w-6xl px-4 md:px-6">
-          <div className="flex flex-col items-start justify-between gap-5 rounded-[2rem] bg-sp p-8 text-white md:flex-row md:items-center md:p-12">
+          <div className={`flex flex-col items-start justify-between gap-5 p-8 text-white md:flex-row md:items-center md:p-12 ${cafe ? "rounded-lg bg-si" : "rounded-[2rem] bg-sp"}`}>
             <div>
               <h2 className="font-display text-3xl md:text-5xl">Planning an event?</h2>
               <p className="mt-3 max-w-lg text-white/85">We bring the baristas and the coffee station to your venue. Pick a package, a day and a time.</p>
             </div>
             <Link href={`${base}/events`} className="rounded-full bg-white px-8 py-4 text-sm font-semibold text-si transition hover:bg-si hover:text-white">
-              Book an event
+              {eventLabel || "Book an event"}
             </Link>
           </div>
         </section>
-      ) : null}
-
+      ) : null,
+    about: (
       <section id="about" className="mx-auto mt-16 max-w-6xl scroll-mt-20 px-4 md:px-6">
-        <div className="rounded-[2rem] border border-si/10 bg-si/[0.03] p-7 md:p-12">
+        <div className={cafe ? "border-t border-si/20 pt-10 md:grid md:grid-cols-2" : "rounded-[2rem] border border-si/10 bg-si/[0.03] p-7 md:p-12"}>
           <h2 className="font-display text-2xl text-si md:text-4xl">About {store.name}</h2>
           <p className="mt-4 max-w-2xl leading-relaxed text-si/70">{store.about ?? store.theme.tagline ?? "Made fresh, every order."}</p>
         </div>
       </section>
+    ),
+  };
+  return (
+    <main className={cafe ? "cafe-home" : undefined}>
+      {banner}
+      {sections.map((key) => <Fragment key={key}>{blocks[key]}</Fragment>)}
       {open ? <ItemSheet item={open} onClose={() => setOpen(null)} /> : null}
-    </>
+    </main>
   );
 }
 

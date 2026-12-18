@@ -8,9 +8,9 @@ import { type PublicStore, type StoreItem, themeStyle } from "@/lib/suite";
 import { StoreProvider, useStore } from "./cart";
 
 /** Every page of the ordering site: the restaurant's colours, header, cart and footer around the content. */
-export function StoreFrame({ store, base, children, plain = false }: { store: PublicStore; base: string; children: ReactNode; plain?: boolean }) {
+export function StoreFrame({ store, base, children, plain = false, preview = false }: { store: PublicStore; base: string; children: ReactNode; plain?: boolean; preview?: boolean }) {
   return (
-    <StoreProvider store={store} base={base}>
+    <StoreProvider store={store} base={base} preview={preview}>
       <div style={themeStyle({ ...store.theme, background: "#ffffff" })} className="store-modern flex min-h-dvh flex-col bg-sb text-st">
         <Header />
         <div className="flex-1">{children}</div>
@@ -32,7 +32,7 @@ function Header() {
     { href: `${base}/menu`, label: "Menu" },
     { href: `${base}/menu`, label: "Order Online" },
     ...(store.events ? [{ href: `${base}/events`, label: "Events" }] : []),
-    { href: `${home}#about`, label: "About" },
+    ...(store.homepage.sections.includes("about") ? [{ href: `${home}#about`, label: "About" }] : []),
     { href: `${home}#contact`, label: "Contact" },
   ];
   return (

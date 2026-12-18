@@ -9,7 +9,7 @@ import { KdsService } from "./kds.service";
 import { PosService } from "./pos.service";
 import { RateLimiter } from "./rate-limit";
 import { RealtimeHub } from "./realtime";
-import { StoreService, toTracked } from "./store.service";
+import { homepageSchema, StoreService, toTracked } from "./store.service";
 import { SuiteOrderService } from "./suite-order.service";
 import { SuiteService } from "./suite.service";
 import { SUITE_MODULES, SWATCHES, type SuiteRepository } from "./types";
@@ -85,7 +85,19 @@ export class SuiteController {
 @Controller("merchant/admin/tenants")
 @UseGuards(AuthGuard)
 export class SuiteAdminController {
-  constructor(@Inject(SuiteService) private readonly suite: SuiteService) {}
+  constructor(@Inject(SuiteService) private readonly suite: SuiteService, @Inject(StoreService) private readonly stores: StoreService) {}
+
+  @Get(":id/homepage")
+  homepage(@CurrentUser() user: AuthUser, @Param("id") id: string) {
+    if (!user.platformAdmin) throw new ForbiddenException("platform admins only");
+    return this.stores.editHomepage(id);
+  }
+
+  @Patch(":id/homepage")
+  publish(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
+    if (!user.platformAdmin) throw new ForbiddenException("platform admins only");
+    return this.stores.publishHomepage(id, parse(homepageSchema, body));
+  }
 
   @Get(":id/suite")
   async get(@CurrentUser() user: AuthUser, @Param("id") id: string) {
