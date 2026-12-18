@@ -26,6 +26,12 @@ export const SWATCHES: Array<{ id: string; name: string; primary: string; accent
 ];
 
 /** The restaurant's colours as CSS variables, for any element that wraps themed content. Safe on the server and in the browser. */
+/**
+ * The staff apps (POS, KDS, inventory, the apps launcher) wear ordr's own look, like the WhatsApp
+ * dashboard: graphite, cool greys and the ordr green. A restaurant's colours stay on its customer pages.
+ */
+export const ORDR_STAFF_THEME = { primary: "#0a804a", accent: "#2fd383", ink: "#15181d", background: "#f6f7f9", text: "#15181d" };
+
 export function themeStyle(theme: Pick<Theme, "primary" | "accent" | "ink" | "background" | "text">): CSSProperties {
   // --color-brand follows too, so screens shared with the WhatsApp dashboard (the menu editor) take the restaurant's colour here.
   return { "--suite-primary": theme.primary, "--suite-accent": theme.accent, "--suite-ink": theme.ink, "--suite-bg": theme.background, "--suite-text": theme.text, "--color-brand": theme.primary, "--color-brand-dark": theme.primary } as CSSProperties;

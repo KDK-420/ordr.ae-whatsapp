@@ -105,14 +105,14 @@ export function SuiteSettings() {
         </Card>
 
         <Card className="p-5">
-          <h2 className="text-sm font-semibold">Look</h2>
+          <h2 className="text-sm font-semibold">Store colours</h2>
           <div className="mt-3 flex items-center gap-3">
             {[suite.theme.primary, suite.theme.accent, suite.theme.ink, suite.theme.background].map((c, i) => (
               <span key={i} className="h-9 w-9 rounded-full border border-si/15" style={{ background: c }} title={c} />
             ))}
             <span className="text-sm font-medium">{swatch?.name ?? "Custom colours"}</span>
           </div>
-          <p className="mt-3 text-xs text-si/55">The same colours paint your ordering site and these apps.</p>
+          <p className="mt-3 text-xs text-si/55">These colours paint your ordering site. The staff apps use the ordr.ae look.</p>
         </Card>
 
         <Card className="p-5">

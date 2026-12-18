@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { logout } from "@/lib/api";
-import { getSuite, type Branch, type SuiteModule, type SuiteView, type Theme, themeStyle } from "@/lib/suite";
+import { getSuite, type Branch, ORDR_STAFF_THEME, type SuiteModule, type SuiteView, type Theme, themeStyle } from "@/lib/suite";
 import { Icon, type IconName } from "./icons";
 
 interface SuiteContextValue {
@@ -64,6 +64,17 @@ export function SuiteProvider({ base, hostSlug, children }: { base: string; host
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load the restaurant");
     }
+  }, []);
+
+  // The staff apps have one light look (the kitchen screen is dark by design). On a shop's own address /admin/* also matches
+  // the dashboard's pre-paint script, which may have switched the page to the dashboard's dark theme: undo that here.
+  useEffect(() => {
+    const root = document.documentElement;
+    const wasDark = root.classList.contains("dark");
+    root.classList.remove("dark");
+    return () => {
+      if (wasDark) root.classList.add("dark");
+    };
   }, []);
 
   useEffect(() => {
@@ -156,7 +167,7 @@ export function SuiteProvider({ base, hostSlug, children }: { base: string; host
 
   return (
     <SuiteContext.Provider value={value}>
-      <div style={themeStyle(suite.theme)} className="min-h-dvh bg-sb text-st">
+      <div style={themeStyle(ORDR_STAFF_THEME)} className="staff-app min-h-dvh bg-sb text-st">
         {children}
       </div>
     </SuiteContext.Provider>
@@ -231,29 +242,32 @@ export function AppFrame({ nav, module, title, actions, children, fill = false }
   const allowed = !module || has(module);
   return (
     <div className={`flex ${fill ? "h-dvh overflow-hidden" : "min-h-dvh"}`}>
-      <aside className="hidden w-56 shrink-0 flex-col bg-si text-white/80 md:flex">
-        <Link href={base || "/"} className="flex items-center gap-3 px-5 py-5">
-          <Logo theme={suite.theme} name={suite.tenant.name} />
-          <span className="font-display text-[15px] font-semibold leading-tight text-white">{suite.tenant.name}</span>
+      <aside className={`sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-e border-si/10 bg-white text-si md:flex`}>
+        <Link href={base || "/"} className="mx-3 mb-4 mt-4 flex items-center gap-3 rounded-xl border border-si/10 bg-sb px-3 py-2.5 hover:border-si/20">
+          <Logo theme={suite.theme} name={suite.tenant.name} size={32} />
+          <span className="min-w-0">
+            <span className="block truncate font-display text-sm font-bold leading-tight">{suite.tenant.name}</span>
+            <span className="block text-xs text-si/50">ordr<span className="text-sp">.ae</span></span>
+          </span>
         </Link>
-        <nav className="flex-1 space-y-1 px-3">
+        <nav className="flex-1 space-y-0.5 overflow-y-auto px-3">
           {items.map((n) => (
             <Link
               key={n.href}
               href={`${base}${n.href}`}
               aria-current={isActive(n) ? "page" : undefined}
-              className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${isActive(n) ? "bg-sp text-white shadow-sm" : "hover:bg-white/10 hover:text-white"}`}
+              className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition ${isActive(n) ? "bg-sp/10 font-semibold text-sp" : "text-si/70 hover:bg-si/5 hover:text-si"}`}
             >
-              <Icon name={n.icon} size={19} />
+              <Icon name={n.icon} size={18} className={isActive(n) ? "text-sp" : "text-si/45"} />
               {n.label}
             </Link>
           ))}
         </nav>
-        <div className="space-y-1 border-t border-white/10 p-3 text-sm">
-          <Link href={base || "/"} className="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-white/10 hover:text-white">
+        <div className="space-y-0.5 border-t border-si/10 p-3 text-sm text-si/70">
+          <Link href={base || "/"} className="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-si/5 hover:text-si">
             <Icon name="apps" size={18} /> All apps
           </Link>
-          <button onClick={() => void logout().finally(() => window.location.assign(base === "/admin" ? "/admin/login" : "/login"))} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-white/10 hover:text-white">
+          <button onClick={() => void logout().finally(() => window.location.assign(base === "/admin" ? "/admin/login" : "/login"))} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-start hover:bg-red-50 hover:text-red-600">
             <Icon name="logout" size={18} /> Sign out
           </button>
         </div>
@@ -310,14 +324,14 @@ export function AppFrame({ nav, module, title, actions, children, fill = false }
       {menu ? (
         <div className="fixed inset-0 z-50 md:hidden">
           <button className="absolute inset-0 bg-black/40" aria-label="Close menu" onClick={() => setMenu(false)} />
-          <div className="absolute inset-y-0 left-0 flex w-64 flex-col bg-si p-3 text-white/85">
-            <div className="flex items-center gap-3 px-2 py-3">
-              <Logo theme={suite.theme} name={suite.tenant.name} />
-              <span className="font-display font-semibold text-white">{suite.tenant.name}</span>
+          <div className="absolute inset-y-0 left-0 flex w-64 flex-col bg-white p-3 text-si shadow-2xl">
+            <div className="mb-2 flex items-center gap-3 rounded-xl border border-si/10 bg-sb px-3 py-2.5">
+              <Logo theme={suite.theme} name={suite.tenant.name} size={32} />
+              <span className="truncate font-display text-sm font-bold">{suite.tenant.name}</span>
             </div>
             <nav className="mt-2 flex-1 space-y-1">
               {items.map((n) => (
-                <Link key={n.href} href={`${base}${n.href}`} onClick={() => setMenu(false)} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium ${isActive(n) ? "bg-sp text-white" : ""}`}>
+                <Link key={n.href} href={`${base}${n.href}`} onClick={() => setMenu(false)} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${isActive(n) ? "bg-sp/10 font-semibold text-sp" : "text-si/70"}`}>
                   <Icon name={n.icon} size={19} />
                   {n.label}
                 </Link>

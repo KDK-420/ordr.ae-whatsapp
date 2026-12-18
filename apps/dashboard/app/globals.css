@@ -36,6 +36,12 @@
   font-weight: 700;
 }
 
+/* The staff apps (POS, KDS, inventory): the same faces, with the display face for names and headings. */
+.staff-app :is(h1, h2, h3, .font-display) {
+  font-family: var(--font-heading);
+  letter-spacing: -0.015em;
+}
+
 html,
 body {
   height: 100%;
