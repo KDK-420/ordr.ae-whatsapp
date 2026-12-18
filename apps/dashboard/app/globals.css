@@ -232,8 +232,16 @@ html.dark ::placeholder {
 .store-modern .cafe-home {
   background: #faf6ef;
   color: var(--suite-ink);
-  padding-bottom: 4rem;
   overflow-wrap: anywhere;
+}
+.cafe-banner {
+  background: linear-gradient(115deg, #160f0c 0%, #322017 54%, #533624 100%);
+}
+.cafe-home > section:last-of-type:not(.order-steps, .cafe-banner) {
+  padding-bottom: 4rem;
+}
+.store-modern:has(.cafe-home) > footer {
+  margin-top: 0;
 }
 .store-modern .cafe-home h2.font-display {
   font-family: Georgia, serif;

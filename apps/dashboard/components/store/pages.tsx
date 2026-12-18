@@ -24,17 +24,32 @@ export function StoreHome() {
   const cafe = template === "cafe";
   const cover = store.heroImageUrl ?? store.theme.coverImageUrl ?? (store.slug === "razat-cafe" ? "/art/razat/hot-coffee/latte.jpg" : hero);
   const banner = cafe ? (
-    <section className="mx-auto grid max-w-6xl items-center gap-7 px-5 pt-7 md:grid-cols-2 md:gap-14 md:px-6 md:pt-14">
-      <div className="min-w-0">
-        <p className="mb-4 text-xs font-semibold uppercase tracking-[.22em] text-si/70">{store.name}</p>
-        <h1 dir="auto" className="text-balance font-serif text-5xl leading-[1.02] tracking-tight md:text-6xl lg:text-7xl">{store.headline || "Coffee, made to order."}</h1>
-        <p dir="auto" className="mt-5 max-w-md text-sm leading-7 text-si/80">{store.theme.tagline || "Browse the menu and choose your favourites, one cup at a time."}</p>
-        <div className="mt-7 flex flex-wrap items-center gap-6 text-sm font-medium">
-          <Link href={`${base}/menu`} className="inline-flex items-center gap-3 rounded-sm bg-si px-6 py-4 text-white transition hover:bg-sp active:scale-[.98]">{menuLabel || "Shop the menu"} <Icon name="right" size={16} /></Link>
-          {store.events && <Link href={`${base}/events`} className="border-b border-current py-1 transition hover:text-sp">{eventLabel || "Explore events"}</Link>}
+    <section className="cafe-banner text-white">
+      <div className={`mx-auto grid max-w-6xl items-center gap-7 px-5 py-9 md:gap-14 md:px-6 md:py-14 ${cover ? "md:grid-cols-2" : ""}`}>
+        <div className="min-w-0">
+          <p className="mb-4 text-xs font-semibold uppercase tracking-[.22em]">{store.name}</p>
+          <h1 dir="auto" className="text-balance font-serif text-5xl leading-[1.02] tracking-tight md:text-6xl lg:text-7xl">
+            {store.headline || "Coffee, made to order."}
+          </h1>
+          <p dir="auto" className="mt-5 max-w-md text-sm leading-7">
+            {store.theme.tagline || "Browse the menu and choose your favourites, one cup at a time."}
+          </p>
+          <div className="mt-7 flex flex-wrap items-center gap-6 text-sm font-medium">
+            <Link
+              href={`${base}/menu`}
+              className="inline-flex items-center gap-3 rounded-sm border border-white/80 bg-white/10 px-6 py-4 transition hover:bg-white/20 active:scale-[.98]"
+            >
+              {menuLabel || "Shop the menu"} <Icon name="right" size={16} />
+            </Link>
+            {store.events && (
+              <Link href={`${base}/events`} className="border-b border-white/50 py-1 transition hover:border-white">
+                {eventLabel || "Explore events"}
+              </Link>
+            )}
+          </div>
         </div>
+        {cover && <img src={cover} alt="" className="aspect-[4/3] w-full rounded-t-[48%] object-cover md:aspect-square" />}
       </div>
-      {cover && <img src={cover} alt="" className="aspect-[4/3] w-full rounded-t-[48%] object-cover md:aspect-square" />}
     </section>
   ) : (
       <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-12 pt-8 md:grid-cols-[1.05fr_1fr] md:px-6 md:pb-20 md:pt-14">
@@ -104,7 +119,7 @@ export function StoreHome() {
   );
   const blocks = {
     steps: (
-      <section className="bg-si py-14 text-white md:py-20">
+      <section className="order-steps bg-si py-14 text-white md:py-20">
         <div className="mx-auto max-w-6xl px-4 md:px-6">
           <h2 className="font-display text-3xl md:text-5xl">
             Order in <span className="text-sa">three steps</span>
