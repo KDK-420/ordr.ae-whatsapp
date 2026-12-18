@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
-import { listConversations, logout, me, type Me } from "@/lib/api";
+import { BRANDING_CHANGED, listConversations, logout, me, type Me } from "@/lib/api";
 import { tenantLogo } from "@/lib/brand";
 import { useI18n } from "@/lib/i18n";
 import { orderWords } from "@/lib/vertical";
@@ -33,18 +33,24 @@ const NAV: Array<{ href: string; label: string; module?: string; admin?: boolean
 /** Pages that size themselves to the screen (a chat app), instead of scrolling as a document. */
 const FILL_PAGES = ["/inbox"];
 
-/** App chrome: navigation, tenant name, signed-in user, sign out. */
+/** App chrome: a sidebar (a drawer on phones) with the business, the pages, language, theme and sign out. */
 export function Shell({ children }: { children: ReactNode }) {
   const { lang, setLang, theme, setTheme, t } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
   const [session, setSession] = useState<Me | null>(null);
   const [waiting, setWaiting] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
-    me()
-      .then(setSession)
-      .catch(() => undefined);
+    const load = () =>
+      me()
+        .then(setSession)
+        .catch(() => undefined);
+    void load();
+    // Settings › Branding announces a new logo or text, so the sidebar changes without a reload.
+    window.addEventListener(BRANDING_CHANGED, load);
+    return () => window.removeEventListener(BRANDING_CHANGED, load);
   }, []);
 
   // Customers waiting for a person (open requests, or threads someone took over): the badge next to Inbox on every page.
@@ -68,18 +74,16 @@ export function Shell({ children }: { children: ReactNode }) {
   const hasSuite = session?.tenant?.suite?.some((m) => m !== "whatsapp") ?? false;
   const crew = session?.user.role === "crew";
   const items = NAV.filter((item) => crew ? !!item.crew : !item.crew).filter((item) => (!item.module || session?.tenant?.modules.includes(item.module)) && (!item.admin || session?.user.platformAdmin) && (!item.suite || hasSuite) && (!item.shop || (hasSuite && session?.tenant?.blueprintId === "events")) && (!item.owner || session?.user.role === "owner" || session?.user.platformAdmin));
+  const linkClass = (active: boolean) =>
+    `group flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition ${active ? "bg-brand/10 font-semibold text-brand" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`;
   const links = items.map((item) => {
     const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
     return (
-      <Link
-        key={item.href}
-        href={item.href}
-        aria-current={active ? "page" : undefined}
-        className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 ${active ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}
-      >
-        {t(item.href === "/orders" ? orderWords(session?.tenant?.blueprintId).title : item.label)}
+      <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} onClick={() => setMenuOpen(false)} className={linkClass(active)}>
+        <NavIcon href={item.href} active={active} />
+        <span className="min-w-0 flex-1 truncate">{t(item.href === "/orders" ? orderWords(session?.tenant?.blueprintId).title : item.label)}</span>
         {item.href === "/inbox" && waiting > 0 ? (
-          <span className={`ms-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${active ? "bg-amber-400 text-slate-900" : "bg-amber-100 text-amber-800"}`} title={t("{n} waiting for a person", { n: waiting })}>
+          <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#3b2600]" title={t("{n} waiting for a person", { n: waiting })}>
             {waiting}
           </span>
         ) : null}
@@ -87,61 +91,146 @@ export function Shell({ children }: { children: ReactNode }) {
     );
   });
 
+  // The owner's choice in Settings › Branding; until they choose, a logo bundled with the app for that business, if any.
+  const brand = session?.tenant?.branding;
+  const tenantLogoUrl = session?.tenant ? brand?.logoUrl ?? (brand?.chosen ? null : tenantLogo(session.tenant.slug)) : null;
+  const brandText = brand?.text || session?.tenant?.name || "";
+  const tenantCard = session?.tenant ? (
+    <div className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+      {tenantLogoUrl ? (
+        <img src={tenantLogoUrl} alt="" width={32} height={32} className="h-8 w-8 shrink-0 rounded-lg bg-white object-contain" />
+      ) : (
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand/15 text-sm font-bold text-brand">{brandText.slice(0, 1).toUpperCase()}</span>
+      )}
+      <div className="min-w-0">
+        <div className="truncate text-sm font-semibold text-slate-900">{brandText}</div>
+        <div className="truncate text-xs text-slate-500" dir="ltr">{session.user.email}</div>
+      </div>
+    </div>
+  ) : session ? (
+    <div className="truncate px-1 text-xs text-slate-500" dir="ltr">{session.user.email}</div>
+  ) : null;
+
+  const controls = (
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        onClick={() => setLang(lang === "ar" ? "en" : "ar")}
+        title={t("Switch language")}
+        aria-label={t("Switch language")}
+        className="flex-1 whitespace-nowrap rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900"
+      >
+        {lang === "ar" ? "English" : "العربية"}
+      </button>
+      <button
+        type="button"
+        onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+        title={theme === "dark" ? t("Switch to light theme") : t("Switch to dark theme")}
+        aria-label={theme === "dark" ? t("Switch to light theme") : t("Switch to dark theme")}
+        className="grid h-[30px] w-9 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900"
+      >
+        {theme === "dark" ? (
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+          </svg>
+        ) : (
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+          </svg>
+        )}
+      </button>
+      <button
+        type="button"
+        onClick={onLogout}
+        title={t("Sign out")}
+        aria-label={t("Sign out")}
+        className="grid h-[30px] w-9 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:border-red-300 hover:text-red-600"
+      >
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="rtl:-scale-x-100">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
+        </svg>
+      </button>
+    </div>
+  );
+
+  const logo = (
+    <Link href="/orders" className="font-heading text-xl font-extrabold tracking-tight text-slate-900">
+      ordr<span className="text-brand">.ae</span>
+    </Link>
+  );
+
   const fill = FILL_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   return (
-    <div className={fill ? "flex h-dvh flex-col overflow-hidden" : "flex min-h-screen flex-col"}>
-      <header className="shrink-0 border-b border-slate-200 bg-white print:hidden">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5 md:py-3">
-          <div className="flex min-w-0 items-center gap-6">
-            <Link href="/orders" className="text-lg font-semibold tracking-tight">
-              ordr<span className="text-brand">.ae</span>
-            </Link>
-            <nav className="hidden gap-1 text-sm md:flex">{links}</nav>
+    <div className={`app-shell flex bg-slate-50 ${fill ? "h-dvh overflow-hidden" : "min-h-screen"}`}>
+      {/* Wide screens: a fixed sidebar with the business, the pages and the account controls. */}
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-e border-slate-200 bg-[var(--sidebar)] print:hidden md:flex">
+        <div className="px-5 pb-4 pt-5">{logo}</div>
+        <div className="px-3">{tenantCard}</div>
+        <nav aria-label={t("Menu")} className="mt-4 flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">{links}</nav>
+        <div className="border-t border-slate-200 p-3">{controls}</div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Phones: a slim bar; the menu opens as a drawer. */}
+        <header className="sticky top-0 z-30 flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-[var(--sidebar)] px-4 py-2.5 print:hidden md:hidden">
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-label={t("Menu")}
+            aria-expanded={menuOpen}
+            className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-700"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+          {logo}
+          {tenantLogoUrl ? <img src={tenantLogoUrl} alt="" width={32} height={32} className="h-8 w-8 rounded-lg bg-white object-contain" /> : <span className="w-9" />}
+        </header>
+        {menuOpen ? (
+          <div className="fixed inset-0 z-40 bg-slate-950/40 md:hidden" onClick={() => setMenuOpen(false)}>
+            <aside className="flex h-full w-72 max-w-[85vw] flex-col bg-[var(--sidebar)] shadow-2xl" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center justify-between px-5 pb-4 pt-5">
+                {logo}
+                <button type="button" onClick={() => setMenuOpen(false)} aria-label={t("Close")} className="rounded-lg px-2 py-1 text-slate-500 hover:bg-slate-100">
+                  ✕
+                </button>
+              </div>
+              <div className="px-3">{tenantCard}</div>
+              <nav aria-label={t("Menu")} className="mt-4 flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">{links}</nav>
+              <div className="border-t border-slate-200 p-3">{controls}</div>
+            </aside>
           </div>
-          <div className="flex items-center gap-2 text-sm md:gap-3">
-            {session?.tenant ? (
-              <span className="hidden min-w-0 items-center gap-2 text-slate-600 lg:inline-flex">
-                {tenantLogo(session.tenant.slug) ? <img src={tenantLogo(session.tenant.slug)!} alt="" width={28} height={28} className="h-7 w-7 rounded-full" /> : null}
-                <span className="max-w-40 truncate">{session.tenant.name}</span>
-              </span>
-            ) : null}
-            {session ? <span className="hidden text-slate-400 2xl:inline">{session.user.email}</span> : null}
-            <button
-              type="button"
-              onClick={() => setLang(lang === "ar" ? "en" : "ar")}
-              title={t("Switch language")}
-              aria-label={t("Switch language")}
-              className="whitespace-nowrap rounded-md border border-slate-300 px-2.5 py-1 text-xs hover:border-slate-400 md:py-1.5 md:text-sm"
-            >
-              {lang === "ar" ? "English" : "العربية"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              title={theme === "dark" ? t("Switch to light theme") : t("Switch to dark theme")}
-              aria-label={theme === "dark" ? t("Switch to light theme") : t("Switch to dark theme")}
-              className="rounded-md border border-slate-300 px-2.5 py-1 text-xs hover:border-slate-400 md:py-1.5 md:text-sm"
-            >
-              {theme === "dark" ? (
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                  <circle cx="12" cy="12" r="4" />
-                  <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
-                </svg>
-              )}
-            </button>
-            <button type="button" onClick={onLogout} className="whitespace-nowrap rounded-md border border-slate-300 px-3 py-1 text-xs hover:border-slate-400 md:py-1.5 md:text-sm">
-              {t("Sign out")}
-            </button>
-          </div>
-        </div>
-        {/* Phones: the same links on their own row, scrolling sideways inside the row so the page never gets wider than the screen. */}
-        <nav className="flex gap-1 overflow-x-auto px-3 pb-2 text-sm [scrollbar-width:none] md:hidden [&::-webkit-scrollbar]:hidden">{links}</nav>
-      </header>
-      <main className={fill ? "mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col md:px-4 md:py-6" : "mx-auto w-full max-w-7xl flex-1 px-4 py-6"}>{children}</main>
+        ) : null}
+        <main className={fill ? "mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col md:px-6 md:py-6" : "mx-auto w-full max-w-7xl flex-1 px-4 py-6 md:px-8 md:py-8"}>{children}</main>
+      </div>
     </div>
+  );
+}
+
+const ICONS: Record<string, string> = {
+  "/roster": "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 16l2 2 4-4",
+  "/r": "M4 3h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 13h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1zM4 13h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z",
+  "/home": "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
+  "/orders": "M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M12 11h4M12 16h4M8 11h.01M8 16h.01",
+  "/shop-orders": "M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0",
+  "/calendar": "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
+  "/classes": "M22 10 12 5 2 10l10 5 10-5zM6 12v5c3 3 9 3 12 0v-5",
+  "/team": "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
+  "/properties": "M6 2h12a2 2 0 0 1 2 2v18H4V4a2 2 0 0 1 2-2zM9 22v-4h6v4M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01",
+  "/inbox": "M7.9 20A9 9 0 1 0 4 16.1L2 22z",
+  "/catalog": "M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.3 7 12 12l8.7-5M12 22V12",
+  "/financials": "M3 3v18h18M19 9l-5 5-4-4-3 3",
+  "/settings": "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",
+  "/demo": "M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zM10 8l6 4-6 4z",
+  "/admin": "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z",
+};
+
+function NavIcon({ href, active }: { href: string; active: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth={active ? 2.2 : 1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`shrink-0 ${active ? "text-brand" : "text-slate-400 group-hover:text-slate-600"}`}>
+      <path d={ICONS[href] ?? ICONS["/orders"]} />
+    </svg>
   );
 }

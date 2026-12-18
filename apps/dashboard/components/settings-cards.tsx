@@ -12,6 +12,7 @@ function sections(tenant: Me["tenant"]): Array<{ href: string; title: string; bo
   const team = teamWords(tenant?.blueprintId);
   return [
     { href: "/settings/conversation", title: "Conversation", body: "Natural chat with Claude or guided menus, and the facts the bot may share with customers." },
+    { href: "/settings/branding", title: "Branding", body: "Upload your logo, or show your business name as text. It appears in this dashboard, on your store and on the staff sign-in page." },
     { href: "/settings/website", title: "Website", body: "Your public page: publish it, set the headline, the description and the main photo." },
     { href: "/settings/tables", title: "Table QR codes", body: "Print a code for each table. Guests scan it, order from the menu, and the order comes to their table.", suite: "storefront" },
     { href: "/settings/templates", title: "WhatsApp templates", body: "Approved templates let the bot update customers after their 24 hour window closes." },

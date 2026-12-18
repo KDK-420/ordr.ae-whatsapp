@@ -10,6 +10,7 @@ import type { AppConfig } from "../config";
 import type { BlueprintRegistry, TenantRepository } from "../ports";
 import { businessProfile } from "../tenant-profile";
 import { siteSettings } from "../site/site.service";
+import { brandingPatch, brandingSettings, MAX_BRAND_TEXT } from "../tenant-branding";
 import { TOKENS } from "../tokens";
 import { phoneInput } from "../phone-input";
 
@@ -35,6 +36,14 @@ const PatchSchema = z.object({
       headline: optionalText(120),
       about: optionalText(1200),
       heroImageUrl: z.union([z.string().trim().url().max(500), z.literal("")]).optional(),
+    })
+    .optional(),
+  /** The business's own logo, or a text (its name when empty) shown in its place. The logo is an uploaded image's URL or a path on this site. */
+  branding: z
+    .object({
+      mode: z.enum(["logo", "text"]),
+      logoUrl: z.union([z.string().trim().max(500).regex(/^(https?:\/\/|\/)\S+$/, "must be an image URL"), z.literal("")]).optional(),
+      text: optionalText(MAX_BRAND_TEXT),
     })
     .optional(),
   /** Staff WhatsApp numbers (E.164 digits, "+" and spaces tolerated) alerted when the bot hands a thread over. An empty list clears them. */
@@ -76,6 +85,14 @@ export class MerchantSettingsController {
     if (parsed.data.profile) patch.profile = businessProfile({ profile: parsed.data.profile });
     if (parsed.data.site) patch.site = siteSettings({ site: parsed.data.site });
     if (parsed.data.handoffNumbers) patch.handoffNumbers = handoffNumbers({ handoffNumbers: parsed.data.handoffNumbers });
+    if (parsed.data.branding) {
+      const current = await this.tenants.findById(user.tenantId);
+      if (!current) throw new NotFoundException("tenant not found");
+      const before = brandingSettings(current.settings);
+      const next = { mode: parsed.data.branding.mode, logoUrl: parsed.data.branding.logoUrl ?? before.logoUrl, text: parsed.data.branding.text ?? before.text };
+      if (next.mode === "logo" && !next.logoUrl) throw new BadRequestException("branding.logoUrl: upload a logo first");
+      Object.assign(patch, brandingPatch(current.settings, next));
+    }
     if (parsed.data.dailySummary) {
       // Keeps the day it was last sent, so changing the time does not send today's a second time.
       const current = await this.tenants.findById(user.tenantId);
@@ -99,6 +116,7 @@ export class MerchantSettingsController {
       site: siteSettings(tenant.settings),
       siteUrl: `https://${tenant.slug}.${this.config.SITE_BASE_DOMAIN}`,
       handoffNumbers: handoffNumbers(tenant.settings),
+      branding: brandingSettings(tenant.settings),
       dailySummary: (({ enabled, time, numbers }) => ({ enabled, time, numbers }))(dailySummarySettings(tenant.settings)),
       /** Natural style needs the model; without the key it silently runs guided. */
       assistantAvailable: this.assistant.conversational,

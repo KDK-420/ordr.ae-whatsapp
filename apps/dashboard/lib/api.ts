@@ -57,8 +57,27 @@ export interface OrderList {
 
 export interface Me {
   user: { id: string; email: string; name: string; role: string; tenantId: string; platformAdmin: boolean };
-  tenant: { id: string; name: string; slug: string; blueprintId: string; defaultLanguage: string; timezone: string; modules: string[]; suite?: string[] } | null;
+  tenant: { id: string; name: string; slug: string; blueprintId: string; defaultLanguage: string; timezone: string; modules: string[]; suite?: string[]; branding?: BrandingView } | null;
 }
+
+/** How the business shows itself in the dashboard: a logo to draw (null in text mode) and the text to write. */
+export interface BrandingView {
+  mode: "logo" | "text";
+  logoUrl: string | null;
+  text: string;
+  /** False until the owner picks in Settings › Branding. */
+  chosen: boolean;
+}
+
+/** The stored choice: `logoUrl` remembers the last upload, so switching to text and back needs no new upload. */
+export interface BrandingSettings {
+  mode: "logo" | "text";
+  logoUrl: string;
+  text: string;
+}
+
+/** Sent after branding is saved, so the sidebar shows the new logo without a reload. */
+export const BRANDING_CHANGED = "ordr:branding";
 
 export class ApiError extends Error {
   constructor(
@@ -308,6 +327,7 @@ export interface SiteSettings {
   heroImageUrl?: string;
 }
 export interface ConversationSettings {
+  branding: BrandingSettings;
   conversationStyle: "guided" | "natural";
   defaultStyle: "guided" | "natural";
   facts: string[];
@@ -327,7 +347,7 @@ export interface DailySummarySettings {
   numbers: string[];
 }
 export const getConversationSettings = () => call<ConversationSettings>("/merchant/settings");
-export const updateConversationSettings = (patch: { conversationStyle?: "guided" | "natural"; facts?: string[]; profile?: BusinessProfile; handoffNumbers?: string[]; site?: SiteSettings; dailySummary?: DailySummarySettings }) =>
+export const updateConversationSettings = (patch: { conversationStyle?: "guided" | "natural"; facts?: string[]; profile?: BusinessProfile; handoffNumbers?: string[]; site?: SiteSettings; dailySummary?: DailySummarySettings; branding?: Partial<BrandingSettings> & Pick<BrandingSettings, "mode"> }) =>
   call<ConversationSettings>("/merchant/settings", { method: "PATCH", body: JSON.stringify(patch) });
 
 export interface PooledNumber {

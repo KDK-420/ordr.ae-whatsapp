@@ -202,6 +202,30 @@ describe("money records and financial reports", () => {
     expect(all.tenants[0]).toMatchObject({ slug: "demo-academy", blueprintId: "academy", currency: "AED", totals: { salesMinor: 20000, collectedMinor: 20000, unpaidMinor: 0 } });
   });
 
+  it("lets the owner brand the dashboard and store with an uploaded logo or a text", async () => {
+    const patch = (body: unknown) => request(server()).patch("/merchant/settings").set(auth).send(body as object);
+    const brand = async () => (await get("/merchant/me").expect(200)).body.tenant.branding;
+    expect((await get("/merchant/settings").expect(200)).body.branding).toEqual({ mode: "text", logoUrl: "", text: "" });
+    expect((await brand()).logoUrl).toBeNull();
+
+    // A logo needs an image first; then it shows everywhere, and the store theme carries it.
+    await patch({ branding: { mode: "logo" } }).expect(400);
+    const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    const { url } = (await post("/merchant/media", { dataUrl: png }).expect(201)).body as { url: string };
+    await patch({ branding: { mode: "logo", logoUrl: "javascript:alert(1)" } }).expect(400);
+    await patch({ branding: { mode: "logo", logoUrl: url } }).expect(200);
+    expect(await brand()).toMatchObject({ mode: "logo", logoUrl: url });
+    expect((await tenants.findById(TENANT))!.settings.theme).toMatchObject({ logoUrl: url });
+
+    // Text instead: no logo is drawn, the text is shown, and the upload is remembered for later.
+    const saved = (await patch({ branding: { mode: "text", text: "  Fencing Club  " } }).expect(200)).body;
+    expect(saved.branding).toEqual({ mode: "text", logoUrl: url, text: "Fencing Club" });
+    expect(await brand()).toEqual({ mode: "text", logoUrl: null, text: "Fencing Club", chosen: true });
+    expect(((await tenants.findById(TENANT))!.settings.theme as Record<string, unknown>).logoUrl).toBeUndefined();
+    await patch({ branding: { mode: "logo" } }).expect(200);
+    expect((await brand()).logoUrl).toBe(url);
+  });
+
   it("sends the owner the day's numbers once, at the time they chose", async () => {
     const order = await lesson("971500000001");
     await post(`/merchant/money/orders/${order.id}/payments`, { method: "cash", amountMinor: 5000 }).expect(201);

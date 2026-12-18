@@ -559,3 +559,8 @@ gains `web` for the per-tenant virtual web channel.
 - Web chat polls only while a person has taken over; everything else is request/response.
 - The retail guided fallback is a plain handoff; the vertical is meant to run in the natural
   style.
+
+## Dashboard look and branding
+
+- The dashboard has a sidebar (a drawer on phones) and uses the ordr.ae faces: DM Sans for text, Manrope for headings. The colours are set once in `apps/dashboard/app/globals.css`: cool greys in the light theme, graphite in the dark theme, and the ordr green (bright green with dark text in the dark theme).
+- **Settings › Branding** (owners): upload a logo (JPEG or PNG, up to 5 MB) or show text instead (the business name, or a short text up to 40 characters). The logo is also the store's `theme.logoUrl`, so the public store and the staff sign-in page show it too. Choosing text removes the logo from the store; the upload is remembered, so switching back needs no new upload.

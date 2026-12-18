@@ -1,9 +1,39 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand: #16a34a;
-  --color-brand-dark: #15803d;
+  --color-brand: #0a804a;
+  --color-brand-dark: #086b3d;
   --color-ink: #0f172a;
+  --font-sans: var(--font-dmsans), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-manrope), var(--font-dmsans), ui-sans-serif, system-ui, sans-serif;
+}
+
+/*
+ * Merchant dashboard palette, light theme: cool neutral greys (less blue than Tailwind's slate) and
+ * the ordr green. The dark theme below remaps the same scale to graphite.
+ */
+:root {
+  --sidebar: #ffffff;
+  --color-slate-50: oklch(98.2% 0.003 250);
+  --color-slate-100: oklch(96.2% 0.005 250);
+  --color-slate-200: oklch(92.2% 0.007 250);
+  --color-slate-300: oklch(86.5% 0.01 250);
+  --color-slate-400: oklch(70.5% 0.014 250);
+  --color-slate-500: oklch(55.5% 0.016 250);
+  --color-slate-600: oklch(44.5% 0.016 250);
+  --color-slate-700: oklch(37% 0.015 250);
+  --color-slate-800: oklch(27.5% 0.013 250);
+  --color-slate-900: oklch(20.5% 0.011 250);
+  --color-slate-950: oklch(14.5% 0.009 250);
+}
+
+/* Headings inside the dashboard use the brand's display face, like ordr.ae. */
+.app-shell :is(h1, h2, h3) {
+  font-family: var(--font-heading);
+  letter-spacing: -0.015em;
+}
+.app-shell h1 {
+  font-weight: 700;
 }
 
 html,
@@ -75,24 +105,27 @@ html.dark {
 /*
  * Dark theme (merchant dashboard). Tailwind colours are CSS variables, so the dark theme remaps each
  * scale (light shades become dark and the reverse) and sets white, which cards and inputs use, to a
- * slate lighter than the columns and page behind them. Slate keeps its mid greys readable (text-slate-400
+ * graphite lighter than the columns and page behind them. The greys keep their mid steps readable (text-slate-400
  * to 600) and its borders visible. Every page follows without per-component dark: classes.
  * Toggle: <html class="dark">, set by the theme button in the shell. Generated from tailwindcss/theme.css.
  */
 html.dark {
   color-scheme: dark;
-  --color-white: oklch(27.9% 0.041 260.031);
-  --color-slate-50: oklch(12.9% 0.042 264.695);
-  --color-slate-100: oklch(20.8% 0.042 265.755);
-  --color-slate-200: oklch(37.2% 0.044 257.287);
-  --color-slate-300: oklch(44.6% 0.043 257.281);
-  --color-slate-400: oklch(70.4% 0.04 256.788);
-  --color-slate-500: oklch(70.4% 0.04 256.788);
-  --color-slate-600: oklch(86.9% 0.022 252.894);
-  --color-slate-700: oklch(92.9% 0.013 255.508);
-  --color-slate-800: oklch(96.8% 0.007 247.896);
-  --color-slate-900: oklch(98.4% 0.003 247.858);
-  --color-slate-950: oklch(98.4% 0.003 247.858);
+  --sidebar: oklch(18% 0.007 255);
+  --color-brand: #2fd383;
+  --color-brand-dark: #51e99e;
+  --color-white: oklch(22.5% 0.008 255);
+  --color-slate-50: oklch(14.8% 0.006 255);
+  --color-slate-100: oklch(18.6% 0.007 255);
+  --color-slate-200: oklch(29% 0.009 255);
+  --color-slate-300: oklch(36.5% 0.01 255);
+  --color-slate-400: oklch(68% 0.012 255);
+  --color-slate-500: oklch(70.5% 0.012 255);
+  --color-slate-600: oklch(84% 0.009 255);
+  --color-slate-700: oklch(91.5% 0.006 255);
+  --color-slate-800: oklch(95.5% 0.004 255);
+  --color-slate-900: oklch(98% 0.002 255);
+  --color-slate-950: oklch(98% 0.002 255);
   --color-red-50: oklch(25.8% 0.092 26.042);
   --color-red-100: oklch(39.6% 0.141 25.723);
   --color-red-200: oklch(44.4% 0.177 26.899);
@@ -160,19 +193,19 @@ html.dark {
   --color-sky-900: oklch(95.1% 0.026 236.824);
   --color-sky-950: oklch(97.7% 0.013 236.62);
 }
-/* Solid brand buttons keep white text in both themes. */
+/* Solid brand buttons: the bright ordr green with dark text in the dark theme, as on ordr.ae. */
 html.dark .bg-brand,
 html.dark .bg-brand-dark {
-  color: #fff;
+  color: #062a19;
 }
 /* Form fields: a clear edge and readable placeholder on the dark cards. */
 html.dark input,
 html.dark select,
 html.dark textarea {
-  border-color: oklch(44.6% 0.043 257.281);
+  border-color: oklch(36.5% 0.01 255);
 }
 html.dark ::placeholder {
-  color: oklch(70.4% 0.04 256.788);
+  color: oklch(68% 0.012 255);
 }
 
 /*

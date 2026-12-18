@@ -7,6 +7,7 @@ import { TOKENS } from "../tokens";
 import { AuthGuard, CrewAllowed, CurrentUser, SESSION_COOKIE } from "./auth.guard";
 import { AuthService, type AuthUser } from "./auth.service";
 import { tenantModules } from "../suite/types";
+import { brandingView } from "../tenant-branding";
 
 const LoginSchema = z.object({ email: z.string().email(), password: z.string().min(1) });
 
@@ -64,6 +65,8 @@ export class AuthController {
             modules: blueprint?.dashboardModules ?? [],
             /** Restaurant suite modules this tenant has (storefront, pos, kds, inventory, whatsapp). */
             suite: tenantModules(tenant.settings),
+            /** The logo to show (null in text mode) and the text to write next to or instead of it. */
+            branding: brandingView(tenant.settings, tenant.name),
           }
         : null,
     };

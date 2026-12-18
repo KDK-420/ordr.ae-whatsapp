@@ -131,18 +131,21 @@ export function OrdersBoard({ kind }: { kind?: "shop" } = {}) {
   return (
     <div>
       <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-xl font-semibold">{t(shop ? "Shop orders" : words.title)}</h1>
+        <h1 className="text-2xl font-bold">{t(shop ? "Shop orders" : words.title)}</h1>
         <div className="text-sm text-slate-500">
           {error ? <span className="text-red-600">{error}</span> : loaded ? t("Refreshes every {n}s", { n: POLL_MS / 1000 }) : t("Loading…")}
         </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {columns.map((col) => (
-          <section key={col.key} className="rounded-lg bg-slate-100 p-3">
-            <h2 className="mb-3 flex items-center justify-between text-sm font-semibold text-slate-700">
-              {t(col.title)}
-              <span className="rounded-full bg-white px-2 py-0.5 text-xs text-slate-500">{col.orders.length}</span>
+        {columns.map((col, idx) => (
+          <section key={col.key} className="rounded-2xl border border-slate-200/70 bg-slate-100 p-3">
+            <h2 className="mb-3 flex items-center justify-between px-1 text-sm font-semibold text-slate-700">
+              <span className="flex items-center gap-2">
+                <span aria-hidden="true" className={`h-2 w-2 rounded-full ${columnDot(col.key, idx)}`} />
+                {t(col.title)}
+              </span>
+              <span className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-500">{col.orders.length}</span>
             </h2>
             <div className="space-y-3">
               {col.orders.length === 0 ? <p className="py-6 text-center text-xs text-slate-400">{t("Nothing here")}</p> : null}
@@ -157,6 +160,14 @@ export function OrdersBoard({ kind }: { kind?: "shop" } = {}) {
       {current ? <OrderDetail order={current} states={states} blueprintId={shop ? undefined : blueprintId} tz={tz} busy={busy} onAction={apply} onChanged={refresh} onClose={() => setSelected(null)} /> : null}
     </div>
   );
+}
+
+/** A coloured dot per column: new work amber, work in hand blue then violet, finished green. */
+function columnDot(key: string, idx: number) {
+  if (key === "new") return "bg-amber-500";
+  if (key === "done") return "bg-brand";
+  if (key === "other") return "bg-slate-400";
+  return idx % 2 ? "bg-sky-500" : "bg-violet-500";
 }
 
 function ActionButtons({ order, busy, onAction, size = "sm" }: { order: OrderView; busy: string | null; onAction: (o: OrderView, e: string) => void; size?: "sm" | "md" }) {
@@ -179,8 +190,8 @@ function ActionButtons({ order, busy, onAction, size = "sm" }: { order: OrderVie
             }}
             className={
               destructive
-                ? `rounded-md border border-slate-300 bg-white font-medium text-slate-600 hover:border-red-300 hover:text-red-600 disabled:opacity-50 ${pad}`
-                : `rounded-md bg-brand font-semibold text-white hover:bg-brand-dark disabled:opacity-50 ${pad}`
+                ? `rounded-lg border border-slate-300 bg-white font-medium text-slate-600 hover:border-red-300 hover:text-red-600 disabled:opacity-50 ${pad}`
+                : `rounded-lg bg-brand font-semibold text-white shadow-sm hover:bg-brand-dark disabled:opacity-50 ${pad}`
             }
           >
             {isBusy ? "…" : t(label(EVENT_LABEL, event))}
@@ -197,7 +208,7 @@ function OrderCard({ order, blueprintId, tz, busy, onAction, onOpen }: { order: 
   return (
     <article
       onClick={onOpen}
-      className="cursor-pointer rounded-md border border-slate-200 bg-white p-3 shadow-sm transition hover:border-slate-300"
+      className="cursor-pointer rounded-xl border border-slate-200 bg-white p-3.5 shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition hover:-translate-y-px hover:border-slate-300 hover:shadow-md"
     >
       <div className="flex items-baseline justify-between">
         <span className="font-semibold">#{order.number}</span>

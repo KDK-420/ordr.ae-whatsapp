@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { DM_Sans, Manrope } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
 import { BOOT_SCRIPT } from "@/lib/boot";
@@ -10,11 +11,15 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "ordr.ae", statusBarStyle: "default" },
 };
 
-export const viewport = { themeColor: "#16a34a" };
+/** The brand faces of ordr.ae: DM Sans for text, Manrope for headings. Arabic falls back to the system face. */
+const text = DM_Sans({ subsets: ["latin"], variable: "--font-dmsans", display: "swap" });
+const heading = Manrope({ subsets: ["latin"], variable: "--font-manrope", display: "swap" });
+
+export const viewport = { themeColor: "#0a804a" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={`${text.variable} ${heading.variable}`} suppressHydrationWarning>
       <head>
         {/* Dashboard pages only: sets the saved language, direction and theme before the first paint. */}
         <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
