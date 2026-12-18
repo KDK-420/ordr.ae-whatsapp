@@ -38,7 +38,7 @@ const UI = {
     related: "Keep reading", relatedTitle: "More from ordr.", detail: "In detail", closing: "Your next customer is already on WhatsApp.", closingSub: "Give them a better way to reach your business.",
     posName: "ordr POS", bookingName: "ordr Booking", alsoFor: "Also for:", allIndustries: "See all industries", more: "More",
     liveStore: "See a live store", learnMore: "Learn more", modules: "Modules", screenshot: "Screenshot",
-    privacy: "Privacy", signIn: "Sign in", copyright: "© 2026 ordr.ae, by Kdk420 General Trading LLC, Dubai", tagline: "Built to make business feel effortless.",
+    privacy: "Privacy", signIn: "Sign in", copyright: "© 2026 ordr.ae, by <a href='https://kdk420.ae' target='_blank' rel='noopener'>Kdk420 General Trading LLC</a>, Dubai", tagline: "Built to make business feel effortless.",
     brand: "AI-assisted conversations for bookings and orders on WhatsApp.", crumbs: "Breadcrumb", exampleChat: "Example WhatsApp conversation", homeLabel: "ordr home",
   },
   ar: {
@@ -50,7 +50,7 @@ const UI = {
     related: "تابع القراءة", relatedTitle: "المزيد من ordr.", detail: "بالتفصيل", closing: "عميلك القادم موجود على واتساب بالفعل.", closingSub: "امنحه طريقة أفضل للوصول إلى عملك.",
     posName: "ordr POS", bookingName: "ordr Booking", alsoFor: "ويناسب أيضاً:", allIndustries: "جميع القطاعات", more: "المزيد",
     liveStore: "شاهد متجراً حياً", learnMore: "اعرف المزيد", modules: "الوحدات", screenshot: "لقطة شاشة",
-    privacy: "الخصوصية", signIn: "تسجيل الدخول", copyright: "© 2026 ordr.ae، من شركة Kdk420 General Trading LLC، دبي", tagline: "صُمم ليجعل إدارة عملك أسهل.",
+    privacy: "الخصوصية", signIn: "تسجيل الدخول", copyright: "© 2026 ordr.ae، من شركة <a href='https://kdk420.ae' target='_blank' rel='noopener'>Kdk420 General Trading LLC</a>، دبي", tagline: "صُمم ليجعل إدارة عملك أسهل.",
     brand: "محادثات مدعومة بالذكاء الاصطناعي للحجوزات والطلبات عبر واتساب.", crumbs: "مسار التنقل", exampleChat: "مثال على محادثة واتساب", homeLabel: "الصفحة الرئيسية لـ ordr",
   },
 };
