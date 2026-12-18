@@ -129,7 +129,7 @@ export function OrdersBoard({ kind }: { kind?: "shop" } = {}) {
   void tick; // re-render so the "x min" ages move
 
   return (
-    <div>
+    <div className="@container">
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-2xl font-bold">{t(shop ? "Shop orders" : words.title)}</h1>
         <div className="text-sm text-slate-500">
@@ -137,7 +137,7 @@ export function OrdersBoard({ kind }: { kind?: "shop" } = {}) {
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 @min-[35rem]:grid-cols-2 @min-[69rem]:grid-cols-4">
         {columns.map((col, idx) => (
           <section key={col.key} className="rounded-2xl border border-slate-200/70 bg-slate-100 p-3">
             <h2 className="mb-3 flex items-center justify-between px-1 text-sm font-semibold text-slate-700">

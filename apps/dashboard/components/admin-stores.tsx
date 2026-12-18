@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { type AdminOverview, ApiError, getAdminOverview } from "@/lib/api";
 import { MODULE_LABELS, type SuiteModule } from "@/lib/suite";
@@ -44,10 +43,7 @@ export function AdminStores() {
   const stores = (data?.tenants ?? []).filter((t) => STORE_TYPES.has(t.tenant.blueprintId));
   return (
     <div className="max-w-6xl">
-      <Link href="/admin" className="text-sm text-slate-500 hover:text-slate-800">
-        ← Admin
-      </Link>
-      <h1 className="mt-2 text-xl font-semibold">Store setup</h1>
+      <h1 className="text-xl font-semibold">Store setup</h1>
       <p className="mt-1 text-sm text-slate-600">Restaurants, cafes and events businesses: their apps, look and logo, and menus. Other businesses have no store.</p>
       {error ? (
         <p role="alert" className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">

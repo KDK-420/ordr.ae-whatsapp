@@ -8,7 +8,7 @@ import { useT } from "@/lib/i18n";
 import { teamWords } from "@/lib/vertical";
 
 /** `module` shows a card only to businesses whose type has that part of the dashboard. */
-function sections(tenant: Me["tenant"]): Array<{ href: string; title: string; body: string; module?: string; suite?: string }> {
+export function settingsSections(tenant: Me["tenant"]): Array<{ href: string; title: string; body: string; module?: string; suite?: string }> {
   const team = teamWords(tenant?.blueprintId);
   return [
     { href: "/settings/conversation", title: "Conversation", body: "Natural chat with Claude or guided menus, and the facts the bot may share with customers." },
@@ -38,7 +38,7 @@ export function SettingsCards() {
   }, []);
   const modules = session?.tenant?.modules ?? [];
   // Until we know the business type, show only what every business has; nothing then disappears under the pointer.
-  const shown = sections(session?.tenant ?? null).filter((s) => (!s.module || modules.includes(s.module)) && (!s.suite || (session?.tenant?.suite ?? []).includes(s.suite)));
+  const shown = settingsSections(session?.tenant ?? null).filter((s) => (!s.module || modules.includes(s.module)) && (!s.suite || (session?.tenant?.suite ?? []).includes(s.suite)));
   return (
     <div>
       <h1 className="mb-4 text-xl font-semibold">{t("Settings")}</h1>

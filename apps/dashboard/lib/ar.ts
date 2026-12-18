@@ -11,6 +11,9 @@ import { AR_REPORTS } from "@/lib/ar-reports";
 import { AR_SETTINGS } from "@/lib/ar-settings";
 
 export const AR: Record<string, string> = {
+  Breadcrumb: "مسار التنقل",
+  "Store setup": "إعداد المتجر",
+  "Table QR codes": "رموز QR للطاولات",
   ...AR_HOME,
   ...AR_REPORTS,
   ...AR_CLASSES,

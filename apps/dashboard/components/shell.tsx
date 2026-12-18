@@ -7,6 +7,7 @@ import { BRANDING_CHANGED, listConversations, logout, me, type Me } from "@/lib/
 import { tenantLogo } from "@/lib/brand";
 import { useI18n } from "@/lib/i18n";
 import { orderWords } from "@/lib/vertical";
+import { settingsSections } from "./settings-cards";
 
 /** How often the nav re-counts threads waiting for a person. */
 const HUMAN_COUNT_POLL_MS = 15000;
@@ -76,12 +77,13 @@ export function Shell({ children }: { children: ReactNode }) {
   const items = NAV.filter((item) => crew ? !!item.crew : !item.crew).filter((item) => (!item.module || session?.tenant?.modules.includes(item.module)) && (!item.admin || session?.user.platformAdmin) && (!item.suite || hasSuite) && (!item.shop || (hasSuite && session?.tenant?.blueprintId === "events")) && (!item.owner || session?.user.role === "owner" || session?.user.platformAdmin));
   const linkClass = (active: boolean) =>
     `group flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition ${active ? "bg-brand/10 font-semibold text-brand" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`;
+  const pageLabel = (item: (typeof NAV)[number]) => t(item.href === "/orders" ? orderWords(session?.tenant?.blueprintId).title : item.label);
   const links = items.map((item) => {
     const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
     return (
-      <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} onClick={() => setMenuOpen(false)} className={linkClass(active)}>
+      <Link key={item.href} href={item.href} aria-current={pathname === item.href ? "page" : undefined} onClick={() => setMenuOpen(false)} className={linkClass(active)}>
         <NavIcon href={item.href} active={active} />
-        <span className="min-w-0 flex-1 truncate">{t(item.href === "/orders" ? orderWords(session?.tenant?.blueprintId).title : item.label)}</span>
+        <span className="min-w-0 flex-1 truncate">{pageLabel(item)}</span>
         {item.href === "/inbox" && waiting > 0 ? (
           <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#3b2600]" title={t("{n} waiting for a person", { n: waiting })}>
             {waiting}
@@ -154,13 +156,35 @@ export function Shell({ children }: { children: ReactNode }) {
     </div>
   );
 
+  const landing = crew ? "/roster" : items.some((item) => item.href === "/home") ? "/home" : "/orders";
   const logo = (
-    <Link href="/orders" className="font-heading text-xl font-extrabold tracking-tight text-slate-900">
+    <Link href={landing} className="font-heading text-xl font-extrabold tracking-tight text-slate-900">
       ordr<span className="text-brand">.ae</span>
     </Link>
   );
 
   const fill = FILL_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const board = pathname === "/orders" || pathname === "/shop-orders";
+  const parent = items.find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
+  const child = pathname === "/admin/stores" ? "Store setup" : settingsSections(session?.tenant ?? null).find((s) => s.href === pathname)?.title;
+  const root = parent?.admin ? "ordr.ae" : brandText;
+  const trail = session && parent && root ? (
+    <nav aria-label={t("Breadcrumb")} className="min-w-0 text-sm text-slate-600 print:hidden">
+      <ol className="flex min-w-0 items-center gap-2">
+        <li className={`${child ? "hidden md:block" : ""} max-w-[45%] truncate`}>
+          {parent.admin || pathname === landing ? <bdi>{root}</bdi> : (
+            <Link href={landing} className="hover:text-brand hover:underline"><bdi>{root}</bdi></Link>
+          )}
+        </li>
+        <li aria-hidden="true" className={`${child ? "hidden md:block" : ""} text-slate-400 rtl:-scale-x-100`}>›</li>
+        {child && <>
+          <li><Link href={parent.href} className="hover:text-brand hover:underline">{pageLabel(parent)}</Link></li>
+          <li aria-hidden="true" className="text-slate-400 rtl:-scale-x-100">›</li>
+        </>}
+        <li aria-current="page" className="truncate font-medium text-slate-900">{child ? t(child) : pageLabel(parent)}</li>
+      </ol>
+    </nav>
+  ) : null;
   return (
     <div className={`app-shell flex bg-slate-50 ${fill ? "h-dvh overflow-hidden" : "min-h-screen"}`}>
       {/* Wide screens: a fixed sidebar with the business, the pages and the account controls. */}
@@ -185,7 +209,7 @@ export function Shell({ children }: { children: ReactNode }) {
               <path d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
-          {logo}
+          {trail ?? logo}
           {tenantLogoUrl ? <img src={tenantLogoUrl} alt="" width={32} height={32} className="h-8 w-8 rounded-lg bg-white object-contain" /> : <span className="w-9" />}
         </header>
         {menuOpen ? (
@@ -203,7 +227,10 @@ export function Shell({ children }: { children: ReactNode }) {
             </aside>
           </div>
         ) : null}
-        <main className={fill ? "mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col md:px-6 md:py-6" : "mx-auto w-full max-w-7xl flex-1 px-4 py-6 md:px-8 md:py-8"}>{children}</main>
+        <main className={fill ? "mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col md:px-6 md:py-6" : `w-full flex-1 px-4 py-6 md:px-8 ${board ? "" : "mx-auto max-w-7xl"}`}>
+          <div className="mb-4 hidden min-h-5 shrink-0 md:block print:hidden">{trail}</div>
+          {children}
+        </main>
       </div>
     </div>
   );
