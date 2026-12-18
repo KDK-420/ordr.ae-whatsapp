@@ -41,6 +41,15 @@ api.ordr.ae {
 	}
 }
 
+# RAZAT Cafe server (customer project): card payments, loyalty points, team assignments and phone
+# notifications for the RAZAT app. Its own containers in /opt/razat on this VPS, joined to this
+# network as razat-server (repo KDK-420/razat-cafe, deploy/ordr-vps). If it is not running, only
+# this host answers 502; nothing else changes.
+razat-api.ordr.ae {
+	encode gzip
+	reverse_proxy razat-server:8787
+}
+
 # Style sheets, scripts and pictures of the product website. Pages link to them with a version in
 # the address (?v=...), so a long lifetime is safe: a changed file gets a new address.
 (website_assets) {
