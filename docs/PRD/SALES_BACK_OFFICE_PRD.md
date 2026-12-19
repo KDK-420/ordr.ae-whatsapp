@@ -1,8 +1,9 @@
-# Sales Back Office on WhatsApp
+# Sales Desk: a sales back office on WhatsApp
 
-Product requirements, draft 1 for review · 19 December 2026
+Product requirements, draft 2 · 19 December 2026
 
-Working name: **Sales Desk** (the name is an open question, see section 14).
+Decided so far: the product is called **Sales Desk**, it starts with its **own built-in CRM**, and
+the pilot customer is **Minotti Dry Mix** (section 3.1). Open points are in section 14.
 
 ## 1. Summary
 
@@ -57,6 +58,40 @@ mostly from their phones. Many have no CRM, or have one that the field team does
 | **Sales manager** | See every enquiry the same day. Stop two agents chasing the same customer. Control discounts. Know which follow-ups are late. |
 | **Sales coordinator** (back office) | Stop retyping cards and WhatsApp messages into the CRM. Stop building quotations by hand in Excel. |
 | **Owner** | Customer data belongs to the company, not to an agent's phone. It stays when an agent leaves. |
+
+### 3.1 Pilot customer: Minotti Dry Mix
+
+Minotti Dry Mix (Ras Al Khaimah) makes cement and gypsum based dry mix products: plasters and
+renders, masonry mortars, tile adhesives and grouts, floor screeds, repair mortars, non-shrink
+grouts, insulation and special plasters, and decorative finishes. Customer records and quotations
+are kept in **Excel** today. There is no CRM to connect, so the built-in CRM is the right start.
+
+What this pilot adds to the requirements (points marked * are our assumptions about a building
+materials supplier, to confirm with Minotti):
+
+- **Import from Excel is part of the first release,** not an extra: their customer list and price
+  list go in on day one, so the duplicate check works from the first card.
+- **Projects.*** A contractor buys for a project or site, and one contractor has several. An
+  enquiry carries the project name, location, and the consultant or main contractor if known.
+- **Customer types.*** Contractor, sub-contractor, dealer or distributor, consultant, developer.
+- **Units.*** Products sell by the bag (by weight), by the tonne, or in bulk by silo. The price
+  list and quotations must handle each product's unit.
+- **Delivery.*** A price may be ex-factory or delivered, and delivery cost can depend on the
+  emirate or site. Quotations state which.
+- **Terms.*** Payment terms (advance, credit days, LPO), validity and delivery lead time on the
+  quotation, with defaults the agent can change within limits.
+- **Technical documents.** The agent can ask for a product's data sheet with the quotation
+  ("send the TDS for the tile adhesive"). Data sheets are uploaded once in the dashboard.
+- **Samples and site visits.*** "Sample requested" and "technical visit" are recorded as
+  activities with a follow-up date.
+
+What we need from Minotti before building the quotation part:
+
+1. The customer Excel file (to see the columns and how clean it is).
+2. The price list, with units and any customer-specific or quantity prices.
+3. Two or three real quotations (to copy the layout, terms and numbering).
+4. How many sales agents and who approves discounts.
+5. A handful of real visiting cards from their customers, for testing the card reading.
 
 ## 4. The problems it solves
 
@@ -120,6 +155,8 @@ mostly from their phones. Many have no CRM, or have one that the field team does
 - Follow-up reminders to agents; a daily summary to the manager.
 - Dashboard for the manager and coordinator: enquiries, accounts, quotations, team activity.
 - Import of existing customers and price list from Excel/CSV; export of everything.
+- Projects on enquiries, units per product, delivery and payment terms on quotations (pilot needs).
+- Product data sheets sent on request.
 - English and Arabic.
 
 ### Phase 2: connectors and sending to the customer
@@ -246,7 +283,8 @@ Agents can also log in, but they are not required to. WhatsApp is their main scr
 
 Two ways to run it. The company picks one:
 
-- **Built-in CRM** (phase 1). ordr holds the records. Best for companies with no CRM today.
+- **Built-in CRM** (phase 1, decided). ordr holds the records. Best for companies with no CRM
+  today, like the pilot, which works in Excel.
 - **Connected CRM** (phase 2). The company's own CRM is the master for companies, contacts and
   deals. The duplicate check runs against it. New records and notes are written into it.
   Quotations are made in ordr and attached to the deal as a PDF. ordr keeps the chat history and
@@ -330,20 +368,30 @@ one connector done well, behind a common interface so the next ones are cheaper.
 | Lead ownership disputes | A clear lead rule set by the manager, and a log of who registered what and when. |
 | ordr's focus is split across products | Reuse the platform; keep phase 1 small; a pilot customer before phase 2. |
 
-## 14. Decisions needed from you
+## 14. Decisions
 
-1. **Name and brand.** "Sales Desk" at `sales.ordr.ae`, or a different name?
-2. **Pilot customer.** Is there a company in mind (your own trading company, or a client)? Their
-   industry decides the price-list shape and the first connector.
-3. **CRM first step.** Built-in CRM first (recommended), or does the pilot customer already use a
-   CRM that must be connected from day one? Which one?
-4. **Quotation rules.** Is one discount limit per agent plus manager approval enough, or are there
-   other rules (minimum margin, special customer prices, quantity breaks)?
-5. **Sending to the customer.** Is it fine for phase 1 that the agent forwards the PDF themselves?
-6. **Languages.** English and Arabic for the assistant. Should voice notes in Hindi, Urdu or
-   Malayalam be understood too?
-7. **Pricing.** Per agent per month (recommended), with a minimum per company?
-8. **Lead rule default.** "Owner keeps it", or "open after N days without activity"?
+**Decided**
+
+| Question | Decision |
+|---|---|
+| Name and brand | **Sales Desk**, at `sales.ordr.ae` |
+| Pilot customer | **Minotti Dry Mix** (dry mix building materials, Ras Al Khaimah) |
+| CRM first step | **Built-in CRM first.** The pilot uses Excel, so data comes in by import. Connectors stay in phase 2. |
+
+**Assumed unless you say otherwise**
+
+| Question | Working assumption |
+|---|---|
+| Quotation rules | One discount limit per agent; above it the manager approves. Minimum price per product is optional. Customer-specific prices wait until we see Minotti's price list. |
+| Sending to the customer | Phase 1: the agent forwards the PDF themselves. |
+| Languages | English and Arabic. Voice notes in other languages are a pilot question for Minotti's team. |
+| Lead rule default | "Owner keeps it"; the manager can change it. |
+
+**Still open**
+
+1. **Pricing** of the product (per agent per month, with a minimum per company?). Not needed to
+   start the pilot.
+2. **Minotti's inputs** listed in section 3.1.
 
 ## 15. Suggested order of work
 
