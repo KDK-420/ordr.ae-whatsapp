@@ -1,6 +1,6 @@
 # Sales Desk: a sales back office on WhatsApp
 
-Product requirements, draft 2 · 19 December 2026
+Product requirements, draft 3 · 19 December 2026
 
 Decided so far: the product is called **Sales Desk**, it starts with its **own built-in CRM**, and
 the pilot customer is **Minotti Dry Mix** (section 3.1). Open points are in section 14.
@@ -308,16 +308,109 @@ one connector done well, behind a common interface so the next ones are cheaper.
 | Already in ordr | New for this product |
 |---|---|
 | WhatsApp numbers, webhooks, message sending, templates | Routing: messages from registered agents go to the back-office assistant |
-| Businesses, logins, roles, dashboard shell | Agent, manager and coordinator roles; discount limits |
+| Businesses, logins, roles, dashboard shell | Sales roles (agent, manager, coordinator) and discount limits, kept in a sales profile |
 | AI assistant with server-checked tools; every action logged | New tool set: find or create company, contact, enquiry; draft quotation; notes; follow-ups |
 | Reading photos sent on WhatsApp; voice-note transcription | Visiting-card reading tuned and tested on real cards; shared-contact messages |
 | Catalog with prices, VAT, quotes worked out by the server | Price list with units and minimum prices; quotation documents and numbering |
 | Staff recognised by phone number; approve/decline buttons (events team) | Discount approval by button |
 | Daily summary to the owner on WhatsApp | Agent follow-up reminders; manager sales summary |
-| Media storage | PDF generation (none today) |
+| Media storage (public pictures) | PDF generation (none today); private files for cards and quotations |
 | — | CRM data: companies, contacts, enquiries, activities, duplicate matching |
 | — | CRM connectors, import/export |
 | — | Email sending (phase 2) |
+
+### 9.1 Data model
+
+**Principle: Sales Desk gets its own tables. Nothing that cafés, salons and academies use today is
+renamed, removed or given a new meaning.** Every change to the database is an addition.
+
+New tables (each record carries the id of the business it belongs to):
+
+| Table | Holds | Notes |
+|---|---|---|
+| **Account** | A customer company: name, type (contractor, dealer, consultant…), address, emirate, website, TRN, owner (agent), tags | Also stores a cleaned-up name and the email domain, used by the duplicate check |
+| **Contact** | A person at an account: name, title, phones, email, language, the card photo | Phone and email are stored in one standard form so the same number always matches |
+| **Enquiry** | What the customer needs: summary, project and site, source, stage, estimated value, owner, next follow-up, lost reason | Numbered per business (ENQ-0142) |
+| **Activity** | The log: notes, cards captured, stage changes, samples, visits, quotations sent | Who did it and when; never edited |
+| **Quotation** | Header: number and revision, account, contact, enquiry, agent, status, totals, validity, payment and delivery terms, approval (who, when, decision), the PDF | Numbered per business (Q-0143 rev 2) |
+| **Quotation line** | Item, unit, quantity, unit price, discount, line total | Keeps a **copy** of the item name and price at the time, so a later price change never alters an old quotation |
+| **Sales profile** | For each team member: sales role (agent, manager, coordinator), discount limit, manager | Linked to the existing team-member record |
+
+How they connect:
+
+```
+Business
+ ├─ Team member ── Sales profile (role, discount limit)
+ ├─ Price list item (existing product table + unit, minimum price)
+ └─ Account ──┬─ Contact (card photo)
+              ├─ Enquiry ──── Quotation ── Quotation lines ── Price list item
+              └─ Activity (also linked to the enquiry or quotation it is about)
+```
+
+Existing tables, reused with small additions:
+
+| Existing table | How Sales Desk uses it | Change |
+|---|---|---|
+| Product (the catalog) | The price list | Two optional fields: **unit** (bag, tonne, bulk) and **minimum price** |
+| Team member (phone, name, language) | Recognises an agent by their WhatsApp number | None; the sales settings sit in the new Sales profile |
+| Logins (owner, staff, crew) | Dashboard access | **None.** The sales role is checked only by Sales Desk screens, so the 15 existing role checks are not touched |
+| Conversations and messages | Stores each agent's chat with the assistant, for the audit trail | Shown as "team chat", not as a customer |
+| Business settings | Stages, lead rule, numbering, quotation template and terms | New settings keys only |
+
+Existing tables Sales Desk does **not** use: Customer (the person chatting with a customer bot),
+Order, payments, bookings, kitchen, inventory. A quotation is not stored as an order.
+
+Rules for the data:
+
+- Money is stored as whole fils, as everywhere in ordr. Totals and VAT are worked out by the
+  server.
+- Records are archived, not deleted, so the history stays complete.
+- **Card photos and quotation PDFs are private files.** Today's picture storage is public (menu
+  photos). Sales Desk adds private storage: a file opens only for a signed-in user of that
+  business, or through a link that expires.
+
+### 9.2 Web addresses
+
+| Address | What it is |
+|---|---|
+| **sales.ordr.ae** | The product website for Sales Desk, like `pos.ordr.ae` and `booking.ordr.ae` |
+| **app.ordr.ae** | Where managers and coordinators sign in. It is the same dashboard as today; a sales company sees the Sales Desk menu instead of orders and bookings |
+| **A WhatsApp number per company** | Where agents send cards and ask for quotations. This is the agents' "address" |
+| **api.ordr.ae** | The API, for connectors in phase 2 |
+| `<company>.ordr.ae` (for example `minotti.ordr.ae`) | Not used in phase 1. Kept for later: a page where a customer views and accepts a quotation, or a sign-in page with the company's logo |
+
+"sales" joins the list of names no business can take as its address (with app, api, pos, booking).
+
+### 9.3 How companies are kept apart (multi-tenancy)
+
+Sales Desk uses the same model that already separates RAZAT Cafe from every other business on
+ordr. One system and one database serve all companies; each company is a **business** with its own
+id.
+
+- **Setting up a company.** The platform operator creates it in Admin › New merchant with the
+  business type "Sales", and assigns it a WhatsApp number. Minotti is one business.
+- **Every record belongs to one business.** Accounts, contacts, enquiries, quotations, price
+  lists, team members and files all carry the business id, and every lookup is limited to it.
+- **Signed-in users.** The login decides the business. The system never takes the business from
+  what the browser or app sends, so a user cannot ask for another company's data.
+- **WhatsApp.** A message is matched to a business by **the number it was sent to**, then the
+  sender's number is checked against that business's team. Someone who is not on the team gets a
+  short "this number is for the sales team" reply and nothing else. One person can be an agent at
+  two companies without their data mixing.
+- **The AI assistant.** For each message, its tools are tied to that business and that agent. It
+  cannot name or reach another business, even if asked to.
+- **Duplicate check and numbering** run inside one business only. Two companies can both have a
+  customer called "Gulf Star" and a quotation Q-0001.
+- **Settings per business:** stages, lead rule, discount limits, quotation template, terms.
+
+What to know about this model:
+
+- The separation is enforced by the application, not by separate databases. Each Sales Desk
+  feature gets an automated test that one business cannot read another's records, as existing
+  features have.
+- The platform operator (you) can see the list of businesses and manage them.
+- A large customer that demands its own database or server can be given a separate installation
+  later. It is not needed for the pilot.
 
 ## 10. WhatsApp rules that shape the design
 
