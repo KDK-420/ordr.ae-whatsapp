@@ -125,10 +125,15 @@ export default function StaffPage() {
                   </td>
                   <td className="px-4 py-3">{u.email}</td>
                   <td className="px-4 py-3">
-                    <select value={u.role} disabled={self} onChange={(e) => void patch(u, { role: e.target.value as "staff" | "owner" })} className="rounded border border-slate-300 px-2 py-1 text-xs disabled:opacity-60">
-                      <option value="staff">{t("Staff")}</option>
-                      <option value="owner">{t("Owner")}</option>
-                    </select>
+                    {u.role === "agent" || u.role === "crew" ? (
+                      // A limited login is made on its team page and follows the person's role there.
+                      <span className="text-xs text-slate-600">{t(u.role === "agent" ? "Sales agent: sales desk only" : "Event team: roster only")}</span>
+                    ) : (
+                      <select value={u.role} disabled={self} onChange={(e) => void patch(u, { role: e.target.value as "staff" | "owner" })} className="rounded border border-slate-300 px-2 py-1 text-xs disabled:opacity-60">
+                        <option value="staff">{t("Staff")}</option>
+                        <option value="owner">{t("Owner")}</option>
+                      </select>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <input type="checkbox" checked={u.isActive} disabled={self} onChange={(e) => void patch(u, { isActive: e.target.checked })} />

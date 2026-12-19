@@ -1,7 +1,7 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, Patch, Post, Query, Res, UseGuards } from "@nestjs/common";
 import type { Response } from "express";
 import { z } from "zod";
-import { AuthGuard, CurrentUser } from "../auth/auth.guard";
+import { AgentAllowed, AuthGuard, CurrentUser } from "../auth/auth.guard";
 import type { AuthUser } from "../auth/auth.service";
 import { hashPassword } from "../auth/password";
 import type { AppConfig } from "../config";
@@ -32,6 +32,9 @@ function rethrow(err: unknown): never {
   if (err instanceof z.ZodError) throw new BadRequestException(err.issues.map((i) => `${i.path.join(".") || "settings"}: ${i.message}`).join("; "));
   throw err;
 }
+
+/** An agent's login shows only the sales desk; a manager or coordinator works in the back office too. */
+const loginRole = (role: "agent" | "manager" | "coordinator"): "agent" | "staff" => (role === "agent" ? "agent" : "staff");
 
 const Str = (max: number) => z.string().trim().max(max);
 const Opt = (max: number) => Str(max).nullable().optional();
@@ -131,6 +134,7 @@ const flag = (v: string | undefined): boolean => v === "1" || v === "true";
  */
 @Controller("merchant/sales")
 @UseGuards(AuthGuard)
+@AgentAllowed()
 export class SalesController {
   constructor(
     @Inject(SalesService) private readonly sales: SalesService,
@@ -140,7 +144,7 @@ export class SalesController {
   ) {}
 
   private actor(user: AuthUser): Promise<SalesActor> {
-    return this.sales.actorForUser(user);
+    return this.sales.actorForUser(user).catch(rethrow);
   }
 
   /** Changing the team is the owner's; a sales manager may too. */
@@ -154,7 +158,10 @@ export class SalesController {
   @Get("me")
   async me(@CurrentUser() user: AuthUser) {
     const [scope, actor] = await Promise.all([this.sales.scope(user.tenantId).catch(rethrow), this.actor(user)]);
-    return { actor, settings: scope.settings, currency: scope.currency, vatRate: scope.vatRate, timeZone: scope.timeZone, can: { manage: actor.role === "owner" || actor.role === "manager", seeAll: seesAll(actor) } };
+    // The discount this person may give without approval: their own limit when they have one, else the company's. Null: no limit.
+    const member = actor.memberId ? (await this.sales.listTeam(user.tenantId)).find((m) => m.id === actor.memberId) : undefined;
+    const discountLimitPercent = member?.discountLimitPercent ?? scope.settings.approvals.discountAbovePercent;
+    return { actor, settings: scope.settings, currency: scope.currency, vatRate: scope.vatRate, timeZone: scope.timeZone, discountLimitPercent, can: { manage: actor.role === "owner" || actor.role === "manager", seeAll: seesAll(actor) } };
   }
 
   @Get("overview")
@@ -188,7 +195,10 @@ export class SalesController {
   @Patch("team/:id")
   async updateMember(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
     await this.manages(user);
-    return this.sales.saveMember(user.tenantId, id, parse(SalesMemberSchema.partial(), body)).catch(rethrow);
+    const saved = await this.sales.saveMember(user.tenantId, id, parse(SalesMemberSchema.partial(), body)).catch(rethrow);
+    // The login follows the role: an agent promoted to manager gets the back office, a manager made an agent loses it.
+    if (saved.userId) await this.users.update(saved.userId, { role: loginRole(saved.role) });
+    return saved;
   }
 
   @Delete("team/:id")
@@ -209,7 +219,7 @@ export class SalesController {
     if (person.userId) throw new ConflictException("this person already has a login");
     if (await this.users.findByEmail(email)) throw new ConflictException("an account with this email already exists");
     const password = temporaryPassword();
-    const created = await this.users.create({ tenantId: user.tenantId, email, name: person.name, role: "staff", passwordHash: hashPassword(password) });
+    const created = await this.users.create({ tenantId: user.tenantId, email, name: person.name, role: loginRole(person.role), passwordHash: hashPassword(password) });
     await this.sales.repo.updateMember(user.tenantId, id, { userId: created.id });
     return { email: created.email, temporaryPassword: password };
   }

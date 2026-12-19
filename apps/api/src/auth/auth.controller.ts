@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { AppConfig } from "../config";
 import type { BlueprintRegistry, TenantRepository } from "../ports";
 import { TOKENS } from "../tokens";
-import { AuthGuard, CrewAllowed, CurrentUser, SESSION_COOKIE } from "./auth.guard";
+import { AgentAllowed, AuthGuard, CrewAllowed, CurrentUser, SESSION_COOKIE } from "./auth.guard";
 import { AuthService, type AuthUser } from "./auth.service";
 import { tenantModules } from "../suite/types";
 import { brandingView } from "../tenant-branding";
@@ -48,6 +48,7 @@ export class AuthController {
   @Post("auth/refresh")
   @HttpCode(200)
   @CrewAllowed()
+  @AgentAllowed()
   @UseGuards(AuthGuard)
   async refresh(@CurrentUser() user: AuthUser, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const session = await this.auth.refresh(user.id);
@@ -65,6 +66,7 @@ export class AuthController {
 
   @Get("me")
   @CrewAllowed()
+  @AgentAllowed()
   @UseGuards(AuthGuard)
   async me(@CurrentUser() user: AuthUser) {
     const tenant = await this.tenants.findById(user.tenantId);

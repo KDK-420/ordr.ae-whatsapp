@@ -93,7 +93,7 @@ export function demoSales(tenantId: string): SalesDemo {
   ];
 
   const settings: Record<string, unknown> = {
-    sales: { quotation: { paymentTerms: "50% advance, balance before delivery", deliveryTerms: "Delivered to site within 3 working days of the confirmed order. Minimum order 100 bags.", notes: "Prices are per bag, ex works, and exclude VAT." } },
+    sales: { quotation: { paymentTerms: "50% advance, balance before delivery", deliveryTerms: "Delivered to site within 3 working days of the confirmed order. Minimum order 100 bags.", notes: "Prices are per bag and exclude VAT. Pallets remain the property of the supplier." } },
   };
 
   const sample: SalesSample = {

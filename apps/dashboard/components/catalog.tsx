@@ -19,6 +19,8 @@ import {
 import { money } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { offeringKinds } from "@/lib/vertical";
+import { salesMe } from "@/lib/sales";
+import { ImportDialog } from "./sales/import";
 
 const LANGS = [
   { code: "en", label: "English" },
@@ -42,6 +44,11 @@ export function Catalog() {
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>("all");
   const [editing, setEditing] = useState<Editing>(null);
+  // A sales company's catalog is its price list: codes, units and the lowest price, no photos or modifiers.
+  const [sales, setSales] = useState(false);
+  // There, only the owner and the sales managers change it; everyone else reads it.
+  const [locked, setLocked] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -60,7 +67,15 @@ export function Catalog() {
   useEffect(() => {
     void refresh();
     me()
-      .then((s) => setBlueprintId(s.tenant?.blueprintId))
+      .then((s) => {
+        setBlueprintId(s.tenant?.blueprintId);
+        const desk = s.tenant?.modules.includes("sales") ?? false;
+        setSales(desk);
+        if (desk)
+          salesMe()
+            .then((m) => setLocked(!m.can.manage))
+            .catch(() => setLocked(true));
+      })
       .catch(() => undefined);
   }, [refresh]);
 
@@ -83,14 +98,20 @@ export function Catalog() {
   return (
     <div>
       <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-xl font-semibold">{t("Catalog")}</h1>
+        <h1 className="text-xl font-semibold">{t(sales ? "Price list" : "Catalog")}</h1>
         <div className="flex items-center gap-3 text-sm">
           {error ? <span className="text-red-600">{error}</span> : null}
-          <button type="button" onClick={() => setEditing({ kind: "category", item: null })} className="rounded-md border border-slate-300 bg-white px-3 py-1.5 font-medium hover:border-slate-400">
+          {locked ? <span className="text-slate-500">{t("Only the owner or a sales manager can change the price list.")}</span> : null}
+          <button type="button" hidden={locked} onClick={() => setEditing({ kind: "category", item: null })} className="rounded-md border border-slate-300 bg-white px-3 py-1.5 font-medium hover:border-slate-400">
             {t("+ Category")}
           </button>
-          <button type="button" onClick={() => setEditing({ kind: "offering", item: null })} className="rounded-md bg-brand px-3 py-1.5 font-semibold text-white hover:bg-brand-dark">
-            {t("+ Item")}
+          {sales && !locked ? (
+            <button type="button" onClick={() => setImporting(true)} className="rounded-md border border-slate-300 bg-white px-3 py-1.5 font-medium hover:border-slate-400">
+              {t("Import from Excel")}
+            </button>
+          ) : null}
+          <button type="button" hidden={locked} onClick={() => setEditing({ kind: "offering", item: null })} className="rounded-md bg-brand px-3 py-1.5 font-semibold text-white hover:bg-brand-dark">
+            {t(sales ? "+ Product" : "+ Item")}
           </button>
         </div>
       </div>
@@ -110,7 +131,7 @@ export function Catalog() {
                   name={label(c.name)}
                   count={count(c.id)}
                   muted={!c.isActive}
-                  onEdit={() => setEditing({ kind: "category", item: c })}
+                  onEdit={locked ? undefined : () => setEditing({ kind: "category", item: c })}
                 />
               ))}
             {count(null) > 0 ? <CategoryRow active={filter === "none"} onClick={() => setFilter("none")} name={t("No category")} count={count(null)} muted /> : null}
@@ -121,11 +142,11 @@ export function Catalog() {
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-start text-xs uppercase tracking-wide text-slate-500">
               <tr>
-                <th className="w-12 px-2 py-2" aria-label={t("Photo")} />
-                <th className="px-4 py-2">{t("Item")}</th>
-                <th className="px-4 py-2">{t("Arabic")}</th>
+                {sales ? <th className="px-4 py-2">{t("Code")}</th> : <th className="w-12 px-2 py-2" aria-label={t("Photo")} />}
+                <th className="px-4 py-2">{t(sales ? "Product" : "Item")}</th>
+                <th className="px-4 py-2">{t(sales ? "Unit" : "Arabic")}</th>
                 <th className="px-4 py-2 text-end">{t("Price")}</th>
-                <th className="px-4 py-2">{properties.length ? t("Resort · sleeps · units") : t("Modifiers")}</th>
+                <th className={`px-4 py-2 ${sales ? "text-end" : ""}`}>{sales ? t("Lowest price") : properties.length ? t("Resort · sleeps · units") : t("Modifiers")}</th>
                 <th className="px-4 py-2">{t("Active")}</th>
               </tr>
             </thead>
@@ -138,33 +159,33 @@ export function Catalog() {
                 </tr>
               ) : null}
               {visible.map((o) => (
-                <tr key={o.id} className={`cursor-pointer hover:bg-slate-50 ${o.isActive ? "" : "text-slate-400"}`} onClick={() => setEditing({ kind: "offering", item: o })}>
-                  <td className="px-2 py-2">
+                <tr key={o.id} className={`${locked ? "" : "cursor-pointer hover:bg-slate-50"} ${o.isActive ? "" : "text-slate-400"}`} onClick={locked ? undefined : () => setEditing({ kind: "offering", item: o })}>
+                  {sales ? <td className="px-4 py-3 font-mono text-xs text-slate-500" dir="ltr">{o.code ?? "–"}</td> : <td className="px-2 py-2">
                     {o.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={o.imageUrl} alt="" className="h-9 w-9 rounded-md object-cover" loading="lazy" />
                     ) : (
                       <span className="block h-9 w-9 rounded-md bg-slate-100" title={t("No photo yet")} />
                     )}
-                  </td>
+                  </td>}
                   <td className="px-4 py-3 font-medium">{o.name.en || label(o.name)}</td>
-                  <td className="px-4 py-3" dir="rtl">
+                  {sales ? <td className="px-4 py-3 text-slate-500">{o.unit ?? "–"}</td> : <td className="px-4 py-3" dir="rtl">
                     {o.name.ar ?? ""}
-                  </td>
+                  </td>}
                   <td className="px-4 py-3 text-end">
                     {money(o.priceMinor, o.currency)}
                     {o.type === "stay" ? <span className="ms-1 text-xs text-slate-400">/ {t("night")}</span> : null}
                     {o.durationMinutes ? <span className="ms-1 text-xs text-slate-400">· {t("{n} min", { n: o.durationMinutes })}</span> : null}
                   </td>
-                  <td className="px-4 py-3 text-slate-500">
-                    {o.type === "stay"
+                  <td className={`px-4 py-3 text-slate-500 ${sales ? "text-end" : ""}`}>
+                    {sales ? (o.minPriceMinor != null ? money(o.minPriceMinor, o.currency) : "–") : o.type === "stay"
                       ? `${label(properties.find((p) => p.id === o.propertyId)?.name) || t("No resort")} · ${o.maxGuests ?? 2} · ${o.units ?? 1}`
                       : o.modifierGroups.length
                         ? o.modifierGroups.map((g) => label(g.name)).join(", ")
                         : "–"}
                   </td>
                   <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                    <input type="checkbox" checked={o.isActive} onChange={() => void toggleOffering(o)} aria-label={t("Active")} />
+                    <input type="checkbox" checked={o.isActive} disabled={locked} onChange={() => void toggleOffering(o)} aria-label={t("Active")} />
                   </td>
                 </tr>
               ))}
@@ -189,12 +210,20 @@ export function Catalog() {
           categories={categories}
           properties={properties}
           blueprintId={blueprintId}
+          sales={sales}
           defaultCategoryId={filter !== "all" && filter !== "none" ? filter : null}
           onClose={() => setEditing(null)}
           onSaved={async () => {
             setEditing(null);
             await refresh();
           }}
+        />
+      ) : null}
+      {importing ? (
+        <ImportDialog
+          kind="products"
+          onClose={() => setImporting(false)}
+          onDone={() => void refresh()}
         />
       ) : null}
     </div>
@@ -368,7 +397,7 @@ function CategoryDrawer({ item, onClose, onSaved }: { item: Category | null; onC
   );
 }
 
-function OfferingDrawer({ item, categories, properties, blueprintId, defaultCategoryId, onClose, onSaved }: { item: Offering | null; categories: Category[]; properties: Property[]; blueprintId?: string; defaultCategoryId: string | null; onClose: () => void; onSaved: () => Promise<void> }) {
+function OfferingDrawer({ item, categories, properties, blueprintId, sales, defaultCategoryId, onClose, onSaved }: { item: Offering | null; categories: Category[]; properties: Property[]; blueprintId?: string; sales?: boolean; defaultCategoryId: string | null; onClose: () => void; onSaved: () => Promise<void> }) {
   const t = useT();
   // Only the kinds this business sells; a new item starts as the first of them.
   const kinds = offeringKinds(blueprintId, item?.type);
@@ -385,6 +414,9 @@ function OfferingDrawer({ item, categories, properties, blueprintId, defaultCate
   const [isActive, setIsActive] = useState(item?.isActive ?? true);
   const [groups, setGroups] = useState<ModifierGroup[]>(item?.modifierGroups.map((g) => ({ ...g, options: g.options.map((o) => ({ ...o })) })) ?? []);
   const [imageUrl, setImageUrl] = useState(item?.imageUrl ?? "");
+  const [code, setCode] = useState(item?.code ?? "");
+  const [unit, setUnit] = useState(item?.unit ?? "");
+  const [minPrice, setMinPrice] = useState(item?.minPriceMinor != null ? fromMinor(item.minPriceMinor) : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -413,6 +445,7 @@ function OfferingDrawer({ item, categories, properties, blueprintId, defaultCate
         units: type === "stay" ? Math.max(1, Number(units) || 1) : null,
         sortOrder: Number(sortOrder) || 0,
         isActive,
+        ...(sales ? { code: code.trim() || null, unit: unit.trim() || null, minPriceMinor: minPrice.trim() ? toMinor(minPrice) : null } : {}),
         modifierGroups: groups.map((g, gi) => ({
           name: g.name,
           minSelect: g.minSelect,
@@ -431,7 +464,7 @@ function OfferingDrawer({ item, categories, properties, blueprintId, defaultCate
   }
 
   return (
-    <Drawer title={item ? t("Edit item") : t("New item")} onClose={onClose}>
+    <Drawer title={sales ? (item ? t("Edit product") : t("New product")) : item ? t("Edit item") : t("New item")} onClose={onClose}>
       <form onSubmit={submit} className="space-y-5">
         <label className="block text-sm font-medium">
           {t("Name")}
@@ -491,6 +524,22 @@ function OfferingDrawer({ item, categories, properties, blueprintId, defaultCate
               </label>
             </>
           ) : null}
+          {sales ? (
+            <>
+              <label className="block text-sm font-medium">
+                {t("Lowest price (AED)")}
+                <input type="number" min={0} step="0.01" value={minPrice} onChange={(e) => setMinPrice(e.target.value)} className={`${inputCls} mt-1`} />
+              </label>
+              <label className="block text-sm font-medium">
+                {t("Unit")}
+                <input value={unit} maxLength={20} placeholder={t("bag, ton, pail")} onChange={(e) => setUnit(e.target.value)} className={`${inputCls} mt-1`} />
+              </label>
+              <label className="block text-sm font-medium">
+                {t("Product code")}
+                <input value={code} maxLength={40} dir="ltr" onChange={(e) => setCode(e.target.value)} className={`${inputCls} mt-1`} />
+              </label>
+            </>
+          ) : null}
           <label className="block text-sm font-medium">
             {t("Category")}
             <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={`${inputCls} mt-1`}>
@@ -508,12 +557,13 @@ function OfferingDrawer({ item, categories, properties, blueprintId, defaultCate
           </label>
         </div>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} /> {t("Shown to customers")}
+          <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} /> {t(sales ? "On the price list: can be quoted" : "Shown to customers")}
         </label>
+        {sales ? <p className="text-xs text-slate-500">{t("A quotation priced below the lowest price waits for a manager's approval.")}</p> : null}
 
-        <ImageField value={imageUrl} onChange={setImageUrl} hint="Sent to customers when they ask to see the item or the catalog, with the name and price as caption." />
+        {sales ? null : <ImageField value={imageUrl} onChange={setImageUrl} hint="Sent to customers when they ask to see the item or the catalog, with the name and price as caption." />}
 
-        <fieldset className="space-y-3">
+        <fieldset className={sales ? "hidden" : "space-y-3"}>
           <div className="flex items-center justify-between">
             <legend className="text-sm font-medium">{t("Modifier groups")}</legend>
             <button
@@ -582,7 +632,7 @@ function OfferingDrawer({ item, categories, properties, blueprintId, defaultCate
 
         {error ? <p className="text-sm text-red-600">{error}</p> : null}
         <button type="submit" disabled={busy} className="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50">
-          {busy ? t("Saving…") : item ? t("Save changes") : t("Create item")}
+          {busy ? t("Saving…") : item ? t("Save changes") : t(sales ? "Add product" : "Create item")}
         </button>
       </form>
     </Drawer>

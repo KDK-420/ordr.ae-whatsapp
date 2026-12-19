@@ -154,8 +154,11 @@ export class AdminService {
     }
     const password = temporaryPassword();
     const owner = await this.users.create({ tenantId: tenant.id, email, name: req.ownerName.trim(), role: "owner", passwordHash: hashPassword(password) });
+    // A sales desk gets its number first: the sample quotation that waits for approval then sits in the example manager's chat, ready to approve on the Demo page.
+    const numberFirst = !!number && req.blueprintId === "sales";
+    let channel = numberFirst ? await this.attach(number, tenant.id) : null;
     if (req.seedDemo ?? true) tenant = await this.seedDemo(tenant, req);
-    const channel = number ? await this.attach(number, tenant.id) : null;
+    if (number && !numberFirst) channel = await this.attach(number, tenant.id);
     this.logger.log(`tenant "${tenant.name}" (${tenant.id}, ${tenant.blueprintId}) created for ${email}${channel ? ` on ${channel.displayPhone}` : ""}`);
     return { tenant, owner: { id: owner.id, email: owner.email, temporaryPassword: password }, channel };
   }

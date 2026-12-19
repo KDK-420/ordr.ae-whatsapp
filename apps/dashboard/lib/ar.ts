@@ -8,6 +8,9 @@ import { AR_EVENTS } from "@/lib/ar-events";
 import { AR_HOME } from "@/lib/ar-home";
 import { AR_INBOX } from "@/lib/ar-inbox";
 import { AR_REPORTS } from "@/lib/ar-reports";
+import { AR_SALES } from "@/lib/ar-sales";
+import { AR_SALES_CUSTOMERS } from "@/lib/ar-sales-customers";
+import { AR_SALES_QUOTATIONS } from "@/lib/ar-sales-quotations";
 import { AR_SETTINGS } from "@/lib/ar-settings";
 
 export const AR: Record<string, string> = {
@@ -42,6 +45,9 @@ export const AR: Record<string, string> = {
   ...AR_CATALOG,
   ...AR_INBOX,
   ...AR_SETTINGS,
+  ...AR_SALES_QUOTATIONS,
+  ...AR_SALES_CUSTOMERS,
+  ...AR_SALES,
   // Navigation and chrome
   Apps: "التطبيقات",
   Orders: "الطلبات",

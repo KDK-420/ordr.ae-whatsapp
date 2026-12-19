@@ -1,8 +1,10 @@
-import { BadRequestException, Body, Controller, Get, Inject, NotFoundException, Param, Patch, Post, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Inject, NotFoundException, Optional, Param, Patch, Post, UseGuards } from "@nestjs/common";
 import { z } from "zod";
 import { AuthGuard, CurrentUser } from "../auth/auth.guard";
 import type { AuthUser } from "../auth/auth.service";
 import type { CatalogRepository, PropertyRepository } from "../ports";
+import { SalesService } from "../sales/sales.service";
+import { SalesError } from "../sales/types";
 import { TOKENS } from "../tokens";
 
 /** { en: "Burgers", ar: "برجر" }: at least one language with text. */
@@ -60,7 +62,16 @@ export class MerchantCatalogController {
   constructor(
     @Inject(TOKENS.CatalogRepository) private readonly catalog: CatalogRepository,
     @Inject(TOKENS.PropertyRepository) private readonly properties: PropertyRepository,
+    @Optional() @Inject(SalesService) private readonly sales?: SalesService,
   ) {}
+
+  /** A sales company's price list sets what a quotation may offer without approval, so only the owner or a sales manager changes it. */
+  private async mayChange(user: AuthUser): Promise<void> {
+    await this.sales?.managerOnlyInDesk(user, "change the price list").catch((err: unknown) => {
+      if (err instanceof SalesError) throw new ForbiddenException(err.message);
+      throw err;
+    });
+  }
 
   @Get()
   async all(@CurrentUser() user: AuthUser) {
@@ -69,12 +80,14 @@ export class MerchantCatalogController {
   }
 
   @Post("categories")
-  createCategory(@CurrentUser() user: AuthUser, @Body() body: unknown) {
+  async createCategory(@CurrentUser() user: AuthUser, @Body() body: unknown) {
+    await this.mayChange(user);
     return this.catalog.createCategory(user.tenantId, parse(CategorySchema, body));
   }
 
   @Patch("categories/:id")
   async updateCategory(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
+    await this.mayChange(user);
     const updated = await this.catalog.updateCategory(user.tenantId, id, parse(CategorySchema.partial(), body));
     if (!updated) throw new NotFoundException("category not found");
     return updated;
@@ -82,6 +95,7 @@ export class MerchantCatalogController {
 
   @Post("offerings")
   async createOffering(@CurrentUser() user: AuthUser, @Body() body: unknown) {
+    await this.mayChange(user);
     const input = parse(OfferingSchema, body);
     await this.assertCategory(user.tenantId, input.categoryId);
     await this.assertProperty(user.tenantId, input.propertyId);
@@ -91,6 +105,7 @@ export class MerchantCatalogController {
 
   @Patch("offerings/:id")
   async updateOffering(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
+    await this.mayChange(user);
     const patch = parse(OfferingSchema.partial(), body);
     await this.assertCategory(user.tenantId, patch.categoryId);
     await this.assertProperty(user.tenantId, patch.propertyId);

@@ -356,6 +356,8 @@ function NewTenantDrawer({ overview, onClose, onCreated }: { overview: AdminOver
   const academy = form.blueprintId === "academy";
   // Events demos can come with an example team and event requests at every stage.
   const events = form.blueprintId === "events";
+  // Sales Desk demos can come with an example sales team and a month of customers, enquiries and quotations.
+  const salesDesk = form.blueprintId === "sales";
   const [sampleBookings, setSampleBookings] = useState(true);
   // An events business can also sell coffee and food: the online store, till, kitchen screen and stock beside the event bookings.
   const [shop, setShop] = useState(true);
@@ -368,7 +370,7 @@ function NewTenantDrawer({ overview, onClose, onCreated }: { overview: AdminOver
     setBusy(true);
     setError(null);
     try {
-      await onCreated(await createTenant({ ...form, numberId: form.numberId || undefined, ...(suite ? { modules, swatch, ...(form.seedDemo && (restaurant ? demoSet === "coffee" : true) ? { demoSet: "coffee" as const } : {}) } : {}), ...((academy || events) && form.seedDemo && sampleBookings ? { sampleBookings: true } : {}) }));
+      await onCreated(await createTenant({ ...form, numberId: form.numberId || undefined, ...(suite ? { modules, swatch, ...(form.seedDemo && (restaurant ? demoSet === "coffee" : true) ? { demoSet: "coffee" as const } : {}) } : {}), ...((academy || events || salesDesk) && form.seedDemo && sampleBookings ? { sampleBookings: true } : {}) }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create the merchant");
     } finally {
@@ -482,6 +484,15 @@ function NewTenantDrawer({ overview, onClose, onCreated }: { overview: AdminOver
               <span>
                 Add an example team and sample event requests
                 <span className="mt-0.5 block text-xs text-slate-500">For demos only: untick for a real business, which adds its own team. The example people and customers have made-up numbers, so no message ever reaches a real phone.</span>
+              </span>
+            </label>
+          ) : null}
+          {salesDesk && form.seedDemo ? (
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" checked={sampleBookings} onChange={(e) => setSampleBookings(e.target.checked)} />
+              <span>
+                Add an example sales team, customers, enquiries and quotations
+                <span className="mt-0.5 block text-xs text-slate-500">For demos only: untick for a real company, which adds its own team and imports its customers. The example people have made-up numbers, so no message ever reaches a real phone.</span>
               </span>
             </label>
           ) : null}

@@ -405,6 +405,48 @@ describe("sales desk without the assistant, and the office screens", () => {
     expect(csv.headers["content-type"]).toContain("text/csv");
   });
 
+  it("gives an agent's login the sales desk only, and keeps the price list and the demo with the owner and the managers", async () => {
+    const http = () => request(t.state.app.getHttpServer());
+    const signIn = async (memberId: string, email: string) => {
+      const made = (await t.post(`/merchant/sales/team/${memberId}/login`, { email }).expect(201)).body as { email: string; temporaryPassword: string };
+      const token = (await http().post("/merchant/auth/login").send({ email, password: made.temporaryPassword }).expect(200)).body.token as string;
+      return { authorization: `Bearer ${token}` };
+    };
+    const arun = await signIn("sm_2", "arun@sales.test");
+    const bilal = await signIn("sm_4", "bilal@sales.test");
+    const mariam = await signIn("sm_5", "mariam@sales.test");
+    const faisal = await signIn("sm_1", "faisal@sales.test");
+
+    // An agent: the desk and their own account, with their own discount limit; nothing else of the back office.
+    expect((await http().get("/merchant/me").set(arun).expect(200)).body.user.role).toBe("agent");
+    expect((await http().get("/merchant/sales/me").set(arun).expect(200)).body).toMatchObject({ actor: { role: "agent" }, discountLimitPercent: 5, can: { manage: false, seeAll: false } });
+    expect((await http().get("/merchant/sales/me").set(bilal).expect(200)).body.discountLimitPercent).toBe(3);
+    await http().get("/merchant/sales/enquiries").set(arun).expect(200);
+    for (const path of ["/merchant/conversations", "/merchant/catalog", "/merchant/simulator/customers", "/merchant/users"]) await http().get(path).set(arun).expect(403);
+    await http().patch("/merchant/sales/settings").set(arun).send({ approvals: { enabled: false } }).expect(403);
+    await http().patch("/merchant/catalog/offerings/prd_ta100").set(arun).send({ minPriceMinor: 1 }).expect(403);
+
+    // The office (a coordinator) reads the price list but cannot change it, by hand or by import, and cannot write as the example manager.
+    expect((await http().get("/merchant/me").set(mariam).expect(200)).body.user.role).toBe("staff");
+    await http().get("/merchant/catalog").set(mariam).expect(200);
+    await http().patch("/merchant/catalog/offerings/prd_ta100").set(mariam).send({ minPriceMinor: 1 }).expect(403);
+    await http().post("/merchant/sales/import/products").set(mariam).send({ rows: [{ code: "TA-100", name: "Tile adhesive standard C1", price: 1 }] }).expect(403);
+    await http().get("/merchant/simulator/customers").set(mariam).expect(403);
+    // A sales manager and the owner can.
+    await http().patch("/merchant/catalog/offerings/prd_ta100").set(faisal).send({ minPriceMinor: 1260 }).expect(200);
+    await t.patch("/merchant/catalog/offerings/prd_ta100", { minPriceMinor: 1250 }).expect(200);
+    await http().get("/merchant/simulator/customers").set(faisal).expect(200);
+
+    // The login follows the person: promoted to manager it opens the back office, switched off it shows nothing.
+    await t.patch("/merchant/sales/team/sm_2", { role: "manager" }).expect(200);
+    expect((await http().get("/merchant/me").set(arun).expect(200)).body.user.role).toBe("staff");
+    await http().get("/merchant/catalog").set(arun).expect(200);
+    await t.patch("/merchant/sales/team/sm_2", { role: "agent", isActive: false }).expect(200);
+    await http().get("/merchant/catalog").set(arun).expect(403);
+    await http().get("/merchant/sales/enquiries").set(arun).expect(403);
+    await http().get("/merchant/sales/me").set(arun).expect(403);
+  });
+
   it("keeps a restaurant out: the sales screens are only for a sales company", async () => {
     // Covered by the scope check; a sales tenant never answers customers with the shop flows either.
     await t.say("971500000009", "menu");

@@ -24,6 +24,10 @@ const CREW_ALLOWED = "ordr:crew-allowed";
 /** Marks a route a "crew" login (an event team member) may use. Every other route refuses them. */
 export const CrewAllowed = () => SetMetadata(CREW_ALLOWED, true);
 
+const AGENT_ALLOWED = "ordr:agent-allowed";
+/** Marks a route an "agent" login (a sales agent) may use: the sales desk and their own account. Every other route refuses them. */
+export const AgentAllowed = () => SetMetadata(AGENT_ALLOWED, true);
+
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
@@ -37,6 +41,7 @@ export class AuthGuard implements CanActivate {
     const user = token ? await this.auth.authenticate(token) : null;
     if (!user) throw new UnauthorizedException("sign in required");
     if (user.role === "crew" && !this.reflector.getAllAndOverride<boolean>(CREW_ALLOWED, [context.getHandler(), context.getClass()])) throw new ForbiddenException("this login only shows your roster");
+    if (user.role === "agent" && !this.reflector.getAllAndOverride<boolean>(AGENT_ALLOWED, [context.getHandler(), context.getClass()])) throw new ForbiddenException("this login only shows the sales desk");
     req.user = user;
     return true;
   }

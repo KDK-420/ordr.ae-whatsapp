@@ -217,7 +217,8 @@ describe("platform admin: tenants and the number pool", () => {
     // The sample parents have a name and no phone number: nothing can be sent to them.
     expect(people.every((p) => p.customer?.name && p.customer.phone === undefined)).toBe(true);
     expect(people.find((p) => p.name === "Lina Haddad")!.passes[0]!.sessionsUsed).toBeGreaterThan(0);
-    const today = new Date().toISOString().slice(0, 10);
+    // The academy's own day (Dubai, four hours ahead): late in the UTC evening it is already tomorrow there.
+    const today = new Date(Date.now() + 4 * 3_600_000).toISOString().slice(0, 10);
     const day = (n: number) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
     const sessions = (await request(server()).get(`/merchant/classes/sessions?from=${day(-7)}&to=${day(13)}`).set("authorization", demoOwner.auth)).body.sessions as Array<{ scheduleId: string; startAt: string; capacity: number; booked: number; waitlisted: number }>;
     expect(sessions.every((s) => s.booked <= s.capacity)).toBe(true);

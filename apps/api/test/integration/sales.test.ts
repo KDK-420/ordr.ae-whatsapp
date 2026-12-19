@@ -2,7 +2,7 @@ import { getBlueprint } from "@ordr/blueprints";
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { demoSales } from "../../src/actions/demo-sales";
-import { PrismaTenantRepository } from "../../src/adapters/prisma";
+import { PrismaTenantRepository, PrismaUserRepository } from "../../src/adapters/prisma";
 import { PrismaCatalogRepository } from "../../src/adapters/prisma-catalog";
 import { PrismaSalesRepository } from "../../src/adapters/prisma-sales";
 import type { SalesNotifier } from "../../src/sales/notifier";
@@ -51,6 +51,7 @@ afterAll(async () => {
   await prisma.salesContact.deleteMany({ where });
   await prisma.salesAccount.deleteMany({ where });
   await prisma.salesMember.deleteMany({ where });
+  await prisma.user.deleteMany({ where });
   await prisma.salesCounter.deleteMany({ where });
   await prisma.offering.deleteMany({ where });
   await prisma.category.deleteMany({ where });
@@ -144,5 +145,15 @@ describe("Sales Desk on Postgres", () => {
     expect(await repo.latestDraft(tenantId, arun.memberId!, "decision")).toBeNull();
     await repo.deleteDraft(tenantId, draft.id);
     expect(await repo.getDraft(tenantId, draft.id)).toBeNull();
+  });
+
+  it("reads a login's role back as it was saved, so a limited login stays limited", async () => {
+    const users = new PrismaUserRepository(prisma);
+    for (const role of ["owner", "staff", "crew", "agent"] as const) {
+      const made = await users.create({ tenantId, email: `${role}-${suffix}@sales-it.test`, name: role, role, passwordHash: "x" });
+      expect(made.role).toBe(role);
+      expect((await users.findById(made.id))!.role).toBe(role);
+    }
+    expect((await users.listByTenant(tenantId)).map((u) => u.role).sort()).toEqual(["agent", "crew", "owner", "staff"]);
   });
 });

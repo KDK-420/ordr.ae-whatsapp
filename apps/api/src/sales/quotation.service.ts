@@ -349,7 +349,7 @@ export class QuotationService {
     if (!account) throw new SalesError("not_found", "customer not found");
     const profile = businessProfile(scope.tenant.settings);
     const head = scope.settings.quotation;
-    return renderQuotationPdf({ company: { name: scope.tenant.name, address: profile.address, phone: profile.phone, trn: head.trn || undefined, email: head.email || undefined, website: head.website || undefined }, quotation: q, account, contact: contact ?? undefined, preparedBy: owner ? { name: owner.name, phone: owner.phone } : { name: q.createdByName }, footer: head.notes || undefined, draft });
+    return renderQuotationPdf({ company: { name: scope.tenant.name, address: profile.address, phone: profile.phone, trn: head.trn || undefined, email: head.email || undefined, website: head.website || undefined }, quotation: q, account, contact: contact ?? undefined, preparedBy: owner ? { name: owner.name, phone: owner.phone } : { name: q.createdByName }, footer: head.notes || undefined, timeZone: scope.timeZone, draft });
   }
 
   /** The PDF as it stands. Before approval it is stamped as a draft, so it cannot be passed on as an offer. */

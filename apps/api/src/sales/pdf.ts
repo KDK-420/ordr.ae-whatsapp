@@ -10,6 +10,8 @@ export interface QuotationPdfInput {
   preparedBy?: { name: string; phone?: string };
   /** Printed at the foot of every quotation. */
   footer?: string;
+  /** The company's time zone, for the date the quotation was made. */
+  timeZone?: string;
   /** Not approved or not yet final: stamped across the page so it cannot pass as an offer. */
   draft: boolean;
 }
@@ -22,6 +24,8 @@ const BRAND = "#0f766e";
 /** The built-in PDF fonts cover Latin text only; anything else would print as noise, so it is left out. */
 const latin = (s: string | undefined): string => (s ?? "").replace(/[^\x20-\x7E\u00A0-\u00FF\n]/g, "").replace(/[ \t]+/g, " ").trim();
 
+/** A phone as people write it. Example numbers (starting 000) are not real, so they get no plus sign. */
+const phone = (digits: string): string => (digits.startsWith("000") ? digits : `+${digits}`);
 const qty = (n: number): string => (Number.isInteger(n) ? n.toLocaleString("en-US") : n.toLocaleString("en-US", { maximumFractionDigits: 2 }));
 const day = (key: string): string => {
   const d = new Date(`${key.slice(0, 10)}T00:00:00Z`);
@@ -70,7 +74,7 @@ export function renderQuotationPdf(input: QuotationPdfInput): Promise<Buffer> {
 
   doc.fillColor(INK).font("Helvetica-Bold").fontSize(20).text("QUOTATION", left, 48, { width, align: "right" });
   doc.font("Helvetica").fontSize(10).fillColor(INK).text(q.number, { width, align: "right" });
-  doc.fillColor(MUTED).fontSize(9).text(`Date: ${day(q.createdAt)}`, { width, align: "right" }).text(`Valid until: ${day(q.validUntil)}`, { width, align: "right" });
+  doc.fillColor(MUTED).fontSize(9).text(`Date: ${new Date(q.createdAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: input.timeZone ?? "UTC" })}`, { width, align: "right" }).text(`Valid until: ${day(q.validUntil)}`, { width, align: "right" });
 
   let y = Math.max(headerBottom, doc.y) + 18;
   doc.moveTo(left, y).lineTo(right, y).strokeColor(LINE).lineWidth(1).stroke();
@@ -80,21 +84,21 @@ export function renderQuotationPdf(input: QuotationPdfInput): Promise<Buffer> {
   doc.fillColor(MUTED).font("Helvetica-Bold").fontSize(8).text("QUOTATION FOR", left, y);
   doc.fillColor(INK).font("Helvetica-Bold").fontSize(11).text(latin(account.name) || "Customer", left, y + 12, { width: width * 0.55 });
   doc.font("Helvetica").fontSize(9).fillColor(MUTED);
-  for (const line of [contact ? [latin(contact.name), latin(contact.title)].filter(Boolean).join(", ") : "", contact?.phones[0] ? `+${contact.phones[0]}` : "", latin(contact?.email), [latin(account.address), latin(account.city)].filter(Boolean).join(", "), account.trn ? `TRN ${latin(account.trn)}` : ""].filter(Boolean)) doc.text(line, { width: width * 0.55 });
+  for (const line of [contact ? [latin(contact.name), latin(contact.title)].filter(Boolean).join(", ") : "", contact?.phones[0] ? phone(contact.phones[0]) : "", latin(contact?.email), [latin(account.address), latin(account.city)].filter(Boolean).join(", "), account.trn ? `TRN ${latin(account.trn)}` : ""].filter(Boolean)) doc.text(line, { width: width * 0.55 });
   const forBottom = doc.y;
   if (input.preparedBy) {
     doc.fillColor(MUTED).font("Helvetica-Bold").fontSize(8).text("PREPARED BY", left + width * 0.6, y, { width: width * 0.4 });
     doc.fillColor(INK).font("Helvetica").fontSize(10).text(latin(input.preparedBy.name), left + width * 0.6, y + 12, { width: width * 0.4 });
-    if (input.preparedBy.phone) doc.fillColor(MUTED).fontSize(9).text(`+${input.preparedBy.phone}`, { width: width * 0.4 });
+    if (input.preparedBy.phone) doc.fillColor(MUTED).fontSize(9).text(phone(input.preparedBy.phone), { width: width * 0.4 });
   }
   y = Math.max(forBottom, doc.y) + 18;
 
   // Lines
   const cols = [
     { title: "#", x: left, w: 22, align: "left" as const },
-    { title: "Description", x: left + 22, w: width - 22 - 60 - 46 - 78 - 86, align: "left" as const },
-    { title: "Qty", x: right - 86 - 78 - 46 - 60, w: 60, align: "right" as const },
-    { title: "Unit", x: right - 86 - 78 - 46, w: 46, align: "left" as const },
+    { title: "Description", x: left + 22, w: width - 22 - 56 - 64 - 78 - 86, align: "left" as const },
+    { title: "Qty", x: right - 86 - 78 - 64 - 56, w: 56, align: "right" as const },
+    { title: "Unit", x: right - 86 - 78 - 64, w: 64, align: "left" as const },
     { title: "Unit price", x: right - 86 - 78, w: 78, align: "right" as const },
     { title: "Amount", x: right - 86, w: 86, align: "right" as const },
   ];

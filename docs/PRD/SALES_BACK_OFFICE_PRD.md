@@ -312,7 +312,9 @@ For managers and coordinators, on the existing dashboard:
 - **Set-up:** price list, quotation template and terms, stages, lead rule, numbering.
 - **Import and export** (Excel/CSV).
 
-Agents can also log in, but they are not required to. WhatsApp is their main screen.
+Agents can also log in, but they are not required to. WhatsApp is their main screen. An agent's
+login opens the sales desk pages only (enquiries, customers, quotations, their password); the rest
+of the dashboard is closed to it.
 
 ### 7.7 Roles
 
@@ -320,7 +322,7 @@ Agents can also log in, but they are not required to. WhatsApp is their main scr
 |---|---|
 | Agent | Capture, see own accounts, draft quotations within their limit, add notes, mark won or lost. |
 | Manager | Everything agents can, for all accounts. Approve discounts, reassign accounts, set rules. |
-| Coordinator | Dashboard work: clean up records, edit quotations, import and export. No approvals. |
+| Coordinator | Dashboard work: clean up records, edit quotations, import and export customers. No approvals, and no changes to the price list (prices decide what needs approval, so they stay with the owner and the managers). |
 | Owner | Everything, plus team and billing. |
 
 ### 7.8 Manager approvals
@@ -458,7 +460,7 @@ New tables (each record carries the id of the business it belongs to):
 | **Activity** | The log: notes, cards captured, stage changes, samples, visits, quotations sent | Who did it and when; never edited |
 | **Quotation** | Header: number and revision, account, contact, enquiry, agent, status, totals, validity, payment and delivery terms, approval (who, when, decision), the PDF | Numbered per business (Q-0143 rev 2) |
 | **Quotation line** | Item, unit, quantity, unit price, discount, line total | Keeps a **copy** of the item name and price at the time, so a later price change never alters an old quotation |
-| **Sales profile** | For each team member: sales role (agent, manager, coordinator), discount limit, manager | Linked to the existing team-member record |
+| **Sales member** | Each person on the sales team: name, WhatsApp number, sales role (agent, manager, coordinator), own discount limit, stand-in and away dates, language | As built: its own table, not an extension of the staff record. A dashboard login is optional and linked to it |
 
 How they connect:
 
@@ -627,3 +629,32 @@ What to know about this model:
 | 7 | First connector; direct sending to customers; reports | Large |
 
 Steps 1 to 5 are phase 1. Each step ends with something that can be shown working.
+
+## 16. Status of the build (20 December 2026)
+
+Steps 1 to 5 are built on the branch `claude/sales-desk`. Nothing is deployed.
+
+**Built and tested**
+
+- Sales business type, team with roles, own discount limits, stand-in while away, and Settings › Sales rules.
+- Customer book with contacts, card photos, enquiries, history, the duplicate check and the "whose customer" rule.
+- Price list with code, unit and lowest price; Excel/CSV import for customers and products; CSV export.
+- Quotations: editor, numbering, one-level approval with every rule configurable, WhatsApp buttons for the manager, reminders and escalation, PDF, revise, won and lost.
+- Follow-up reminders, the daily list for each person and the manager's summary.
+- Dashboard in the inbox-style layout (list, history, side cards), in English and Arabic, light and dark, desktop and phone.
+- Limited login for agents; price list and Demo page reserved for the owner and the managers.
+
+**Built, not yet proven with real use**
+
+- The Claude-backed assistant: tested with a scripted stand-in only. It needs a run with a real API key, real visiting cards and real voice notes.
+- The quotation PDF layout: a clean default. It should be matched to the pilot customer's own quotations.
+- The three WhatsApp templates are defined but not yet submitted to Meta.
+
+**Needed from the pilot customer**
+
+- The customer Excel file and the price list (for the import).
+- Two or three real quotations (for the PDF layout and the terms).
+- Who approves, and the discount limits per person.
+- A few real visiting cards to test reading.
+
+**Not started**: step 6 (pilot) and step 7 (connectors, sending to the customer, reports).

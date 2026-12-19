@@ -2,7 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { formatMoney, localized } from "@ordr/domain";
 import type { CatalogRepository } from "../ports";
 import { TOKENS } from "../tokens";
-import { nameKey, phoneKey } from "./matching";
+import { emailKey, nameKey, phoneKey } from "./matching";
 import { label } from "./quotation.service";
 import { SalesService } from "./sales.service";
 import { type SalesActor, SalesError, seesAll } from "./types";
@@ -114,8 +114,15 @@ export class SalesImportService {
         continue;
       }
       if (opts.dryRun) {
-        if (accountId) report.updated++;
-        else {
+        if (accountId?.startsWith("new:")) report.updated++;
+        else if (accountId) {
+          // The same test the real run makes: a person already listed there is not an update.
+          const people = await this.sales.repo.listContacts(tenantId, { accountId });
+          const email = emailKey(row.email);
+          const known = people.some((c) => c.phones.some((p) => phones.includes(p)) || (!!email && c.email === email) || c.name.trim().toLowerCase() === person!.toLowerCase());
+          if (known) report.skipped.push({ row: line, reason: "already in the book" });
+          else report.updated++;
+        } else {
           report.created++;
           made.set(key, `new:${key}`);
         }
@@ -142,7 +149,8 @@ export class SalesImportService {
 
   /** A price list: a known product (same code, or same name) gets its price, unit and minimum updated; anything else is added. */
   async products(tenantId: string, actor: SalesActor, rows: ProductRow[], opts: { dryRun?: boolean } = {}): Promise<ImportReport> {
-    this.office(actor);
+    // Prices and lowest prices decide what needs approval: the same people as the price list screen.
+    if (actor.role !== "owner" && actor.role !== "manager") throw new SalesError("forbidden", "only the owner or a sales manager can change the price list");
     const scope = await this.sales.scope(tenantId);
     if (rows.length > 5000) throw new SalesError("invalid", "import up to 5,000 rows at a time");
     const [existing, categories] = await Promise.all([this.catalog.listAllOfferings(tenantId), this.catalog.listAllCategories(tenantId)]);

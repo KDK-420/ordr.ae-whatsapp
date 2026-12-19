@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import { addDays, formatMoney, localDateKey, type Tenant } from "@ordr/domain";
+import { addDays, formatMoney, localDateKey, type Tenant, zonedToUtc } from "@ordr/domain";
 import type { AuthUser } from "../auth/auth.service";
 import type { BlueprintRegistry, TenantRepository } from "../ports";
 import { TOKENS } from "../tokens";
@@ -121,12 +121,29 @@ export class SalesService {
   // Who is acting
   // -------------------------------------------------------------------------
 
-  /** A dashboard login as a sales person: the owner, the linked team member's role, or a coordinator. */
+  /**
+   * A dashboard login as a sales person: the owner, the linked team member's role, or, for an
+   * office login that is not on the sales team, a coordinator. A login whose team member was
+   * switched off or removed sees nothing: it must not fall back to seeing everyone's customers.
+   */
   async actorForUser(user: AuthUser): Promise<SalesActor> {
     if (user.role === "owner") return { name: user.name, role: "owner", userId: user.id };
     const member = await this.repo.findMemberByUser(user.tenantId, user.id);
     if (member?.isActive) return { name: member.name, role: member.role, memberId: member.id, userId: user.id };
+    if (member || user.role === "agent") throw new SalesError("forbidden", "your place on the sales team is switched off; ask the owner or a sales manager");
     return { name: user.name, role: "coordinator", userId: user.id };
+  }
+
+  /**
+   * In a sales company the price list decides what needs approval, and the Demo page can write as
+   * the manager: both are for the owner and the sales managers. Other business types are not affected.
+   */
+  async managerOnlyInDesk(user: AuthUser, what: string): Promise<void> {
+    if (user.role === "owner" || user.platformAdmin) return;
+    const tenant = await this.tenants.findById(user.tenantId);
+    if (!tenant || !this.scopeOf(tenant)) return;
+    const actor = await this.actorForUser(user);
+    if (actor.role !== "manager") throw new SalesError("forbidden", `only the owner or a sales manager can ${what}`);
   }
 
   actorForMember(member: SalesMember): SalesActor {
@@ -499,7 +516,7 @@ export class SalesService {
   async followUps(tenantId: string, actor: SalesActor, opts: { days?: number; mine?: boolean } = {}): Promise<EnquiryView[]> {
     const scope = await this.scope(tenantId);
     const until = addDays(localDateKey(this.now(), scope.timeZone), (opts.days ?? 0) + 1);
-    const due = await this.listEnquiries(tenantId, actor, { status: "open", mine: opts.mine, dueBefore: new Date(`${until}T00:00:00Z`).toISOString() });
+    const due = await this.listEnquiries(tenantId, actor, { status: "open", mine: opts.mine, dueBefore: zonedToUtc(until, "00:00", scope.timeZone).toISOString() });
     return due.sort((a, b) => (a.nextFollowUpAt ?? "").localeCompare(b.nextFollowUpAt ?? ""));
   }
 
@@ -603,7 +620,8 @@ export class SalesService {
     const [enquiries, quotations, team] = await Promise.all([this.repo.listEnquiries(tenantId, {}), this.repo.listQuotations(tenantId, {}), this.repo.listMembers(tenantId)]);
     const mine = enquiries.filter((e) => this.canSeeOwned(actor, e));
     const open = mine.filter((e) => e.status === "open");
-    const endOfToday = new Date(`${addDays(today, 1)}T00:00:00Z`).toISOString();
+    // Midnight at the end of the company's own day, not of the UTC day: in Dubai those are four hours apart.
+    const endOfToday = zonedToUtc(addDays(today, 1), "00:00", scope.timeZone).toISOString();
     const closedThisMonth = mine.filter((e) => e.closedAt && localDateKey(new Date(e.closedAt), scope.timeZone) >= monthStart);
     const won = closedThisMonth.filter((e) => e.status === "won");
     const visibleQuotes = quotations.filter((q: SalesQuotation) => this.canSeeOwned(actor, q));

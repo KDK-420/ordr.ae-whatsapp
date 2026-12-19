@@ -1,9 +1,11 @@
-import { BadGatewayException, BadRequestException, Body, Controller, Get, HttpCode, Inject, NotFoundException, Param, Post, UseGuards } from "@nestjs/common";
+import { BadGatewayException, BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Optional, Param, Post, UseGuards } from "@nestjs/common";
 import type { InboundContent } from "@ordr/whatsapp";
 import { z } from "zod";
 import { AuthGuard, CurrentUser } from "../auth/auth.guard";
 import type { AuthUser } from "../auth/auth.service";
 import { InboxError } from "../inbox/inbox.service";
+import { SalesService } from "../sales/sales.service";
+import { SalesError } from "../sales/types";
 import { SimulatorService } from "./simulator.service";
 
 const CreateSchema = z.object({ name: z.string().trim().min(1).max(60) });
@@ -30,29 +32,44 @@ function rethrow(err: unknown): never {
 @Controller("merchant/simulator")
 @UseGuards(AuthGuard)
 export class MerchantSimulatorController {
-  constructor(@Inject(SimulatorService) private readonly simulator: SimulatorService) {}
+  constructor(
+    @Inject(SimulatorService) private readonly simulator: SimulatorService,
+    @Optional() @Inject(SalesService) private readonly sales?: SalesService,
+  ) {}
+
+  /** In a sales company the demo writes as the example team, the manager included, so it is for the owner and the sales managers. */
+  private async mayUse(user: AuthUser): Promise<void> {
+    await this.sales?.managerOnlyInDesk(user, "use the demo").catch((err: unknown) => {
+      if (err instanceof SalesError) throw new ForbiddenException(err.message);
+      throw err;
+    });
+  }
 
   @Get("customers")
-  list(@CurrentUser() user: AuthUser) {
+  async list(@CurrentUser() user: AuthUser) {
+    await this.mayUse(user);
     return this.simulator.listCustomers(user.tenantId).then((customers) => ({ customers }));
   }
 
   @Post("customers")
   @HttpCode(201)
-  create(@CurrentUser() user: AuthUser, @Body() body: unknown) {
+  async create(@CurrentUser() user: AuthUser, @Body() body: unknown) {
+    await this.mayUse(user);
     const parsed = CreateSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException("name is required");
     return this.simulator.createCustomer(user.tenantId, parsed.data.name).catch(rethrow);
   }
 
   @Get("customers/:waId")
-  thread(@CurrentUser() user: AuthUser, @Param("waId") waId: string) {
+  async thread(@CurrentUser() user: AuthUser, @Param("waId") waId: string) {
+    await this.mayUse(user);
     return this.simulator.thread(user.tenantId, waId).catch(rethrow);
   }
 
   @Post("customers/:waId/messages")
   @HttpCode(200)
-  send(@CurrentUser() user: AuthUser, @Param("waId") waId: string, @Body() body: unknown) {
+  async send(@CurrentUser() user: AuthUser, @Param("waId") waId: string, @Body() body: unknown) {
+    await this.mayUse(user);
     const parsed = ContentSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException("message must be text, a button or list reply, or a location");
     return this.simulator.send(user.tenantId, waId, parsed.data as InboundContent).catch(rethrow);
@@ -60,7 +77,8 @@ export class MerchantSimulatorController {
 
   @Post("customers/:waId/reset")
   @HttpCode(200)
-  reset(@CurrentUser() user: AuthUser, @Param("waId") waId: string) {
+  async reset(@CurrentUser() user: AuthUser, @Param("waId") waId: string) {
+    await this.mayUse(user);
     return this.simulator.reset(user.tenantId, waId).catch(rethrow);
   }
 }

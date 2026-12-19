@@ -407,7 +407,8 @@ const toUser = (u: { id: string; tenantId: string; email: string; name: string; 
   tenantId: u.tenantId,
   email: u.email,
   name: u.name,
-  role: u.role === "owner" ? "owner" : ("staff" satisfies UserRole),
+  // A limited login stays limited: reading "crew" or "agent" back as staff would open the whole back office to them.
+  role: (u.role === "owner" || u.role === "crew" || u.role === "agent" ? u.role : "staff") satisfies UserRole,
   passwordHash: u.passwordHash,
   isActive: u.isActive,
   isPlatformAdmin: u.isPlatformAdmin,

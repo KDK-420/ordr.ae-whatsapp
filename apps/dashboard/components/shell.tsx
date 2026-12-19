@@ -6,6 +6,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { BRANDING_CHANGED, listConversations, logout, me, type Me } from "@/lib/api";
 import { tenantLogo } from "@/lib/brand";
 import { useI18n } from "@/lib/i18n";
+import { getOverview, salesMe } from "@/lib/sales";
 import { orderWords } from "@/lib/vertical";
 import { settingsSections } from "./settings-cards";
 
@@ -13,10 +14,14 @@ import { settingsSections } from "./settings-cards";
 const HUMAN_COUNT_POLL_MS = 15000;
 
 /** `module` hides the entry unless the tenant's blueprint lists that dashboard module; `admin` shows it to platform admins only; `owner` to the business's owners. */
-const NAV: Array<{ href: string; label: string; module?: string; admin?: boolean; suite?: boolean; owner?: boolean; crew?: boolean; shop?: boolean }> = [
+const NAV: Array<{ href: string; label: string; module?: string; admin?: boolean; suite?: boolean; owner?: boolean; crew?: boolean; shop?: boolean; agent?: boolean }> = [
   { href: "/roster", label: "My roster", crew: true },
   { href: "/r", label: "Apps", suite: true },
   { href: "/home", label: "Home", module: "classes" },
+  { href: "/sales", label: "Enquiries", module: "sales", agent: true },
+  { href: "/sales/customers", label: "Customers", module: "sales", agent: true },
+  { href: "/sales/quotations", label: "Quotations", module: "sales", agent: true },
+  { href: "/sales/team", label: "Sales team", module: "sales" },
   { href: "/orders", label: "Orders" },
   { href: "/shop-orders", label: "Shop orders", shop: true },
   { href: "/calendar", label: "Calendar", module: "calendar" },
@@ -27,12 +32,17 @@ const NAV: Array<{ href: string; label: string; module?: string; admin?: boolean
   { href: "/catalog", label: "Catalog" },
   { href: "/financials", label: "Financials", owner: true },
   { href: "/settings", label: "Settings" },
+  { href: "/settings/password", label: "Your password", agent: true },
   { href: "/demo", label: "Demo" },
   { href: "/admin", label: "Admin", admin: true },
 ];
 
 /** Pages that size themselves to the screen (a chat app), instead of scrolling as a document. */
-const FILL_PAGES = ["/inbox"];
+const FILL_PAGES = ["/inbox", "/sales"];
+/** Pages for a business that takes orders and money; a sales desk has neither. */
+const SHOP_ONLY = ["/orders", "/financials"];
+/** Pages under a filling page that scroll as ordinary documents. */
+const DOCUMENT_PAGES = ["/sales/team"];
 
 /** App chrome: a sidebar (a drawer on phones) with the business, the pages, language, theme and sign out. */
 export function Shell({ children }: { children: ReactNode }) {
@@ -41,6 +51,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [session, setSession] = useState<Me | null>(null);
   const [waiting, setWaiting] = useState(0);
+  const [approvals, setApprovals] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -56,7 +67,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   // Customers waiting for a person (open requests, or threads someone took over): the badge next to Inbox on every page.
   useEffect(() => {
-    if (!session?.tenant || session.user.role === "crew") return;
+    if (!session?.tenant || session.user.role === "crew" || session.user.role === "agent") return;
     const count = () =>
       listConversations()
         .then((r) => setWaiting(r.conversations.filter((c) => c.openRequest || c.status === "human").length))
@@ -66,6 +77,34 @@ export function Shell({ children }: { children: ReactNode }) {
     return () => clearInterval(t);
   }, [session?.tenant, pathname]);
 
+  // A sales desk: quotations waiting for a manager, shown next to Quotations on every page.
+  const salesDesk = session?.tenant?.modules.includes("sales") ?? false;
+  useEffect(() => {
+    if (!salesDesk) return;
+    const count = () =>
+      getOverview()
+        .then((o) => setApprovals(o.awaitingApproval))
+        .catch(() => undefined);
+    void count();
+    const t = setInterval(count, HUMAN_COUNT_POLL_MS * 2);
+    return () => clearInterval(t);
+  }, [salesDesk, pathname]);
+
+  // In a sales company the Demo page can write as any team member, so only the owner and the sales managers get it.
+  const [deskManager, setDeskManager] = useState(false);
+  useEffect(() => {
+    if (!salesDesk) return;
+    salesMe()
+      .then((m) => setDeskManager(m.can.manage))
+      .catch(() => setDeskManager(false));
+  }, [salesDesk]);
+
+  // An agent's login has only the sales desk: any other address goes back there (the API refuses those pages anyway).
+  const agentLogin = session?.user.role === "agent";
+  useEffect(() => {
+    if (agentLogin && !pathname.startsWith("/sales") && pathname !== "/settings/password") router.replace("/sales");
+  }, [agentLogin, pathname, router]);
+
   async function onLogout() {
     await logout().catch(() => undefined);
     router.replace("/login");
@@ -74,12 +113,16 @@ export function Shell({ children }: { children: ReactNode }) {
   // "Apps" opens the restaurant suite (till, kitchen, inventory) for tenants that have any of it.
   const hasSuite = session?.tenant?.suite?.some((m) => m !== "whatsapp") ?? false;
   const crew = session?.user.role === "crew";
-  const items = NAV.filter((item) => crew ? !!item.crew : !item.crew).filter((item) => (!item.module || session?.tenant?.modules.includes(item.module)) && (!item.admin || session?.user.platformAdmin) && (!item.suite || hasSuite) && (!item.shop || (hasSuite && session?.tenant?.blueprintId === "events")) && (!item.owner || session?.user.role === "owner" || session?.user.platformAdmin));
+  // A sales agent's login shows the sales desk and their password, nothing else; the API refuses the rest.
+  const agent = session?.user.role === "agent";
+  const items = NAV.filter((item) => crew ? !!item.crew : !item.crew).filter((item) => (agent ? !!item.agent : item.href !== "/settings/password")).filter((item) => !(salesDesk && SHOP_ONLY.includes(item.href))).filter((item) => !(salesDesk && item.href === "/demo" && !deskManager)).filter((item) => (!item.module || session?.tenant?.modules.includes(item.module)) && (!item.admin || session?.user.platformAdmin) && (!item.suite || hasSuite) && (!item.shop || (hasSuite && session?.tenant?.blueprintId === "events")) && (!item.owner || session?.user.role === "owner" || session?.user.platformAdmin));
   const linkClass = (active: boolean) =>
     `group flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition ${active ? "bg-brand/10 font-semibold text-brand" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`;
-  const pageLabel = (item: (typeof NAV)[number]) => t(item.href === "/orders" ? orderWords(session?.tenant?.blueprintId).title : item.label);
+  const pageLabel = (item: (typeof NAV)[number]) => t(item.href === "/orders" ? orderWords(session?.tenant?.blueprintId).title : item.href === "/catalog" && salesDesk ? "Price list" : item.label);
+  // The longest matching entry is the page we are on, so Enquiries (/sales) is not lit on /sales/customers.
+  const parent = items.filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`)).sort((a, b) => b.href.length - a.href.length)[0];
   const renderLink = (item: (typeof NAV)[number]) => {
-    const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+    const active = parent?.href === item.href;
     return (
       <Link key={item.href} href={item.href} aria-current={pathname === item.href ? "page" : undefined} onClick={() => setMenuOpen(false)} className={linkClass(active)}>
         <NavIcon href={item.href} active={active} />
@@ -89,13 +132,18 @@ export function Shell({ children }: { children: ReactNode }) {
             {waiting}
           </span>
         ) : null}
+        {item.href === "/sales/quotations" && approvals > 0 ? (
+          <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#3b2600]" title={t("{n} waiting for approval", { n: approvals })}>
+            {approvals}
+          </span>
+        ) : null}
       </Link>
     );
   };
   const links = [
-    { label: "Operations", pages: ["/roster", "/home", "/r", "/orders", "/shop-orders", "/calendar", "/team", "/classes", "/properties"] },
+    { label: "Operations", pages: ["/roster", "/home", "/r", "/sales", "/sales/customers", "/sales/quotations", "/sales/team", "/orders", "/shop-orders", "/calendar", "/team", "/classes", "/properties"] },
     { label: "Business", pages: ["/inbox", "/catalog", "/financials"] },
-    { label: "Administration", pages: ["/settings", "/admin", "/demo"] },
+    { label: "Administration", pages: ["/settings", "/settings/password", "/admin", "/demo"] },
   ].map(({ label, pages }) => {
     const group = items.filter((item) => pages.includes(item.href));
     return group.length ? (
@@ -169,17 +217,16 @@ export function Shell({ children }: { children: ReactNode }) {
     </div>
   );
 
-  const landing = crew ? "/roster" : items.some((item) => item.href === "/home") ? "/home" : "/orders";
+  const landing = crew ? "/roster" : salesDesk ? "/sales" : items.some((item) => item.href === "/home") ? "/home" : "/orders";
   const logo = (
     <Link href={landing} className="font-heading text-xl font-extrabold tracking-tight text-slate-900">
       ordr<span className="text-brand">.ae</span>
     </Link>
   );
 
-  const fill = FILL_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const fill = FILL_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`)) && !DOCUMENT_PAGES.includes(pathname);
   const board = pathname === "/orders" || pathname === "/shop-orders";
-  const parent = items.find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
-  const child = pathname === "/admin/stores" ? "Store setup" : settingsSections(session?.tenant ?? null).find((s) => s.href === pathname)?.title;
+  const child = pathname === "/admin/stores" ? "Store setup" : settingsSections(session?.tenant ?? null).find((s) => s.href === pathname && s.href !== parent?.href)?.title;
   const root = parent?.admin ? "ordr.ae" : brandText;
   const trail = session && parent && root ? (
     <nav aria-label={t("Breadcrumb")} className="min-w-0 text-sm text-slate-600 print:hidden">
@@ -259,10 +306,15 @@ const ICONS: Record<string, string> = {
   "/classes": "M22 10 12 5 2 10l10 5 10-5zM6 12v5c3 3 9 3 12 0v-5",
   "/team": "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
   "/properties": "M6 2h12a2 2 0 0 1 2 2v18H4V4a2 2 0 0 1 2-2zM9 22v-4h6v4M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01",
+  "/sales": "M22 12h-6l-2 3h-4l-2-3H2M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z",
+  "/sales/customers": "M3 21h18M5 21V7l7-4 7 4v14M9 9h.01M9 13h.01M9 17h.01M15 9h.01M15 13h.01M15 17h.01",
+  "/sales/quotations": "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5",
+  "/sales/team": "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
   "/inbox": "M7.9 20A9 9 0 1 0 4 16.1L2 22z",
   "/catalog": "M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.3 7 12 12l8.7-5M12 22V12",
   "/financials": "M3 3v18h18M19 9l-5 5-4-4-3 3",
   "/settings": "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",
+  "/settings/password": "M7 11V7a5 5 0 0 1 10 0v4M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z",
   "/demo": "M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zM10 8l6 4-6 4z",
   "/admin": "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z",
 };

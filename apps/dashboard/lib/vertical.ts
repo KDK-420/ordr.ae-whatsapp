@@ -96,6 +96,7 @@ const KINDS: Record<string, KindOption[]> = {
   sports: [{ value: "service", label: "Session (booked by the hour)" }],
   resort: [{ value: "stay", label: "Room type (per night)" }],
   events: [{ value: "service", label: "Package (per event)" }],
+  sales: [{ value: "product", label: "Product" }],
   academy: [
     { value: "service", label: "Lesson with a coach (by appointment)" },
     { value: "class", label: "Group class (per session)" },
@@ -129,6 +130,10 @@ const DEMO_EXAMPLES: Record<string, DemoExamples> = {
     en: "“can I book a trial session this Saturday morning?”, “how much is a 60-minute private lesson?”, “cancel my booking for Monday”",
     ar: "«هل يمكنني حجز حصة تجريبية صباح يوم السبت؟»، «كم تبلغ تكلفة الدرس الخاص لمدة ستين دقيقة؟»، «أود إلغاء حجزي ليوم الاثنين»",
   },
+};
+
+DEMO_EXAMPLES.sales = {
+  en: "“new lead: Al Reem Contracting, Khalid 050 123 4567, needs 300 bags of tile adhesive for a villa project”, “do we have Gulf Horizon Interiors?”, “quote Al Noor 400 bags TA-200 at 8% off”, “what is due today?”",
 };
 
 export const demoExamples = (blueprintId?: string | null): DemoExamples => DEMO_EXAMPLES[blueprintId ?? ""] ?? SALON_EXAMPLES;
