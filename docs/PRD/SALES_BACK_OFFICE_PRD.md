@@ -1,6 +1,6 @@
 # Sales Desk: a sales back office on WhatsApp
 
-Product requirements, draft 4 · 19 December 2026
+Product requirements, draft 5 · 19 December 2026
 
 Decided so far: the product is called **Sales Desk**, it starts with its **own built-in CRM**, and
 the pilot customer is **Minotti Dry Mix** (section 3.1). Open points are in section 14.
@@ -339,12 +339,15 @@ quotation PDF exists until the answer is yes.** The AI never approves anything.
 | An item that is not on the price list | Any custom item or price |
 | Taking over an account owned by another agent | Always |
 
-**Who approves.**
+**Who approves (decided for the first release).**
 
-- **Level 1:** the agent's sales manager.
-- **Level 2 (optional):** the owner or general manager, for bigger exceptions (for example a
-  discount above 15%, or a total above AED 500,000). Level 2 is asked only after level 1 says yes.
-- **Nobody approves their own quotation.** A manager's own exception goes one level up.
+- **One level.** A manager approves. There is no second level for now.
+- **Only a manager can approve.** Agents and coordinators cannot.
+- **Nobody approves their own quotation.** A manager's own exception goes to another manager (or
+  the owner).
+- **These are settings, not fixed rules.** In Set-up › Approvals the owner can change who may
+  approve (managers only, or managers and the owner), whether a person may approve their own
+  quotation, and each rule and its limit. A second level can be added later as another setting.
 - **Stand-in:** a manager who is away names a stand-in for those dates.
 
 **The flow.**
@@ -376,7 +379,7 @@ quotation PDF exists until the answer is yes.** The AI never approves anything.
 **When nobody answers.**
 
 - A reminder to the approver after 2 working hours (the time is a setting).
-- After 1 working day, the request also goes to the stand-in or level 2.
+- After 1 working day, the request also goes to the stand-in, or to the other managers.
 - The agent always sees the status ("waiting for Omar since 10:40") and can send a nudge or
   withdraw the request.
 
@@ -397,7 +400,7 @@ quotation PDF exists until the answer is yes.** The AI never approves anything.
 **Reports for the owner:** average time to approve, how often each agent asks, and the average
 discount given by agent and by product.
 
-**Quotation statuses with approvals:** Draft → Awaiting approval → (Awaiting level 2) → Approved →
+**Quotation statuses with approvals:** Draft → Awaiting approval → Approved →
 Sent → Won / Lost / Expired. Side exits: Changes offered, Rejected, Withdrawn.
 
 ## 8. CRM connectors
@@ -591,12 +594,14 @@ What to know about this model:
 | Name and brand | **Sales Desk**, at `sales.ordr.ae` |
 | Pilot customer | **Minotti Dry Mix** (dry mix building materials, Ras Al Khaimah) |
 | CRM first step | **Built-in CRM first.** The pilot uses Excel, so data comes in by import. Connectors stay in phase 2. |
+| Approvals | **One level; only a manager approves; nobody approves their own.** All three are settings the owner can change (section 7.8). |
+| Dashboard design | Follow the layout patterns of mature inbox products such as Gallabox (left menu, list and detail side by side, pipeline board, saved views), in ordr's own colours and wording. |
 
 **Assumed unless you say otherwise**
 
 | Question | Working assumption |
 |---|---|
-| Quotation rules | Approval rules as in section 7.8, with one approval level to start. Minimum price per product is optional. Customer-specific prices wait until we see Minotti's price list. |
+| Quotation rules | Customer-specific prices wait until we see Minotti's price list. Minimum price per product is optional. |
 | Sending to the customer | Phase 1: the agent forwards the PDF themselves. |
 | Languages | English and Arabic. Voice notes in other languages are a pilot question for Minotti's team. |
 | Lead rule default | "Owner keeps it"; the manager can change it. |
