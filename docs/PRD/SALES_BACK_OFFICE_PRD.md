@@ -1,6 +1,6 @@
 # Sales Desk: a sales back office on WhatsApp
 
-Product requirements, draft 3 · 19 December 2026
+Product requirements, draft 4 · 19 December 2026
 
 Decided so far: the product is called **Sales Desk**, it starts with its **own built-in CRM**, and
 the pilot customer is **Minotti Dry Mix** (section 3.1). Open points are in section 14.
@@ -92,6 +92,50 @@ What we need from Minotti before building the quotation part:
 3. Two or three real quotations (to copy the layout, terms and numbering).
 4. How many sales agents and who approves discounts.
 5. A handful of real visiting cards from their customers, for testing the card reading.
+
+### 3.2 Market reference: Gallabox
+
+Gallabox is a good product to learn from. This comparison is based on its public website and
+pricing page on 19 December 2026; we have not used the product itself.
+
+**What Gallabox is.** A platform for a company's conversations **with its customers**: a shared
+team inbox for WhatsApp, Instagram and web chat; AI agents and chatbot flows that answer and
+qualify inbound leads; broadcasts and drip campaigns; click-to-WhatsApp ad tracking; WhatsApp
+forms, catalog and payments; a lead pipeline; and integrations (Zoho, HubSpot, Odoo, Pipedrive,
+Salesforce, LeadSquared, Google Sheets, Zapier). Plans in the UAE are AED 549, 1,214 and 2,319 a
+month (billed quarterly) for 3, 6 and 10 users, plus WhatsApp charges; the lead pipeline is in
+the top plan only.
+
+**The gaps, which are exactly where Sales Desk sits:**
+
+| Need of a field sales team | Gallabox (per its website) | Sales Desk |
+|---|---|---|
+| The **agent** talks to the assistant | No. The assistant talks to customers; staff work in the Gallabox inbox app | Yes. Agents only need WhatsApp |
+| Visiting card, voice note or shared contact into a customer record | Not offered | Core feature |
+| Duplicate check and "who owns this account" | Not mentioned; contacts are per phone number | Core feature, with a lead rule |
+| Company accounts with several contacts and projects | Contact and lead based | Accounts, contacts, enquiries, projects |
+| Quotations from a price list, with a PDF | Not offered (catalog and payments are for consumer checkout) | Core feature |
+| **Manager approval** of discounts, prices or terms | **None.** "Approval" there means Meta approving a message template; "escalation" means the bot handing a chat to a person | Core feature (section 7.8) |
+| Leads that start offline (site visits, exhibitions) | Built for leads that arrive by message or ad | Built for these |
+
+**What Gallabox does well that Sales Desk should borrow, in this order:**
+
+1. **Assignment rules and round-robin** for leads that message the company number directly.
+   ordr already has an inbox and hand-over to staff; Sales Desk adds "route to the account owner".
+2. **Internal notes and tags** on a conversation, invisible to the customer.
+3. **Saved views** for managers ("overdue follow-ups", "quotes awaiting approval", "my team").
+4. **Agent performance reports.**
+5. **Number masking and custom roles:** agents can work with customers without being able to
+   copy the whole customer list. This answers the owner's "contacts leave with the agent" worry.
+6. **Follow-up sequences to customers** after a quotation (phase 3; needs customer consent).
+7. **WhatsApp forms** (multi-field screens inside WhatsApp). Useful for correcting a card's
+   fields or for a manager's counter-offer, as an alternative to typing.
+
+Not worth copying for this product: broadcasts, ad tracking, Instagram, voice AI. They serve
+marketing teams, not field sales.
+
+**Positioning that follows:** Sales Desk is not another shared inbox. It is the back office for
+people who sell face to face. A company could use both.
 
 ## 4. The problems it solves
 
@@ -238,8 +282,8 @@ open quotation. What happens next follows the company's **lead rule**, set by th
   the list need a manager's price.
 - **Prices come from the price list only.** The assistant never invents a price. All sums are done
   by the server, not by the AI.
-- **Discount limits:** each agent has a limit. Above it, or below an item's minimum price, the
-  quotation goes to the manager, who approves or rejects with one tap on WhatsApp.
+- **Discount limits and approvals:** each agent has a limit. A quotation outside the rules goes
+  to a manager before any PDF exists. Section 7.8 describes the approval flows in full.
 - **The document:** numbered PDF with the company's logo, address and TRN, the customer's details,
   items, discount, VAT at 5%, total, validity, payment and delivery terms, and the agent's name
   and number. English, or English and Arabic.
@@ -279,6 +323,83 @@ Agents can also log in, but they are not required to. WhatsApp is their main scr
 | Coordinator | Dashboard work: clean up records, edit quotations, import and export. No approvals. |
 | Owner | Everything, plus team and billing. |
 
+### 7.8 Manager approvals
+
+**Principle: the server decides whether approval is needed, a person decides the answer, and no
+quotation PDF exists until the answer is yes.** The AI never approves anything.
+
+**What needs approval.** Rules the manager switches on and sets in the dashboard:
+
+| Rule | Example setting |
+|---|---|
+| Discount above the agent's limit | Agent limit 5% |
+| A price below the product's minimum price | Minimum set per product |
+| Quotation total above a value | Above AED 100,000 |
+| Terms outside the defaults | Credit longer than 30 days, validity longer than 15 days, free delivery |
+| An item that is not on the price list | Any custom item or price |
+| Taking over an account owned by another agent | Always |
+
+**Who approves.**
+
+- **Level 1:** the agent's sales manager.
+- **Level 2 (optional):** the owner or general manager, for bigger exceptions (for example a
+  discount above 15%, or a total above AED 500,000). Level 2 is asked only after level 1 says yes.
+- **Nobody approves their own quotation.** A manager's own exception goes one level up.
+- **Stand-in:** a manager who is away names a stand-in for those dates.
+
+**The flow.**
+
+1. The agent drafts the quotation in chat. The server checks the rules.
+2. If approval is needed, the assistant says **which rule** and **who decides**, and asks the agent
+   for a reason ("competitor quoted AED 26"). The reason is required.
+3. The approver gets a WhatsApp message: customer and project, items, list total, the discount or
+   term asked for, how far below minimum price (if at all), the agent's reason, and the last
+   price this customer was quoted. Three buttons: **Approve**, **Reject**, **Change**.
+4. The approver taps a button or simply writes ("ok but 8% max").
+   - **Approve:** the quotation is numbered, the PDF is made and sent to the agent.
+   - **Change (counter-offer):** the agent is told the new terms. If the agent accepts, the
+     quotation is issued at those terms with no second request.
+   - **Reject:** a reason is required and goes to the agent.
+5. The same queue is on the dashboard ("Waiting for me"), for managers at a desk.
+
+> **Sales Desk → Omar:** Approval needed · Priya · Gulf Star Contracting, Marina Tower project
+> 200 × Safety Helmet H2, 50 × Hi-vis Vest · list total AED 6,350
+> Asked: **10% discount** (her limit is 5%). Reason: competitor quoted AED 26 per helmet.
+> Last quote to this customer: 5% on 3 December.
+> [Approve] [Reject] [Change]
+>
+> **Omar:** 8% and payment in advance
+>
+> **Sales Desk → Priya:** Omar offers 8% with payment in advance instead of 10%. Issue the
+> quotation on those terms?
+
+**When nobody answers.**
+
+- A reminder to the approver after 2 working hours (the time is a setting).
+- After 1 working day, the request also goes to the stand-in or level 2.
+- The agent always sees the status ("waiting for Omar since 10:40") and can send a nudge or
+  withdraw the request.
+
+**After approval.**
+
+- Approval covers **that exact quotation**. A revision that stays inside what was approved (same
+  or smaller discount, same terms) needs no new approval. Anything beyond it goes back for one.
+- Every request keeps its record: who asked, why, who decided, when, and what was changed. It is
+  shown on the quotation in the dashboard and never printed on the customer's PDF.
+
+**Safety.**
+
+- An approver is recognised by their registered phone number. A forwarded approval message does
+  nothing when someone else taps it.
+- Approval requests to a manager who has not written in the last 24 hours go out as an approved
+  WhatsApp template with the three buttons (a WhatsApp rule, see section 10).
+
+**Reports for the owner:** average time to approve, how often each agent asks, and the average
+discount given by agent and by product.
+
+**Quotation statuses with approvals:** Draft → Awaiting approval → (Awaiting level 2) → Approved →
+Sent → Won / Lost / Expired. Side exits: Changes offered, Rejected, Withdrawn.
+
 ## 8. CRM connectors
 
 Two ways to run it. The company picks one:
@@ -312,7 +433,7 @@ one connector done well, behind a common interface so the next ones are cheaper.
 | AI assistant with server-checked tools; every action logged | New tool set: find or create company, contact, enquiry; draft quotation; notes; follow-ups |
 | Reading photos sent on WhatsApp; voice-note transcription | Visiting-card reading tuned and tested on real cards; shared-contact messages |
 | Catalog with prices, VAT, quotes worked out by the server | Price list with units and minimum prices; quotation documents and numbering |
-| Staff recognised by phone number; approve/decline buttons (events team) | Discount approval by button |
+| Staff recognised by phone number; approve/decline buttons (events team) | Approval rules, levels, counter-offers, reminders and stand-ins (section 7.8) |
 | Daily summary to the owner on WhatsApp | Agent follow-up reminders; manager sales summary |
 | Media storage (public pictures) | PDF generation (none today); private files for cards and quotations |
 | — | CRM data: companies, contacts, enquiries, activities, duplicate matching |
@@ -475,7 +596,7 @@ What to know about this model:
 
 | Question | Working assumption |
 |---|---|
-| Quotation rules | One discount limit per agent; above it the manager approves. Minimum price per product is optional. Customer-specific prices wait until we see Minotti's price list. |
+| Quotation rules | Approval rules as in section 7.8, with one approval level to start. Minimum price per product is optional. Customer-specific prices wait until we see Minotti's price list. |
 | Sending to the customer | Phase 1: the agent forwards the PDF themselves. |
 | Languages | English and Arabic. Voice notes in other languages are a pilot question for Minotti's team. |
 | Lead rule default | "Owner keeps it"; the manager can change it. |
@@ -483,8 +604,10 @@ What to know about this model:
 **Still open**
 
 1. **Pricing** of the product (per agent per month, with a minimum per company?). Not needed to
-   start the pilot.
+   start the pilot. For reference, Gallabox charges AED 549 to 2,319 a month for 3 to 10 users.
 2. **Minotti's inputs** listed in section 3.1.
+3. **Minotti's approval rules:** who approves, the discount limits, and whether a second level
+   (owner or general manager) is needed.
 
 ## 15. Suggested order of work
 
