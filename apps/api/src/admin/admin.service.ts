@@ -6,6 +6,9 @@ import { razatMenu } from "../actions/menu-razat";
 import type { AcademyDemo } from "../actions/demo-academy";
 
 import type { EventsDemo } from "../actions/demo-events";
+import type { SalesDemo } from "../actions/demo-sales";
+import { QuotationService } from "../sales/quotation.service";
+import { SalesService } from "../sales/sales.service";
 import { hashPassword } from "../auth/password";
 import { ClassFullError, type ClassRepository, type ClassSchedule, occurrences } from "../classes/types";
 import { temporaryPassword } from "../merchant/users.controller";
@@ -20,7 +23,7 @@ import { templateButtons, TemplateService } from "../templates/template.service"
 import { TOKENS } from "../tokens";
 
 /** Subdomains ordr.ae uses itself; the dashboard's host routing (apps/dashboard/lib/hosts.ts) skips the same names. */
-export const RESERVED_SLUGS = ["app", "www", "api", "admin", "mail", "staging", "demo", "pos", "booking"] as const;
+export const RESERVED_SLUGS = ["app", "www", "api", "admin", "mail", "staging", "demo", "pos", "booking", "sales"] as const;
 
 export interface TenantOverview {
   tenant: Tenant;
@@ -113,6 +116,8 @@ export class AdminService {
     @Optional() @Inject(MoneyService) private readonly money?: MoneyService,
     @Optional() @Inject(OrderService) private readonly orders?: OrderService,
     @Optional() @Inject(TemplateService) private readonly templates?: TemplateService,
+    @Optional() @Inject(SalesService) private readonly sales?: SalesService,
+    @Optional() @Inject(QuotationService) private readonly quotations?: QuotationService,
   ) {}
 
   async listTenants(): Promise<TenantOverview[]> {
@@ -296,6 +301,9 @@ export class AdminService {
         propertyId: o.propertyId ? (propertyIds.get(o.propertyId) ?? null) : null,
         maxGuests: o.maxGuests ?? null,
         units: o.units ?? null,
+        unit: o.unit ?? null,
+        code: o.code ?? null,
+        minPriceMinor: o.minPriceMinor ?? null,
         variants: (o.variants ?? []).map((v) => ({ name: v.name, sku: v.sku, priceMinor: v.priceMinor, stock: v.stock, sortOrder: v.sortOrder, isActive: v.isActive })),
         sortOrder: o.sortOrder,
         isActive: o.isActive,
@@ -340,7 +348,68 @@ export class AdminService {
       const shop = await this.loadCatalog(tenant.id, coffee, propertyIds);
       return this.seedSuite(events, coffee, shop, req);
     }
+    if (demo.sales) return this.seedSales(tenant, demo.sales, offeringIds, req.sampleBookings === true);
     return demo.suite ? this.seedSuite(tenant, demo.suite, { categoryIds, offeringIds, optionIds }, req) : tenant;
+  }
+
+  /**
+   * A Sales Desk demo: the letterhead and terms, and with the sample switched on an example team
+   * and a month of leads at different stages, one of them waiting for the manager. Everything goes
+   * through the same services the team uses, so the history and the numbers are real. The people
+   * have demo numbers, which never reach WhatsApp.
+   */
+  private async seedSales(tenant: Tenant, demo: SalesDemo, offeringIds: Map<string, string>, withSample = false): Promise<Tenant> {
+    const saved = (await this.tenants.updateSettings(tenant.id, demo.settings)) ?? tenant;
+    if (!withSample || !this.sales || !this.quotations) return saved;
+    const sales = this.sales;
+    const quotations = this.quotations;
+    const memberIds = new Map<string, string>();
+    for (const m of demo.seed.members) {
+      const made = await sales.saveMember(tenant.id, null, { name: m.name, phone: m.phone, role: m.role, discountLimitPercent: m.discountLimitPercent, language: m.language ?? null });
+      memberIds.set(m.id, made.id);
+    }
+    const team = await sales.listTeam(tenant.id);
+    const manager = team.find((m) => m.role === "manager");
+    const now = Date.now();
+    let made = 0;
+    for (const lead of demo.sample.leads) {
+      const member = team.find((m) => m.id === memberIds.get(lead.by));
+      if (!member) continue;
+      const actor = sales.actorForMember(member);
+      try {
+        const e = lead.enquiry;
+        const result = await sales.captureLead(tenant.id, actor, {
+          company: lead.company,
+          website: lead.website,
+          trn: lead.trn,
+          city: lead.city,
+          industry: lead.industry,
+          source: lead.source,
+          contact: { name: lead.contact.name, title: lead.contact.title, phones: [lead.contact.phone], email: lead.contact.email },
+          enquiry: e ? { title: e.title, project: e.project, location: e.location, details: e.details, valueMinor: e.valueMinor, followUpAt: e.followUpInDays === undefined ? undefined : new Date(now + e.followUpInDays * 86_400_000).toISOString(), followUpNote: e.followUpNote } : undefined,
+          note: lead.note,
+        });
+        made += 1;
+        if (result.enquiry && e && (e.stage || e.priority)) await sales.updateEnquiry(tenant.id, actor, result.enquiry.id, { stage: e.stage, priority: e.priority });
+        const want = lead.quotation;
+        if (!want) continue;
+        const lines = want.lines.flatMap((l) => (offeringIds.has(l.productId) ? [{ offeringId: offeringIds.get(l.productId)!, quantity: l.quantity, discountPercent: l.discountPercent }] : []));
+        if (!lines.length) continue;
+        const draft = await quotations.draft(tenant.id, actor, { accountId: result.account.id, contactId: result.contact?.id, enquiryId: result.enquiry?.id, lines });
+        if (want.state === "draft") continue;
+        const submitted = await quotations.submit(tenant.id, actor, draft.id);
+        if (want.state === "waiting") continue;
+        if (submitted.quotation.status === "awaiting_approval" && manager) await quotations.decide(tenant.id, sales.actorForMember(manager), draft.id, { decision: "approve", note: "Agreed for this volume" });
+        if (want.state === "approved") continue;
+        await quotations.send(tenant.id, actor, draft.id);
+        if (want.state === "won" || want.state === "lost") await quotations.close(tenant.id, actor, draft.id, { outcome: want.state, reason: want.lostReason });
+      } catch (err) {
+        // A sample that does not fit is left out; the company is created all the same.
+        this.logger.warn(`demo sales ${tenant.slug}: sample for ${lead.company} skipped: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+    this.logger.log(`demo sales ${tenant.slug}: ${team.length} team members, ${made} sample leads`);
+    return saved;
   }
 
   /** The team side of an events demo: the people, the head count each package needs, and what the assistant and the public page say. */

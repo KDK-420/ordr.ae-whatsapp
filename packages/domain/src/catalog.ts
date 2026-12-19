@@ -71,6 +71,10 @@ export interface Offering {
   maxGuests?: number;
   /** Stays: how many identical units exist (rooms, villas, tents); undefined means one. */
   units?: number;
+  /** Sales price lists: what one unit is ("bag", "ton", "m2"), the product code, and the lowest price a quotation may offer without approval. */
+  unit?: string;
+  code?: string;
+  minPriceMinor?: number;
   sortOrder: number;
   isActive: boolean;
   modifierGroups: ModifierGroup[];

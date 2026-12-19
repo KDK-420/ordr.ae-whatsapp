@@ -107,6 +107,18 @@ import { EventService } from "./staffing/event.service";
 import { StaffingController } from "./staffing/staffing.controller";
 import { StaffingService } from "./staffing/staffing.service";
 import type { StaffingRepository } from "./staffing/types";
+import { InMemorySalesRepository } from "./adapters/memory-sales";
+import { PrismaSalesRepository } from "./adapters/prisma-sales";
+import { AnthropicBackOffice } from "./sales/anthropic.backoffice";
+import { type BackOfficeAgent, BasicBackOffice } from "./sales/backoffice";
+import { SalesImportService } from "./sales/import.service";
+import { SalesInboundService } from "./sales/inbound.service";
+import { SalesNotifier } from "./sales/notifier";
+import { QuotationService } from "./sales/quotation.service";
+import { SalesRemindersService } from "./sales/reminders.service";
+import { SalesController, SalesFileLinkController } from "./sales/sales.controller";
+import { SalesService } from "./sales/sales.service";
+import type { SalesRepository } from "./sales/types";
 import { BookingReminderNotifier } from "./orders/booking-reminder";
 import { OrderNotifier } from "./orders/order-notifier";
 import { OrderService } from "./orders/order.service";
@@ -194,6 +206,8 @@ export interface AppOptions {
     inventory: InventoryRepository;
     classes: ClassRepository;
     staffing: StaffingRepository;
+    sales: SalesRepository;
+    backOffice: BackOfficeAgent;
   }>;
 }
 
@@ -215,7 +229,7 @@ export function seedTenantFromConfig(config: AppConfig): TenantContext {
       blueprintId: config.SEED_BLUEPRINT_ID,
       defaultLanguage: "en",
       timezone: "Asia/Dubai",
-      settings: ((demo) => demo.suite?.settings ?? demo.academy?.settings ?? demo.events?.settings ?? {})(demoDataFor(config.SEED_BLUEPRINT_ID, "tenant_seed", config.SEED_DEMO)),
+      settings: ((demo) => demo.suite?.settings ?? demo.academy?.settings ?? demo.events?.settings ?? demo.sales?.settings ?? {})(demoDataFor(config.SEED_BLUEPRINT_ID, "tenant_seed", config.SEED_DEMO)),
     },
     channel: {
       id: "channel_seed",
@@ -254,6 +268,20 @@ export class AppModule {
       ClassService,
       StaffingService,
       EventService,
+      SalesService,
+      SalesNotifier,
+      QuotationService,
+      SalesImportService,
+      SalesInboundService,
+      SalesRemindersService,
+      {
+        provide: TOKENS.BackOfficeAgent,
+        useFactory: (): BackOfficeAgent => {
+          if (overrides.backOffice) return overrides.backOffice;
+          if (!config.ANTHROPIC_API_KEY) return new BasicBackOffice();
+          return new AnthropicBackOffice({ apiKey: config.ANTHROPIC_API_KEY, model: config.ANTHROPIC_MODEL });
+        },
+      },
       StayService,
       CommerceService,
       MemoryService,
@@ -371,6 +399,7 @@ export class AppModule {
         { provide: TOKENS.InventoryRepository, useValue: overrides.inventory ?? inventory },
         { provide: TOKENS.ClassRepository, useValue: overrides.classes ?? new InMemoryClassRepository(demo.academy?.schedules ?? [], demo.academy?.plans ?? []) },
         { provide: TOKENS.StaffingRepository, useValue: overrides.staffing ?? new InMemoryStaffingRepository(demo.events?.staff ?? []) },
+        { provide: TOKENS.SalesRepository, useValue: overrides.sales ?? new InMemorySalesRepository(demo.sales?.seed) },
         { provide: TOKENS.PropertyRepository, useValue: overrides.properties ?? new InMemoryPropertyRepository(demo.properties) },
         { provide: TOKENS.StayRepository, useValue: new InMemoryStayRepository(memoryOrders, holds) },
         { provide: TOKENS.MediaRepository, useValue: overrides.media ?? new InMemoryMediaRepository() },
@@ -454,6 +483,9 @@ export class AppModule {
         overrides.staffing
           ? { provide: TOKENS.StaffingRepository, useValue: overrides.staffing }
           : { provide: TOKENS.StaffingRepository, useFactory: (p: PrismaService) => new PrismaStaffingRepository(p), inject: [PrismaService] },
+        overrides.sales
+          ? { provide: TOKENS.SalesRepository, useValue: overrides.sales }
+          : { provide: TOKENS.SalesRepository, useFactory: (p: PrismaService) => new PrismaSalesRepository(p), inject: [PrismaService] },
         overrides.handoffRequests
           ? { provide: TOKENS.HandoffRequestRepository, useValue: overrides.handoffRequests }
           : { provide: TOKENS.HandoffRequestRepository, useFactory: (p: PrismaService) => new PrismaHandoffRequestRepository(p), inject: [PrismaService] },
@@ -522,6 +554,8 @@ export class AppModule {
               InventoryController,
               ClassController,
               StaffingController,
+              SalesController,
+              SalesFileLinkController,
               StoreController,
               StoreEventsController,
             ]

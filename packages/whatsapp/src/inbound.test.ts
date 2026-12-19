@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buttonReplyWebhook, listReplyWebhook, locationWebhook, statusWebhook, textMessageWebhook } from "./fixtures";
+import { buttonReplyWebhook, contactsWebhook, listReplyWebhook, locationWebhook, statusWebhook, textMessageWebhook } from "./fixtures";
 import { parseWebhook } from "./inbound";
 
 describe("parseWebhook", () => {
@@ -23,6 +23,11 @@ describe("parseWebhook", () => {
   it("normalizes a location", () => {
     const [ev] = parseWebhook(locationWebhook(25.2, 55.27));
     expect(ev?.type === "message" && ev.content).toEqual({ kind: "location", latitude: 25.2, longitude: 55.27 });
+  });
+
+  it("normalizes a shared contact card", () => {
+    const [ev] = parseWebhook(contactsWebhook([{ name: { formatted_name: "Omar Haddad" }, phones: [{ phone: "+971 50 123 4567", wa_id: "971501234567" }], emails: [{ email: "omar@alfa.ae" }], org: { company: "Alfa Contracting", title: "Procurement" } }]));
+    expect(ev?.type === "message" && ev.content).toEqual({ kind: "contacts", contacts: [{ name: "Omar Haddad", phones: ["971501234567"], emails: ["omar@alfa.ae"], company: "Alfa Contracting", title: "Procurement" }] });
   });
 
   it("normalizes delivery statuses", () => {

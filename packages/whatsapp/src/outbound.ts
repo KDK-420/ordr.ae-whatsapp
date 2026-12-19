@@ -92,13 +92,21 @@ export interface ImageMessage {
   context?: ReplyContext;
 }
 
+/** A file sent as an attachment, such as a PDF. `link` must be reachable by Meta when the message is sent. */
+export interface DocumentMessage {
+  type: "document";
+  document: { link?: string; id?: string; caption?: string; filename?: string };
+  context?: ReplyContext;
+}
+
 export type OutboundMessage =
   | TextMessage
   | InteractiveButtonsMessage
   | InteractiveListMessage
   | LocationRequestMessage
   | TemplateMessage
-  | ImageMessage;
+  | ImageMessage
+  | DocumentMessage;
 
 export class MessageLimitError extends Error {
   constructor(message: string) {
@@ -223,4 +231,8 @@ export function template(name: string, languageCode: string, components?: Array<
 
 export function image(source: { link: string } | { id: string }, caption?: string): ImageMessage {
   return { type: "image", image: { ...source, caption } };
+}
+
+export function document(source: { link: string } | { id: string }, opts: { filename?: string; caption?: string } = {}): DocumentMessage {
+  return { type: "document", document: { ...source, filename: opts.filename, caption: opts.caption } };
 }

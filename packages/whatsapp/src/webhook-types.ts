@@ -71,7 +71,16 @@ export type RawMessage =
   | (RawMessageBase & { type: "document"; document: RawMedia & { filename?: string } })
   | (RawMessageBase & { type: "sticker"; sticker: RawMedia })
   | (RawMessageBase & { type: "reaction"; reaction: { message_id: string; emoji: string } })
+  | (RawMessageBase & { type: "contacts"; contacts: RawContact[] })
   | (RawMessageBase & { type: "unsupported"; errors?: RawError[] });
+
+/** One shared contact card, as Meta sends it (the fields we read). */
+export interface RawContact {
+  name?: { formatted_name?: string; first_name?: string; last_name?: string };
+  phones?: Array<{ phone?: string; wa_id?: string; type?: string }>;
+  emails?: Array<{ email?: string; type?: string }>;
+  org?: { company?: string; title?: string };
+}
 
 export interface RawMedia {
   id: string;

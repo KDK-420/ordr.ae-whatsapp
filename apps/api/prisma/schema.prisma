@@ -222,6 +222,12 @@ model Offering {
   maxGuests       Int?
   /// Stays: how many identical units exist (rooms, villas, tents); null means one
   units           Int?
+  /// Sales price lists: what one unit is ("bag", "ton", "m2")
+  unit            String?
+  /// Sales price lists: the product code
+  code            String?
+  /// Sales price lists: the lowest price (fils) a quotation may offer without a manager
+  minPriceMinor   Int?
   sortOrder       Int      @default(0)
   isActive        Boolean  @default(true)
   createdAt       DateTime @default(now())
@@ -1054,4 +1060,228 @@ model StaffAssignment {
   @@index([tenantId, orderId])
   @@index([tenantId, staffId, status])
   @@index([status, expiresAt])
+}
+
+/// Sales Desk: a person on the sales team, known by the WhatsApp number they write from.
+model SalesMember {
+  id                   String   @id @default(cuid())
+  tenantId             String
+  name                 String
+  /// E.164 digits without "+"
+  phone                String
+  /// agent, manager or coordinator
+  role                 String   @default("agent")
+  /// Largest discount this person may quote without approval; null uses the company rule
+  discountLimitPercent Float?
+  language             String?
+  isActive             Boolean  @default(true)
+  /// The dashboard login linked to this person
+  userId               String?  @unique
+  /// Who answers approvals for this manager while they are away
+  standInId            String?
+  /// Away dates, local YYYY-MM-DD, inclusive
+  awayFrom             String?
+  awayTo               String?
+  /// Local dates the morning list and the manager summary last went out
+  lastDigestOn         String?
+  lastSummaryOn        String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@unique([tenantId, phone])
+  @@index([tenantId, isActive])
+}
+
+/// Sales Desk: a customer company (or a person buying for themselves).
+model SalesAccount {
+  id             String    @id @default(cuid())
+  tenantId       String
+  name           String
+  /// The name without legal endings, punctuation and case, for finding the same company twice
+  nameKey        String
+  domain         String?
+  /// company or individual
+  type           String    @default("company")
+  industry       String?
+  trn            String?
+  address        String?
+  city           String?
+  /// SalesMember this customer belongs to
+  ownerId        String?
+  tags           String[]  @default([])
+  notes          String?
+  source         String?
+  createdByName  String?
+  lastActivityAt DateTime  @default(now())
+  archivedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([tenantId, nameKey])
+  @@index([tenantId, domain])
+  @@index([tenantId, trn])
+  @@index([tenantId, ownerId])
+  @@index([tenantId, lastActivityAt])
+}
+
+/// Sales Desk: a person at a customer.
+model SalesContact {
+  id         String   @id @default(cuid())
+  tenantId   String
+  accountId  String
+  name       String
+  title      String?
+  /// E.164 digits without "+"
+  phones     String[] @default([])
+  email      String?
+  /// Lower-case email, for matching
+  emailKey   String?
+  /// SalesFile holding the visiting card photo
+  cardFileId String?
+  notes      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([tenantId, accountId])
+  @@index([tenantId, emailKey])
+  @@index([phones], type: Gin)
+}
+
+/// Sales Desk: something a customer may buy. One card on the board.
+model SalesEnquiry {
+  id                 String    @id @default(cuid())
+  tenantId           String
+  /// Counts up per company
+  number             Int
+  accountId          String
+  contactId          String?
+  title              String
+  project            String?
+  location           String?
+  source             String?
+  /// One of the company's stage names while open
+  stage              String
+  /// open, won or lost
+  status             String    @default("open")
+  valueMinor         Int?
+  currency           String    @default("AED")
+  /// low, normal or high
+  priority           String    @default("normal")
+  ownerId            String?
+  nextFollowUpAt     DateTime?
+  followUpNote       String?
+  followUpRemindedAt DateTime?
+  lostReason         String?
+  details            String?
+  closedAt           DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@unique([tenantId, number])
+  @@index([tenantId, status, updatedAt])
+  @@index([tenantId, ownerId, status])
+  @@index([tenantId, accountId])
+  @@index([tenantId, nextFollowUpAt])
+}
+
+/// Sales Desk: one line in a customer's history. Never edited.
+model SalesActivity {
+  id          String   @id @default(cuid())
+  tenantId    String
+  accountId   String
+  enquiryId   String?
+  quotationId String?
+  /// note, call, visit, capture, stage, follow_up, quotation, approval, import or system
+  kind        String
+  text        String
+  actorName   String
+  memberId    String?
+  userId      String?
+  at          DateTime @default(now())
+
+  @@index([tenantId, accountId, at])
+  @@index([tenantId, enquiryId, at])
+  @@index([tenantId, at])
+}
+
+/// Sales Desk: a quotation. A revision is a new row that keeps the number and counts the revision up.
+model SalesQuotation {
+  id                 String    @id @default(cuid())
+  tenantId           String
+  /// As printed: "QT-0042", "QT-0042-R1"
+  number             String
+  seq                Int
+  revision           Int       @default(0)
+  accountId          String
+  contactId          String?
+  enquiryId          String?
+  ownerId            String?
+  /// draft, awaiting_approval, approved, changes_offered, rejected, sent, won, lost, expired or withdrawn
+  status             String    @default("draft")
+  currency           String    @default("AED")
+  /// The lines as quoted, kept as they were even when the price list changes later
+  lines              Json      @default("[]")
+  subtotalMinor      Int       @default(0)
+  discountMinor      Int       @default(0)
+  vatRate            Float     @default(0)
+  vatMinor           Int       @default(0)
+  totalMinor         Int       @default(0)
+  maxDiscountPercent Float     @default(0)
+  /// Local YYYY-MM-DD
+  validUntil         String
+  paymentTerms       String    @default("")
+  deliveryTerms      String    @default("")
+  notes              String?
+  /// Why a manager was asked and what they decided
+  approval           Json?
+  pdfFileId          String?
+  sentAt             DateTime?
+  createdByName      String    @default("")
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@unique([tenantId, seq, revision])
+  @@index([tenantId, status, createdAt])
+  @@index([tenantId, ownerId, status])
+  @@index([tenantId, accountId])
+  @@index([tenantId, enquiryId])
+}
+
+/// Sales Desk: the next enquiry and quotation number of each company.
+model SalesCounter {
+  tenantId String
+  /// enquiry or quotation
+  name     String
+  value    Int    @default(0)
+
+  @@id([tenantId, name])
+}
+
+/// Sales Desk: something the assistant prepared and showed to a team member, waiting for their yes.
+model SalesDraft {
+  id               String   @id @default(cuid())
+  tenantId         String
+  memberId         String
+  kind             String
+  payload          Json
+  /// The WhatsApp message that led to the draft; confirming needs a later one
+  inboundMessageId String
+  createdAt        DateTime @default(now())
+
+  @@index([tenantId, memberId, createdAt])
+}
+
+/// Sales Desk: a file kept privately (a visiting card photo, a quotation PDF). Served only to signed-in users of the company, or through a short-lived signed link.
+model SalesFile {
+  id        String   @id @default(cuid())
+  tenantId  String
+  /// card or quotation
+  kind      String
+  mimeType  String
+  filename  String?
+  sizeBytes Int
+  data      Bytes
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, createdAt])
 }

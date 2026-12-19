@@ -1,0 +1,64 @@
+{
+  "id": "sales",
+  "version": 1,
+  "name": "Sales Desk",
+  "description": "A back office on WhatsApp for a field sales team: leads from visiting cards, a customer book, quotations with manager approval, and follow-up reminders.",
+  "defaultLanguage": "en",
+  "languages": ["en", "ar"],
+  "offeringType": "product",
+  "fulfillmentTypes": ["delivery", "pickup"],
+  "orderStates": {
+    "initial": "pending",
+    "states": ["pending", "confirmed", "fulfilled", "cancelled"],
+    "transitions": [
+      { "from": "pending", "to": "confirmed", "on": "confirm" },
+      { "from": "pending", "to": "cancelled", "on": "cancel" },
+      { "from": "confirmed", "to": "fulfilled", "on": "fulfill" },
+      { "from": "confirmed", "to": "cancelled", "on": "cancel" }
+    ],
+    "terminal": ["fulfilled", "cancelled"]
+  },
+  "entryFlow": "main_menu",
+  "fallbackFlow": "main_menu",
+  "globalCommands": [
+    { "keywords": ["language", "lang", "اللغة", "لغة"], "flow": "language" }
+  ],
+  "dashboardModules": ["sales", "catalog", "inbox"],
+  "settings": {
+    "currency": "AED",
+    "vatRate": 0.05,
+    "vatInclusive": false,
+    "conversationStyle": "natural",
+    "memoryEnabled": false,
+    "sales": {
+      "stages": ["New", "Qualified", "Quoted", "Negotiation"],
+      "lostReasons": ["Price", "Chose a competitor", "Project cancelled", "No response", "Other"],
+      "sources": ["Site visit", "Visiting card", "Referral", "Exhibition", "Phone call", "Website"],
+      "leadRule": "first_owner",
+      "leadProtectionDays": 90,
+      "approvals": {
+        "enabled": true,
+        "discountAbovePercent": 5,
+        "totalAboveMinor": null,
+        "belowMinimumPrice": true,
+        "changedTerms": true,
+        "approvers": "managers",
+        "allowSelfApproval": false,
+        "reminderHours": 2,
+        "escalateHours": 8
+      },
+      "quotation": {
+        "prefix": "QT",
+        "validityDays": 15,
+        "paymentTerms": "100% advance before delivery",
+        "deliveryTerms": "Delivery within 3 working days of the confirmed order",
+        "notes": ""
+      },
+      "followUpDays": 3,
+      "digestHour": 8,
+      "summaryHour": 18,
+      "workingDays": [1, 2, 3, 4, 5, 6],
+      "workingHours": { "start": 8, "end": 18 }
+    }
+  }
+}

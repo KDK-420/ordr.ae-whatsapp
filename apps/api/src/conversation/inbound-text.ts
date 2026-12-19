@@ -16,6 +16,10 @@ export function textOf(content: InboundContent): string | null {
       return `[shared location: ${content.name ?? ""} ${content.address ?? ""} (${content.latitude}, ${content.longitude})]`.replace(/\s+/g, " ");
     case "media":
       return describeMedia(content);
+    case "contacts":
+      return content.contacts
+        .map((c) => `[shared contact: ${[c.name, c.title, c.company, ...c.phones.map((p) => `+${p.replace(/^\+/, "")}`), ...c.emails].filter(Boolean).join(", ")}]`)
+        .join("\n");
     default:
       return null;
   }

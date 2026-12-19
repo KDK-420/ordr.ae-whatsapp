@@ -247,6 +247,10 @@ export interface OfferingInput {
   propertyId?: string | null;
   maxGuests?: number | null;
   units?: number | null;
+  /** Sales price lists: unit of sale, product code and the lowest price allowed without approval. */
+  unit?: string | null;
+  code?: string | null;
+  minPriceMinor?: number | null;
   sortOrder?: number;
   isActive?: boolean;
   /** When present, replaces every modifier group of the offering. */

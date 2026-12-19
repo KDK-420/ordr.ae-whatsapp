@@ -39,6 +39,10 @@ export const OfferingSchema = z.object({
   propertyId: z.string().min(1).nullable().optional(),
   maxGuests: z.number().int().min(1).max(50).nullable().optional(),
   units: z.number().int().min(1).max(10_000).nullable().optional(),
+  /** Sales price lists: unit of sale ("bag", "ton"), product code and the lowest price a quotation may offer without approval. */
+  unit: z.string().trim().min(1).max(20).nullable().optional(),
+  code: z.string().trim().min(1).max(40).nullable().optional(),
+  minPriceMinor: Minor.nullable().optional(),
   sortOrder: z.number().int().min(0).optional(),
   isActive: z.boolean().optional(),
   modifierGroups: z.array(GroupSchema).max(20).optional(),
