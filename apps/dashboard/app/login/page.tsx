@@ -12,9 +12,9 @@ export default function LoginPage() {
   const router = useRouter();
 
   async function signedIn() {
-    // Crew go to their roster, an academy opens on its Home page, everyone else on their orders.
+    // Crew go to their roster, a sales desk opens on its enquiries, an academy on its Home page, everyone else on their orders.
     const who = await me().catch(() => null);
-    router.replace(who?.user.role === "crew" ? "/roster" : who?.tenant?.modules.includes("classes") ? "/home" : "/orders");
+    router.replace(who?.user.role === "crew" ? "/roster" : who?.tenant?.modules.includes("sales") ? "/sales" : who?.tenant?.modules.includes("classes") ? "/home" : "/orders");
   }
 
   return (

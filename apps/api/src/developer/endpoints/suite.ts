@@ -73,7 +73,7 @@ const SuiteView = obj({
   vatRate: num("VAT as a fraction, e.g. 0.05."),
   vatInclusive: bool("True when menu prices already include VAT."),
   deliveryFeeMinor: money("Delivery fee in fils, added to delivery orders."),
-  user: obj({ name: nullable(str()), email: str(), role: oneOf(["owner", "staff", "crew"]) }, "The signed-in login."),
+  user: obj({ name: nullable(str()), email: str(), role: oneOf(["owner", "staff", "crew", "agent"]) }, "The signed-in login."),
 });
 
 const SuiteChangeEvent = obj(

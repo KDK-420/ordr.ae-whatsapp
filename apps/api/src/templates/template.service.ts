@@ -124,6 +124,44 @@ export const DEFAULT_TEMPLATES: Array<{ purpose: string; name: string; category:
     } as Record<string, string>,
     examples: ["Khalid", "Demo Events", "#42 100 cups, Report 17:00 · Service 18:00 to 23:00, Marina Mall, Dubai (Barista)"],
   },
+  // Sales Desk: messages to the company's own sales team, never to its customers.
+  {
+    purpose: "sales_approval",
+    module: "sales",
+    name: "ordr_sales_approval",
+    category: "UTILITY",
+    parameters: ["number", "customer", "requester", "total", "reason"],
+    bodies: {
+      en: "Quotation {{1}} for {{2}} from {{3}} needs your approval. Total {{4}}. Reason: {{5}}. Tap Approve or Reject below, or reply here to ask for a change.",
+      ar: "عرض السعر {{1}} للعميل {{2}} من {{3}} بانتظار موافقتك. الإجمالي {{4}}. السبب: {{5}}. اضغط موافقة أو رفض في الأسفل، أو اكتب هنا لطلب تعديل.",
+    } as Record<string, string>,
+    examples: ["QT-0042", "Al Noor Contracting LLC", "Arun Nair", "AED 68,040.00", "discount 8% is above the 5% limit"],
+    buttons: { en: ["Approve", "Reject"], ar: ["موافقة", "رفض"] },
+  },
+  {
+    purpose: "sales_update",
+    module: "sales",
+    name: "ordr_sales_update",
+    category: "UTILITY",
+    parameters: ["tenant", "subject", "message"],
+    bodies: {
+      en: "Sales desk update from {{1}} about {{2}}: {{3}} Reply here to continue.",
+      ar: "تحديث من مكتب المبيعات في {{1}} بخصوص {{2}}: {{3}} اكتب هنا للمتابعة.",
+    } as Record<string, string>,
+    examples: ["Demo Building Materials", "quotation QT-0042", "Approved by Faisal Rahman. You can send it to the customer now."],
+  },
+  {
+    purpose: "sales_daily",
+    module: "sales",
+    name: "ordr_sales_daily",
+    category: "UTILITY",
+    parameters: ["name", "tenant", "summary"],
+    bodies: {
+      en: "Good day {{1}}. Your sales desk list from {{2}}: {{3}} Reply here to see the details.",
+      ar: "مرحباً {{1}}. قائمتك من مكتب المبيعات في {{2}}: {{3}} اكتب هنا لعرض التفاصيل.",
+    } as Record<string, string>,
+    examples: ["Arun", "Demo Building Materials", "3 follow-ups due today, 1 overdue, 2 quotations waiting for an answer."],
+  },
 ];
 
 /** The answer buttons under a template, in order; none for most. They are part of what Meta reviews. */

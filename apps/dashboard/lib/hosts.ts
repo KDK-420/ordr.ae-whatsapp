@@ -6,7 +6,7 @@
 export const SITE_BASE_DOMAINS = [process.env.SITE_BASE_DOMAIN ?? "ordr.ae", "localhost"];
 
 /** Subdomains that are ours, never a customer's. */
-export const RESERVED = new Set(["app", "www", "api", "admin", "mail", "staging", "demo", "pos", "booking"]);
+export const RESERVED = new Set(["app", "www", "api", "admin", "mail", "staging", "demo", "pos", "booking", "sales"]);
 
 export function customerSlug(host: string): string | null {
   const name = host.split(":")[0]!.toLowerCase();

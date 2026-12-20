@@ -1,11 +1,12 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import type { Customer } from "@ordr/domain";
 import type { DownloadedMedia, DownloadMediaOptions, InboundContent, InboundMessage, MarkReadOptions, MessageSender, OutboundMessage, SendResult, SendTarget } from "@ordr/whatsapp";
 import { ConversationService } from "../conversation/conversation.service";
 import { InboundQueue } from "../conversation/inbound-queue";
 import { type ConversationView, InboxError, InboxService, type MessageView } from "../inbox/inbox.service";
 import type { ConversationRepository, SessionStore, TenantRepository } from "../ports";
+import { SalesService } from "../sales/sales.service";
 import { TOKENS } from "../tokens";
 import { DEMO_WA_PREFIX, isDemoWaId } from "./demo-number";
 
@@ -46,6 +47,8 @@ export interface DemoCustomer {
   conversationId: string;
   language?: string;
   updatedAt: string;
+  /** A sales company's example team member: their role, so the Demo page can say who you are writing as. */
+  role?: "agent" | "manager" | "coordinator";
 }
 
 export interface DemoThread {
@@ -65,13 +68,38 @@ export class SimulatorService {
     @Inject(ConversationService) private readonly conversation: ConversationService,
     @Inject(InboundQueue) private readonly queue: InboundQueue,
     @Inject(InboxService) private readonly inbox: InboxService,
+    @Optional() @Inject(SalesService) private readonly sales?: SalesService,
   ) {}
 
   async listCustomers(tenantId: string): Promise<DemoCustomer[]> {
+    const team = await this.demoTeam(tenantId);
     const rows = await this.conversations.listConversations(tenantId, { limit: 200 });
     return rows
       .filter((r) => r.customer && isDemoWaId(r.customer.waId))
-      .map((r) => ({ waId: r.customer!.waId, name: r.customer!.name ?? "Demo customer", conversationId: r.id, language: r.customer!.language, updatedAt: r.updatedAt.toISOString() }));
+      .map((r) => {
+        const member = team.get(r.customer!.waId);
+        return { waId: r.customer!.waId, name: member?.name ?? r.customer!.name ?? "Demo customer", conversationId: r.id, language: r.customer!.language, updatedAt: r.updatedAt.toISOString(), ...(member ? { role: member.role } : {}) };
+      })
+      .sort((a, b) => Number(!!b.role) - Number(!!a.role));
+  }
+
+  /**
+   * A sales company's example team (made-up numbers) can be written as from the Demo page: each
+   * member gets a thread, so a demo starts as an agent sending a card or a manager approving.
+   * Real team members are never listed; they write from their own phones.
+   */
+  private async demoTeam(tenantId: string): Promise<Map<string, { name: string; role: "agent" | "manager" | "coordinator" }>> {
+    const out = new Map<string, { name: string; role: "agent" | "manager" | "coordinator" }>();
+    if (!this.sales) return out;
+    const ctx = await this.tenants.findContextById(tenantId);
+    if (!ctx || !this.sales.scopeOf(ctx.tenant)) return out;
+    for (const member of await this.sales.listTeam(tenantId, { includeInactive: false })) {
+      if (!isDemoWaId(member.phone)) continue;
+      out.set(member.phone, { name: member.name, role: member.role });
+      const customer = (await this.conversations.findCustomerByWaId(tenantId, member.phone)) ?? (await this.conversations.upsertCustomer(tenantId, member.phone, member.name));
+      await this.conversations.getOrCreateOpenConversation(tenantId, customer.id, ctx.channel.id);
+    }
+    return out;
   }
 
   async createCustomer(tenantId: string, name: string): Promise<DemoCustomer> {

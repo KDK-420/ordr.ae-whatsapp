@@ -215,6 +215,10 @@ export interface Offering {
   propertyId?: string | null;
   maxGuests?: number | null;
   units?: number | null;
+  /** Sales price lists: unit of sale ("bag"), product code, and the lowest price a quotation may offer without approval. */
+  unit?: string | null;
+  code?: string | null;
+  minPriceMinor?: number | null;
   sortOrder: number;
   isActive: boolean;
   modifierGroups: ModifierGroup[];
@@ -238,7 +242,8 @@ export interface StaffUser {
   id: string;
   email: string;
   name: string;
-  role: "owner" | "staff";
+  /** crew: an event team member's roster login. agent: a sales agent's login. Both are made on their own team page. */
+  role: "owner" | "staff" | "crew" | "agent";
   isActive: boolean;
 }
 
@@ -417,6 +422,8 @@ export interface DemoCustomer {
   conversationId: string;
   language?: string;
   updatedAt: string;
+  /** A sales company's example team member: their role. */
+  role?: "agent" | "manager" | "coordinator";
 }
 export interface DemoThread {
   customer: DemoCustomer;

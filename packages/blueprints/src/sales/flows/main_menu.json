@@ -1,0 +1,11 @@
+{
+  "id": "main_menu",
+  "entry": "handoff",
+  "nodes": [
+    {
+      "id": "handoff",
+      "type": "handoff",
+      "text": { "en": "The assistant is briefly unavailable. The office will reply here shortly.", "ar": "المساعد غير متاح حالياً. سيرد عليك المكتب هنا قريباً." }
+    }
+  ]
+}

@@ -8,7 +8,7 @@ const User = obj({
   tenantId: str("The business this login works for."),
   email: str(),
   name: nullable(str()),
-  role: oneOf(["owner", "staff", "crew"], "owner: everything; staff: day-to-day work; crew: event staff, roster only."),
+  role: oneOf(["owner", "staff", "crew", "agent"], "owner: everything; staff: day-to-day work; crew: event staff, roster only; agent: a sales agent, sales desk only."),
   platformAdmin: bool("True only for ordr.ae operators."),
 });
 

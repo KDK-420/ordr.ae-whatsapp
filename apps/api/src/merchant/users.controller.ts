@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, Patch, Post, UseGuards } from "@nestjs/common";
 import { z } from "zod";
-import { AuthGuard, CrewAllowed, CurrentUser } from "../auth/auth.guard";
+import { AgentAllowed, AuthGuard, CrewAllowed, CurrentUser } from "../auth/auth.guard";
 import type { AuthUser } from "../auth/auth.service";
 import { hashPassword, verifyPassword } from "../auth/password";
 import type { UserRecord, UserRepository } from "../ports";
@@ -72,6 +72,7 @@ export class MerchantUsersController {
 
   @Post("me/password")
   @CrewAllowed()
+  @AgentAllowed()
   @HttpCode(204)
   async changePassword(@CurrentUser() user: AuthUser, @Body() body: unknown): Promise<void> {
     const parsed = PasswordSchema.safeParse(body);

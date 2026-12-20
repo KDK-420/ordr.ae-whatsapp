@@ -8,6 +8,8 @@ import { type AgentAttachment, conversationStyle } from "../ai/agent";
 import { AssistantService } from "../ai/assistant.service";
 import type { AppConfig } from "../config";
 import type { BlueprintRegistry, ConversationRecord, ConversationRepository, DedupeStore, EventBus, HandoffRequestRepository, SessionStore, TenantContext, TenantRepository } from "../ports";
+import { SalesInboundService } from "../sales/inbound.service";
+import { SalesService } from "../sales/sales.service";
 import { StaffingService } from "../staffing/staffing.service";
 import { TOKENS } from "../tokens";
 import { InboundMediaService } from "./inbound-media.service";
@@ -67,6 +69,9 @@ export class ConversationService {
     @Inject(TOKENS.HandoffRequestRepository) private readonly requests: HandoffRequestRepository,
     /** Event businesses: a team member answering an invitation is not a customer conversation. */
     @Optional() @Inject(StaffingService) private readonly staffing?: StaffingService,
+    /** Sales Desk: the number belongs to the company's own sales team, not to its customers. */
+    @Optional() @Inject(SalesService) private readonly sales?: SalesService,
+    @Optional() @Inject(SalesInboundService) private readonly salesInbound?: SalesInboundService,
   ) {}
 
   async handleEvent(event: InboundEvent): Promise<void> {
@@ -100,8 +105,9 @@ export class ConversationService {
     const conversation = await this.conversations.getOrCreateOpenConversation(tenant.id, customer.id, channel.id);
     const receivedAt = new Date(event.timestamp * 1000);
     const natural = conversationStyle(tenant, blueprint) === "natural" && this.assistant.conversational;
+    const desk = this.salesInbound ? (this.sales?.scopeOf(tenant) ?? null) : null;
     // Media is fetched and transcribed before anything is stored, so the thread shows what arrived.
-    const received = event.content.kind === "media" ? await this.media.receive(ctx, event.content, { attachImages: natural, language: customer.language ?? tenant.defaultLanguage }) : null;
+    const received = event.content.kind === "media" ? await this.media.receive(ctx, event.content, { attachImages: desk ? this.salesInbound!.readsImages : natural, language: customer.language ?? tenant.defaultLanguage }) : null;
     // Independent writes and the session read run together: one round trip instead of three before the bot can think.
     const [, , session] = await Promise.all([
       this.conversations.recordMessage({
@@ -116,6 +122,18 @@ export class ConversationService {
       this.conversations.touchInbound(conversation.id, receivedAt),
       this.sessions.get(tenant.id, event.from),
     ]);
+
+    // A Sales Desk number is the team's own: the back office answers its members and nobody else. No customer flow runs on it.
+    if (desk) {
+      this.markRead(ctx, event.messageId, true);
+      try {
+        await this.deliver(ctx, conversation.id, event.from, await this.salesInbound!.handle({ ctx, scope: desk, from: event.from, messageId: event.messageId, content: event.content, conversationId: conversation.id, received }));
+      } catch (err) {
+        this.logger.error(`sales desk error for tenant ${tenant.id}, +${event.from}: ${err instanceof Error ? err.stack : String(err)}`);
+        await this.deliver(ctx, conversation.id, event.from, [text(APOLOGY[tenant.defaultLanguage] ?? APOLOGY.en!)]);
+      }
+      return;
+    }
 
     // A team member's yes or no to an event invitation is settled by the staffing rules, not by the bot.
     if (blueprint.dashboardModules.includes("staffing") && (await this.staffing?.handleInbound({ tenant, from: event.from, content: event.content }))) {

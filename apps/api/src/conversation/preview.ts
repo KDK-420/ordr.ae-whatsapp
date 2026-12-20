@@ -7,6 +7,11 @@ export function previewOf(payload: unknown): string {
     const caption = (p.image as { caption?: unknown } | undefined)?.caption;
     return typeof caption === "string" && caption.trim() ? `Image: ${caption.trim()}` : "Image";
   }
+  if (p.kind === "contacts" && Array.isArray(p.contacts)) return `Contact card: ${(p.contacts as Array<{ name?: string }>).map((c) => c.name).filter(Boolean).join(", ")}`;
+  if (p.type === "document") {
+    const doc = p.document as { filename?: unknown; caption?: unknown } | undefined;
+    return [typeof doc?.filename === "string" ? doc.filename : "Document", typeof doc?.caption === "string" ? doc.caption : ""].filter(Boolean).join(": ");
+  }
   if (typeof p.text === "string") return p.text;
   const text = p.text as { body?: unknown } | undefined;
   if (text && typeof text.body === "string") return text.body;

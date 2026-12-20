@@ -1,4 +1,4 @@
-import type { RawMessage, WebhookPayload } from "./webhook-types";
+import type { RawContact, RawMessage, WebhookPayload } from "./webhook-types";
 
 /** Builders for realistic webhook payloads. Used by tests and the simulator. */
 
@@ -120,4 +120,9 @@ export function statusWebhook(
       },
     ],
   };
+}
+
+/** A contact card shared from the sender's phone book. */
+export function contactsWebhook(contacts: RawContact[], base: FixtureBase = {}): WebhookPayload {
+  return envelope(base, { type: "contacts", contacts } as RawMessage);
 }

@@ -62,9 +62,14 @@ export function DemoSimulator() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [examples, setExamples] = useState(() => demoExamples(null));
+  // A sales company's number answers its own team, so the demo is written as a team member, not as a customer.
+  const [sales, setSales] = useState(false);
   useEffect(() => {
     me()
-      .then((s) => setExamples(demoExamples(s.tenant?.blueprintId)))
+      .then((s) => {
+        setExamples(demoExamples(s.tenant?.blueprintId));
+        setSales(s.tenant?.modules.includes("sales") ?? false);
+      })
       .catch(() => undefined);
   }, []);
 
@@ -147,14 +152,16 @@ export function DemoSimulator() {
         <div>
           <h1 className="text-lg font-semibold">{t("Demo")}</h1>
           <p className="mt-1 text-sm text-slate-500">
-            {t("Chat with the bot as a customer would on WhatsApp. Demo customers never reach Meta; everything else (bookings, orders, inbox) is real.")}
+            {sales
+              ? t("Write to your sales desk as one of the example team members would on WhatsApp. Nothing reaches a real phone; the customers, enquiries and quotations it creates are real.")
+              : t("Chat with the bot as a customer would on WhatsApp. Demo customers never reach Meta; everything else (bookings, orders, inbox) is real.")}
           </p>
         </div>
         <form onSubmit={create} className="flex gap-2">
           <input
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
-            placeholder={t("New customer name")}
+            placeholder={t(sales ? "Someone not on the team" : "New customer name")}
             className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand"
           />
           <button type="submit" disabled={busy || !newName.trim()} className="rounded-md bg-brand px-3 py-2 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50">
@@ -173,7 +180,7 @@ export function DemoSimulator() {
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700">{initials(c.name)}</span>
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{c.name}</span>
-                  <span className="block truncate text-xs text-slate-400">+{c.waId}</span>
+                  <span className="block truncate text-xs text-slate-400">{c.role ? t(c.role === "manager" ? "Sales manager" : c.role === "coordinator" ? "Coordinator" : "Sales agent") : sales ? t("Not on the team") : `+${c.waId}`}</span>
                 </span>
               </button>
             </li>
@@ -182,21 +189,30 @@ export function DemoSimulator() {
         <div className="rounded-lg border border-dashed border-slate-300 p-3 text-xs text-slate-500">
           <p className="font-medium text-slate-700">{t("Try")}</p>
           <ul className="mt-1 list-disc space-y-0.5 ps-4">
-            <li>{t("Natural style (Settings › Conversation): just talk, e.g.")} {examples.en}</li>
+            {sales ? <li>{t("As an agent, just write, e.g.")} {examples.en}</li> : <li>{t("Natural style (Settings › Conversation): just talk, e.g.")} {examples.en}</li>}
             {examples.ar ? (
               <li dir="rtl" lang="ar" className="list-none text-end">
                 {examples.ar}
               </li>
             ) : null}
-            <li>{t("Guided style: “hi” shows the menu; tap the buttons and list rows")}</li>
-            <li>{t("“I want to talk to someone” hands the chat to a human; reply from the Inbox and it shows up here")}</li>
+            {sales ? (
+              <>
+                <li>{t("A quotation above the discount limit goes to the manager: open the manager's thread and tap Approve or Reject")}</li>
+                <li>{t("Someone who is not on the team gets one polite line and nothing else")}</li>
+              </>
+            ) : (
+              <>
+                <li>{t("Guided style: “hi” shows the menu; tap the buttons and list rows")}</li>
+                <li>{t("“I want to talk to someone” hands the chat to a human; reply from the Inbox and it shows up here")}</li>
+              </>
+            )}
           </ul>
         </div>
         {error ? <p className="text-xs text-red-600">{error}</p> : null}
       </aside>
 
       <section className="flex justify-center">
-        {thread ? <Phone thread={thread} busy={busy} onSend={send} onRestart={restart} /> : <div className="pt-20 text-sm text-slate-400">{t("Pick or add a customer")}</div>}
+        {thread ? <Phone thread={thread} busy={busy} onSend={send} onRestart={restart} /> : <div className="pt-20 text-sm text-slate-400">{t(sales ? "Pick a team member" : "Pick or add a customer")}</div>}
       </section>
     </div>
   );

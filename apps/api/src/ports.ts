@@ -61,8 +61,12 @@ export interface NumberPoolRepository {
   setTenant(id: string, tenantId: string | null): Promise<PooledNumber | null>;
 }
 
-/** owner: everything. staff: the back office without owner-only screens. crew: an event team member who sees only their own roster. */
-export type UserRole = "owner" | "staff" | "crew";
+/**
+ * owner: everything. staff: the back office without owner-only screens. crew: an event team
+ * member who sees only their own roster. agent: a sales agent who sees only the sales desk
+ * (their customers, enquiries and quotations), not the inbox, the price list or the settings.
+ */
+export type UserRole = "owner" | "staff" | "crew" | "agent";
 
 export interface UserRecord {
   id: string;
@@ -247,6 +251,10 @@ export interface OfferingInput {
   propertyId?: string | null;
   maxGuests?: number | null;
   units?: number | null;
+  /** Sales price lists: unit of sale, product code and the lowest price allowed without approval. */
+  unit?: string | null;
+  code?: string | null;
+  minPriceMinor?: number | null;
   sortOrder?: number;
   isActive?: boolean;
   /** When present, replaces every modifier group of the offering. */

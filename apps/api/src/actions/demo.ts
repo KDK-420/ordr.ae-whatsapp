@@ -5,6 +5,7 @@ import { demoCatalog } from "./demo-catalog";
 import { type EventsDemo, demoEvents } from "./demo-events";
 import { demoResortCatalog } from "./demo-resort";
 import { demoRetailCatalog } from "./demo-retail";
+import { type SalesDemo, demoSales } from "./demo-sales";
 import { demoSalonCatalog } from "./demo-salon";
 import { demoSportsCatalog } from "./demo-sports";
 
@@ -20,6 +21,8 @@ export interface DemoData {
   academy?: AcademyDemo;
   /** Events demo: the team, the head count each package needs and the facts the assistant shares. */
   events?: EventsDemo;
+  /** Sales Desk demo: a price list with units and lowest prices, the example team and a month of made-up leads. */
+  sales?: SalesDemo;
 }
 
 /** Demo sets a restaurant can be seeded with besides the default menu. */
@@ -43,6 +46,10 @@ export function demoDataFor(blueprintId: string, tenantId: string, set?: DemoSet
   if (blueprintId === "events") {
     const events = demoEvents(tenantId);
     return { categories: events.categories, offerings: events.offerings, resources: events.resources, properties: [], events };
+  }
+  if (blueprintId === "sales") {
+    const sales = demoSales(tenantId);
+    return { categories: sales.categories, offerings: sales.offerings, resources: [], properties: [], sales };
   }
   return { ...demoCatalog(tenantId), resources: [], properties: [] };
 }

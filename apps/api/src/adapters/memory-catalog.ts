@@ -139,6 +139,9 @@ export class InMemoryCatalogRepository implements CatalogRepository {
       propertyId: input.propertyId ?? undefined,
       maxGuests: input.maxGuests ?? undefined,
       units: input.units ?? undefined,
+      unit: input.unit ?? undefined,
+      code: input.code ?? undefined,
+      minPriceMinor: input.minPriceMinor ?? undefined,
       sortOrder: input.sortOrder ?? this.offerings.length,
       isActive: input.isActive ?? true,
       modifierGroups: buildGroups(input.modifierGroups ?? []),
@@ -165,6 +168,9 @@ export class InMemoryCatalogRepository implements CatalogRepository {
     if (patch.propertyId !== undefined) o.propertyId = patch.propertyId ?? undefined;
     if (patch.maxGuests !== undefined) o.maxGuests = patch.maxGuests ?? undefined;
     if (patch.units !== undefined) o.units = patch.units ?? undefined;
+    if (patch.unit !== undefined) o.unit = patch.unit ?? undefined;
+    if (patch.code !== undefined) o.code = patch.code ?? undefined;
+    if (patch.minPriceMinor !== undefined) o.minPriceMinor = patch.minPriceMinor ?? undefined;
     if (patch.modifierGroups) o.modifierGroups = buildGroups(patch.modifierGroups);
     if (patch.variants) {
       const previous = new Map((o.variants ?? []).map((v) => [v.id, v]));

@@ -38,6 +38,8 @@ function render(m: OutboundMessage): string {
       return `[template ${m.template.name}]`;
     case "image":
       return `[image] ${m.image.caption ?? ""}`;
+    case "document":
+      return `[document ${m.document.filename ?? ""}] ${m.document.caption ?? ""}`;
   }
 }
 

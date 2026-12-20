@@ -598,3 +598,85 @@ gains `web` for the per-tenant virtual web channel.
   its entry there; `test/developer.e2e.test.ts` fails if a documented route does not exist.
 - Not available yet: push notifications to phones (APNs/FCM), customer accounts (customers order
   as guests), card payments in the app.
+
+## Sales Desk (blueprint `sales`)
+
+A back office on WhatsApp for a field sales team. The company's WhatsApp number belongs to the
+team, not to customers: agents send visiting cards and enquiries, the desk keeps the customer book,
+checks for duplicates, prepares quotations, asks a manager when a quotation goes beyond the limits
+and reminds people of follow-ups. Product description: `docs/PRD/SALES_BACK_OFFICE_PRD.md`.
+
+**Create one**: Admin › New merchant, business type "Sales desk". Tick "Add an example sales team,
+customers, enquiries and quotations" for a demo (14 dry-mix products, five team members with
+example numbers starting `000`, nine customers at different stages, one quotation waiting for
+approval). Example numbers never reach WhatsApp.
+
+**Who can write to the number**
+- A person on Sales team (matched by phone number, active) talks to the back-office assistant.
+- Anyone else gets one fixed polite line, at most once every six hours; the assistant never answers them.
+- With `ANTHROPIC_API_KEY` set the assistant is Claude with the sales tools (`src/sales/tools.ts`,
+  `anthropic.backoffice.ts`). Without it, `BasicBackOffice` answers fixed words only (due, enquiries,
+  quotations, waiting, find <name>). The Claude-backed assistant has been tested with a scripted
+  stand-in, not yet with live model calls: try it on staging before the pilot.
+
+**Roles and logins**
+- Sales roles live on `SalesMember`: agent, manager, coordinator. The business owner is above them.
+- Agents see their own and unassigned customers, enquiries and quotations. Managers, coordinators
+  and the owner see everything.
+- Dashboard logins are created from Sales team › Login (owner only). An agent gets the login role
+  `agent`: it opens the sales desk pages and "Your password" only; every other route answers 403
+  (`@AgentAllowed()` in `auth.guard.ts`). Managers and coordinators get a normal `staff` login.
+  Changing a member's sales role changes the login role with it. A switched-off member's login is refused.
+- In a sales company only the owner and sales managers can change the price list (by hand or by
+  import) and use the Demo page, because prices decide what needs approval and the Demo page can
+  write as any team member.
+
+**Whose customer is it** (Settings › Sales rules)
+- `first_owner` (default): a customer stays with whoever registered it; another agent who brings the
+  same company is told who has it. After 90 quiet days it can be taken over.
+- `shared`: anyone can add enquiries to any customer.
+- Duplicates: the same phone, email, tax number, website or name is "same"; a similar name is "likely".
+
+**Approvals** (one level, all in Settings › Sales rules)
+- A quotation waits for a manager when a discount is above the limit (the person's own limit, else
+  the company's, default 5%), a price is below the product's lowest price, the total is above a
+  figure, or the terms were changed. Each rule can be switched off.
+- Approvers: sales managers (default), or managers and the owner. The person who prepared a
+  quotation cannot approve it unless "A manager may approve their own quotation" is on; when no
+  other manager can decide, it goes to the owner.
+- The manager gets the request on WhatsApp with Approve / Reject / Change buttons
+  (`sq:ok|no|chg:<quotationId>`) and can also decide on the Quotations page. A reminder goes out
+  after 2 working hours and the other managers are asked after 8 (both configurable).
+- Statuses: draft → awaiting_approval → approved → sent → won / lost / expired; side exits
+  changes_offered, rejected, withdrawn. A revision is a new quotation linked to the old one.
+
+**Quotation PDF**: `src/sales/pdf.ts` (pdfkit, Latin text only). Stamped DRAFT until approved. The
+company's address and phone come from Settings › Business profile; tax number, email, website,
+terms, validity and the footer note from Settings › Sales rules. On WhatsApp it is sent as a
+document through a signed link (`/v1/sales/files/:id`, valid 15 minutes). The layout is a sensible
+default; adjust it when the pilot customer's own quotation samples arrive.
+
+**Dashboard**: Enquiries (list or board, history, note/call/visit), Customers (duplicate check while
+typing, contacts, card photos, Excel/CSV import and export), Quotations (editor, approval, PDF,
+revise, won/lost), Sales team, Price list (code, unit, lowest price; import from Excel), Settings ›
+Sales rules. Arabic and dark theme are supported; names, notes and server messages stay as typed.
+
+**API** (all under `/merchant/sales`, see `sales.controller.ts`): `me`, `overview`, `settings`,
+`team`, `accounts`, `duplicates`, `leads`, `enquiries`, `follow-ups`, `notes`, `products`,
+`quotations` (+ `submit`, `decide`, `accept-offer`, `send`, `revise`, `close`, `withdraw`, `pdf`),
+`files/:id`, `import/customers`, `import/products`, `export/<customers|enquiries|quotations>.csv`.
+
+**WhatsApp templates** to register before going live (used outside the 24-hour window):
+`ordr_sales_approval`, `ordr_sales_update`, `ordr_sales_daily`.
+
+**Data**: migration `20261219090000_sales_desk` adds `SalesMember`, `SalesAccount`, `SalesContact`,
+`SalesEnquiry`, `SalesActivity`, `SalesQuotation`, `SalesDraft`, `SalesFile`, `SalesCounter`, and
+three columns on the product table (`unit`, `code`, `minPriceMinor`). Nothing existing is changed.
+
+**Tests**: `src/sales/*.test.ts`, `test/sales.e2e.test.ts`, `test/integration/sales.test.ts`
+(Postgres), and the sales case in `test/admin.e2e.test.ts`.
+
+**Not built or not proven yet**: CRM connectors, sending the quotation to the customer from the
+desk's number, sales reports, Arabic text in the PDF. Reading real visiting-card photos and voice
+notes goes through the same media handling as the other business types and the Claude-backed
+assistant; neither has been tried with real cards or recordings.

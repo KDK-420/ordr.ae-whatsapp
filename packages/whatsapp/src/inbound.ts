@@ -15,7 +15,17 @@ export type InboundContent =
     }
   | { kind: "media"; mediaType: "image" | "video" | "audio" | "document" | "sticker"; mediaId: string; mimeType: string; caption?: string; filename?: string }
   | { kind: "reaction"; messageId: string; emoji: string }
+  | { kind: "contacts"; contacts: SharedContact[] }
   | { kind: "unsupported"; rawType: string };
+
+/** A contact card someone shared from their phone book. */
+export interface SharedContact {
+  name: string;
+  phones: string[];
+  emails: string[];
+  company?: string;
+  title?: string;
+}
 
 export interface InboundMessage {
   type: "message";
@@ -105,6 +115,17 @@ export function normalizeContent(raw: RawMessage): InboundContent {
     }
     case "reaction":
       return { kind: "reaction", messageId: raw.reaction.message_id, emoji: raw.reaction.emoji };
+    case "contacts":
+      return {
+        kind: "contacts",
+        contacts: (raw.contacts ?? []).map((c) => ({
+          name: c.name?.formatted_name ?? [c.name?.first_name, c.name?.last_name].filter(Boolean).join(" "),
+          phones: (c.phones ?? []).map((p) => p.wa_id ?? p.phone ?? "").filter(Boolean),
+          emails: (c.emails ?? []).map((e) => e.email ?? "").filter(Boolean),
+          company: c.org?.company || undefined,
+          title: c.org?.title || undefined,
+        })),
+      };
     default:
       // Meta adds message types over time; anything we do not model lands here.
       return { kind: "unsupported", rawType: (raw as RawMessageBase & { type: string }).type };

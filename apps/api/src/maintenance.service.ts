@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { CommerceService } from "./commerce/commerce.service";
 import { DailySummaryService } from "./reports/daily-summary.service";
+import { SalesRemindersService } from "./sales/reminders.service";
 import { SchedulingService } from "./scheduling/scheduling.service";
 import { StaffingService } from "./staffing/staffing.service";
 import { TemplateService } from "./templates/template.service";
@@ -17,6 +18,7 @@ export class MaintenanceService {
     @Optional() @Inject(DailySummaryService) private readonly summaries?: DailySummaryService,
     @Optional() @Inject(StaffingService) private readonly staffing?: StaffingService,
     @Optional() @Inject(TemplateService) private readonly templates?: TemplateService,
+    @Optional() @Inject(SalesRemindersService) private readonly salesDesk?: SalesRemindersService,
   ) {}
 
   start(intervalMs = 60_000): void {
@@ -50,6 +52,12 @@ export class MaintenanceService {
       if (team.expired || team.reminded) this.logger.log(`event team: ${team.expired} invitation(s) ran out, ${team.reminded} reminder(s) sent`);
     } catch (err) {
       this.logger.error(`event team housekeeping failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    try {
+      const desk = await this.salesDesk?.tick(now);
+      if (desk && (desk.expired || desk.approvalReminders || desk.digests || desk.summaries)) this.logger.log(`sales desk: ${desk.expired} quotation(s) ran out, ${desk.approvalReminders} approval reminder(s), ${desk.digests} morning list(s), ${desk.summaries} summar${desk.summaries === 1 ? "y" : "ies"}`);
+    } catch (err) {
+      this.logger.error(`sales desk housekeeping failed: ${err instanceof Error ? err.message : String(err)}`);
     }
     try {
       await this.templates?.tick(now);

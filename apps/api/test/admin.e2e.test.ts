@@ -70,7 +70,7 @@ describe("platform admin: tenants and the number pool", () => {
     const before = await request(server()).get("/merchant/admin/overview").set("authorization", auth);
     expect(before.status).toBe(200);
     expect(before.body.tenants.map((t: { tenant: { slug: string } }) => t.tenant.slug)).toEqual(["seed"]);
-    expect(before.body.verticals.map((v: { id: string }) => v.id).sort()).toEqual(["academy", "events", "resort", "restaurant", "retail", "salon", "sports"]);
+    expect(before.body.verticals.map((v: { id: string }) => v.id).sort()).toEqual(["academy", "events", "resort", "restaurant", "retail", "sales", "salon", "sports"]);
 
     const added = await request(server())
       .post("/merchant/admin/numbers")
@@ -217,7 +217,8 @@ describe("platform admin: tenants and the number pool", () => {
     // The sample parents have a name and no phone number: nothing can be sent to them.
     expect(people.every((p) => p.customer?.name && p.customer.phone === undefined)).toBe(true);
     expect(people.find((p) => p.name === "Lina Haddad")!.passes[0]!.sessionsUsed).toBeGreaterThan(0);
-    const today = new Date().toISOString().slice(0, 10);
+    // The academy's own day (Dubai, four hours ahead): late in the UTC evening it is already tomorrow there.
+    const today = new Date(Date.now() + 4 * 3_600_000).toISOString().slice(0, 10);
     const day = (n: number) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
     const sessions = (await request(server()).get(`/merchant/classes/sessions?from=${day(-7)}&to=${day(13)}`).set("authorization", demoOwner.auth)).body.sessions as Array<{ scheduleId: string; startAt: string; capacity: number; booked: number; waitlisted: number }>;
     expect(sessions.every((s) => s.booked <= s.capacity)).toBe(true);
@@ -289,5 +290,44 @@ describe("platform admin: tenants and the number pool", () => {
     expect(await defaults(owner.auth)).toEqual(expect.arrayContaining(["ordr_staff_invite", "ordr_staff_update"]));
     expect(await defaults(salonOwner.auth)).not.toContain("ordr_staff_invite");
     expect(await defaults(owner.auth)).not.toContain("ordr_class_update");
+  });
+
+  it("creates a sales company with its price list, and with the sample a team and a month of leads at different stages", async () => {
+    const { auth } = await login(ADMIN.email, ADMIN.password);
+    const plain = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Plain Materials", blueprintId: "sales", ownerEmail: "owner@plain.test", ownerName: "Owner" });
+    expect(plain.status).toBe(201);
+    const plainOwner = await login("owner@plain.test", plain.body.owner.temporaryPassword);
+    // Without the tick there is a price list and nothing made up: no team, no customers.
+    expect((await request(server()).get("/merchant/sales/products").set("authorization", plainOwner.auth)).body.products).toHaveLength(14);
+    expect((await request(server()).get("/merchant/sales/team").set("authorization", plainOwner.auth)).body.team).toEqual([]);
+    expect((await request(server()).get("/merchant/sales/accounts").set("authorization", plainOwner.auth)).body.accounts).toEqual([]);
+    // "sales" is a name ordr.ae keeps for itself.
+    expect((await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Sales", slug: "sales", blueprintId: "sales", ownerEmail: "x@sales.test", ownerName: "X" })).body.tenant?.slug).not.toBe("sales");
+
+    const demo = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Demo Building Materials", blueprintId: "sales", ownerEmail: "owner@demomaterials.test", ownerName: "Demo", sampleBookings: true });
+    expect(demo.status).toBe(201);
+    const owner = await login("owner@demomaterials.test", demo.body.owner.temporaryPassword);
+    const get = async (path: string) => (await request(server()).get(path).set("authorization", owner.auth)).body;
+    const team = (await get("/merchant/sales/team")).team as Array<{ name: string; role: string; phone: string }>;
+    expect(team.map((m) => m.role).sort()).toEqual(["agent", "agent", "agent", "coordinator", "manager"]);
+    // The example people have numbers no phone can have.
+    expect(team.every((m) => m.phone.startsWith("000"))).toBe(true);
+    expect((await get("/merchant/sales/accounts")).accounts).toHaveLength(9);
+    const enquiries = (await get("/merchant/sales/enquiries")).enquiries as Array<{ status: string; stage: string }>;
+    expect(enquiries).toHaveLength(8);
+    expect(enquiries.filter((e) => e.status === "won")).toHaveLength(1);
+    expect(enquiries.filter((e) => e.status === "lost")).toHaveLength(1);
+    const quotations = (await get("/merchant/sales/quotations")).quotations as Array<{ number: string; status: string; maxDiscountPercent: number; approval?: { reasons: string[]; decidedByName?: string } }>;
+    expect(quotations.map((q) => q.status).sort()).toEqual(["approved", "awaiting_approval", "draft", "lost", "sent", "sent", "won"]);
+    // The 8% one waits for the manager; the 4% ones went through on their own.
+    expect(quotations.find((q) => q.status === "awaiting_approval")).toMatchObject({ maxDiscountPercent: 8, approval: { reasons: [expect.stringContaining("8%")] } });
+    expect(quotations.find((q) => q.status === "approved")!.approval).toBeUndefined();
+    // Nothing left the platform: every message went to a demo number or nowhere.
+    expect(sender.sent.every((m) => m.target.to.startsWith("000"))).toBe(true);
+    expect(await get("/merchant/sales/overview")).toMatchObject({ teamSize: 5, awaitingApproval: 1, wonThisMonth: 1, lostThisMonth: 1 });
+    // The sales company is offered the sales messages and not the event team's.
+    const defaults = ((await get("/merchant/templates")).defaults as Array<{ name: string }>).map((d) => d.name);
+    expect(defaults).toEqual(expect.arrayContaining(["ordr_sales_approval", "ordr_sales_update", "ordr_sales_daily"]));
+    expect(defaults).not.toContain("ordr_staff_invite");
   });
 });

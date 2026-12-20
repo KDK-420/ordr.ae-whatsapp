@@ -39,4 +39,6 @@ export const TOKENS = {
   InventoryRepository: Symbol("InventoryRepository"),
   ClassRepository: Symbol("ClassRepository"),
   StaffingRepository: Symbol("StaffingRepository"),
+  SalesRepository: Symbol("SalesRepository"),
+  BackOfficeAgent: Symbol("BackOfficeAgent"),
 } as const;

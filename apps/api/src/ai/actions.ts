@@ -22,6 +22,19 @@ export const ACTION_LABELS: Record<string, string> = {
   cancel_stay: "Cancel a stay",
   checkout: "Place an order",
   hand_over_to_human: "Ask the team to step in",
+  // Sales Desk: what the back-office assistant did for a team member.
+  confirm_lead: "Register a lead",
+  update_enquiry: "Change an enquiry",
+  close_enquiry: "Close an enquiry",
+  add_note: "Add a note",
+  draft_quotation: "Draft a quotation",
+  change_quotation: "Change a quotation",
+  submit_quotation: "Submit a quotation",
+  send_quotation_pdf: "Send a quotation PDF",
+  accept_offer: "Accept a manager's offer",
+  revise_quotation: "Revise a quotation",
+  close_quotation: "Close a quotation",
+  decide_quotation: "Decide on a quotation",
 };
 
 const MAX = 200;
