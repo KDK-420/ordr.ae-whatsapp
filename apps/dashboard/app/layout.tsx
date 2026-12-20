@@ -6,7 +6,7 @@ import { BOOT_SCRIPT } from "@/lib/boot";
 
 export const metadata: Metadata = {
   title: { default: "ordr.ae", template: "%s | ordr.ae" },
-  description: "WhatsApp ordering for restaurants, salons and clinics in the UAE.",
+  description: "Run your business on WhatsApp. Made in the UAE.",
   // Home-screen install on iPhone: the only way Apple delivers Web Push to a site.
   appleWebApp: { capable: true, title: "ordr.ae", statusBarStyle: "default" },
 };

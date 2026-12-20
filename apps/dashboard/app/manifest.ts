@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "ordr.ae",
     short_name: "ordr.ae",
-    description: "WhatsApp ordering for restaurants, salons and clinics in the UAE.",
+    description: "Run your business on WhatsApp. Made in the UAE.",
     start_url: "/inbox",
     scope: "/",
     display: "standalone",
