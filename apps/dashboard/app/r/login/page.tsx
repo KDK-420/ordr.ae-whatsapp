@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { StaffLogin } from "@/components/suite/login";
+import { LIGHT_ONLY_SCRIPT } from "@/lib/boot";
 import { customerSlug } from "@/lib/hosts";
 import { type PublicStore, staffTheme, themeStyle } from "@/lib/suite";
 
@@ -19,5 +20,11 @@ export default async function StaffLoginPage() {
     .then((res) => (res.ok ? (res.json() as Promise<PublicStore>) : null))
     .catch(() => null);
   const name = store?.name ?? slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-  return <StaffLogin name={name} logoUrl={store?.theme?.logoUrl} style={themeStyle(staffTheme(store?.theme))} next="/admin" />;
+  return (
+    <>
+      {/* This page has one light look; see useLightOnly. */}
+      <script dangerouslySetInnerHTML={{ __html: LIGHT_ONLY_SCRIPT }} />
+      <StaffLogin name={name} logoUrl={store?.theme?.logoUrl} style={themeStyle(staffTheme(store?.theme))} next="/admin" />
+    </>
+  );
 }

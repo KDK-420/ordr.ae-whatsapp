@@ -1,12 +1,14 @@
 "use client";
 
 import type { CSSProperties } from "react";
+import { useLightOnly } from "@/components/auth/light-only";
 import { SignInForm } from "@/components/auth/sign-in-form";
 
 const POINTS = ["Orders from the website, WhatsApp and the counter", "Kitchen display, point of sale and stock", "Every change shows up on every screen"];
 
 /** Staff sign-in on a shop's own host, in the shop's colours: its brand on the left, the form on the right. */
 export function StaffLogin({ name, logoUrl, style, next }: { name: string; logoUrl?: string; style: CSSProperties; next: string }) {
+  useLightOnly();
   const mark = logoUrl ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={logoUrl} alt="" className="h-14 w-14 rounded-full bg-white object-contain p-1" />

@@ -5,6 +5,7 @@ import { cache } from "react";
 import { CompanyLogin } from "@/components/auth/company-login";
 import { PlatformLogin } from "@/components/auth/platform-login";
 import { homeFor, type Me } from "@/lib/api";
+import { LIGHT_ONLY_SCRIPT } from "@/lib/boot";
 import { customerSlug } from "@/lib/hosts";
 import { ORDR_STAFF_THEME, themeStyle } from "@/lib/suite";
 
@@ -59,5 +60,11 @@ export default async function LoginPage() {
 
   // The company's colours when it chose to keep them on staff screens (Settings, store theme), else ordr's own look.
   const colours = company.theme.staffColors === "store" ? company.theme : ORDR_STAFF_THEME;
-  return <CompanyLogin slug={company.slug} name={company.name} label={company.brand.text || company.name} logoUrl={company.brand.logoUrl} style={themeStyle(colours)} />;
+  return (
+    <>
+      {/* This page has one light look; see useLightOnly. */}
+      <script dangerouslySetInnerHTML={{ __html: LIGHT_ONLY_SCRIPT }} />
+      <CompanyLogin slug={company.slug} name={company.name} label={company.brand.text || company.name} logoUrl={company.brand.logoUrl} style={themeStyle(colours)} />
+    </>
+  );
 }

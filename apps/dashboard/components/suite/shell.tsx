@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useLightOnly } from "@/components/auth/light-only";
 import { logout } from "@/lib/api";
 import { customerSlug } from "@/lib/hosts";
 import { getSuite, type Branch, staffTheme, type SuiteModule, type SuiteView, type Theme, themeStyle } from "@/lib/suite";
@@ -72,14 +73,7 @@ export function SuiteProvider({ base: serverBase, hostSlug: serverSlug, children
 
   // The staff apps have one light look (the kitchen screen is dark by design). On a shop's own address /admin/* also matches
   // the dashboard's pre-paint script, which may have switched the page to the dashboard's dark theme: undo that here.
-  useEffect(() => {
-    const root = document.documentElement;
-    const wasDark = root.classList.contains("dark");
-    root.classList.remove("dark");
-    return () => {
-      if (wasDark) root.classList.add("dark");
-    };
-  }, []);
+  useLightOnly();
 
   useEffect(() => {
     void reload();

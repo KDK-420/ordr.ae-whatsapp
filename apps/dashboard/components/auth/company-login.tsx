@@ -1,6 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
+import { useLightOnly } from "@/components/auth/light-only";
 import { SignInForm } from "@/components/auth/sign-in-form";
 import { homeFor, me } from "@/lib/api";
 
@@ -9,6 +10,7 @@ import { homeFor, me } from "@/lib/api";
  * only its own people can sign in. It opens the dashboard on the same host.
  */
 export function CompanyLogin({ slug, name, label, logoUrl, style }: { slug: string; name: string; /** The brand text, when the company wrote one; else its name. */ label: string; logoUrl?: string | null; style: CSSProperties }) {
+  useLightOnly();
   const mark = logoUrl ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={logoUrl} alt="" className="h-14 w-14 rounded-full bg-white object-contain p-1" />
