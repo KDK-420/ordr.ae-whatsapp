@@ -27,7 +27,7 @@ export const home = {
     statsLabel: "Platform highlights",
     stats: [
       ["24/7", "Customer conversations, even after hours"],
-      ["2 products", "POS and Booking built for your workflow"],
+      ["3 products", "POS, Booking and Sales Desk, built for your workflow"],
       ["AR + EN", "Support customers in Arabic and English"],
       ["Human handoff", "Bring your team in when it matters"],
     ],
@@ -43,8 +43,8 @@ export const home = {
     },
     products: {
       label: "Meet the products",
-      h2: "One conversation.<br>Two powerful ways to sell.",
-      intro: "Built for the way service and retail businesses actually work, without forcing customers to use another app.",
+      h2: "One platform.<br>Three products on WhatsApp.",
+      intro: "Built for the way service businesses, shops and field sales teams actually work, without forcing anyone to use another app.",
       pos: {
         pill: "For restaurants & shops",
         p: "The till, the kitchen screen, stock, your own ordering website and WhatsApp ordering, working as one system. For restaurants, cafés and coffee shops, with WhatsApp ordering for grocery stores and shops.",
@@ -61,6 +61,18 @@ export const home = {
         month: "November 2026 ▾",
         days: ["Mon", "Tue", "Wed", "Thu", "Fri"],
         note: "✓ Booking confirmed",
+      },
+      sales: {
+        pill: "For field sales teams",
+        p: "Your agents send a visiting card or an enquiry on WhatsApp. Sales Desk checks whether the customer is already in your book, saves the lead, prepares the quotation and asks a manager when the discount goes beyond the limit.",
+        link: "Explore ordr Sales Desk",
+        customer: "Al Reem Contracting",
+        line: ["Tile adhesive TA-200", "300 bags, 8% off", "AED 7,176.00"],
+        total: ["Total with VAT", "AED 7,534.80"],
+        reason: "Discount of 8% is above the 5% limit",
+        approve: "Approve",
+        reject: "Reject",
+        note: "✓ Approved by the manager",
       },
     },
     suite: {
@@ -154,7 +166,7 @@ export const home = {
     statsLabel: "أبرز مزايا المنصة",
     stats: [
       ["24/7", "محادثات مع العملاء، حتى بعد ساعات العمل"],
-      ["منتجان", "POS وBooking مصممان لطريقة عملك"],
+      ["3 منتجات", "POS وBooking وSales Desk مصممة لطريقة عملك"],
       ["عربي + English", "خدمة عملائك بالعربية والإنجليزية"],
       ["تحويل إلى موظف", "أدخل فريقك عندما يهم الأمر"],
     ],
@@ -170,8 +182,8 @@ export const home = {
     },
     products: {
       label: "تعرّف على المنتجات",
-      h2: "محادثة واحدة.<br>طريقتان قويتان للبيع.",
-      intro: "مصمم للطريقة التي تعمل بها أعمال الخدمات والتجزئة فعلاً، دون إجبار العملاء على استخدام تطبيق آخر.",
+      h2: "منصة واحدة.<br>ثلاثة منتجات على واتساب.",
+      intro: "مصمم للطريقة التي تعمل بها أعمال الخدمات والمتاجر وفرق المبيعات الميدانية فعلاً، دون إجبار أحد على استخدام تطبيق آخر.",
       pos: {
         pill: "للمطاعم والمتاجر",
         p: "الكاشير وشاشة المطبخ والمخزون وموقع الطلبات الخاص بك وطلبات واتساب، تعمل كنظام واحد. للمطاعم والمقاهي ومحلات القهوة، مع طلبات واتساب للبقالات والمتاجر.",
@@ -188,6 +200,18 @@ export const home = {
         month: "نوفمبر 2026 ▾",
         days: ["الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"],
         note: "✓ تم تأكيد الحجز",
+      },
+      sales: {
+        pill: "لفرق المبيعات الميدانية",
+        p: "يرسل مندوبوك بطاقة عمل أو استفساراً عبر واتساب. يتحقق Sales Desk من وجود العميل في سجلك، ويحفظ الفرصة، ويجهّز عرض السعر، ويطلب موافقة المدير حين يتجاوز الخصم الحد المسموح.",
+        link: "استكشف ordr Sales Desk",
+        customer: "الريم للمقاولات",
+        line: ["لاصق بلاط TA-200", "300 كيس، خصم 8%", "7,176.00 درهم"],
+        total: ["الإجمالي مع الضريبة", "7,534.80 درهم"],
+        reason: "الخصم 8% يتجاوز حد 5%",
+        approve: "موافقة",
+        reject: "رفض",
+        note: "✓ وافق المدير",
       },
     },
     suite: {

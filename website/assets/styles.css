@@ -122,3 +122,22 @@ html[dir="rtl"] :is(.module-card h3,.shot-card h3,.show-copy h2){letter-spacing:
 .signin-link{color:#f4f5f8;font-size:15px;white-space:nowrap}
 .signin-link:hover{color:var(--green)}
 @media(max-width:960px){.nav-right>.signin-link{display:none}}
+.product-wide{grid-column:1/-1;flex-direction:row;align-items:stretch}
+.product-wide .card-copy{flex:1;padding:36px;align-self:center}
+.product-wide .product-visual{flex:1;height:auto;min-height:300px;margin:25px}
+.product-visual.sales{background:linear-gradient(145deg,#eaf4ee,#d9eee3)}
+.quote-card{position:absolute;inset-inline-start:9%;top:30px;width:82%;background:#fff;border-radius:15px;box-shadow:0 15px 25px #0001;padding:18px;font-size:12px}
+.quote-top{display:flex;justify-content:space-between;gap:12px;margin-bottom:12px}
+.quote-top span{color:#66746f}
+.quote-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-top:1px solid #eef2f0}
+.quote-row small{display:block;color:#7b8a84;margin-top:2px}
+.quote-reason{margin-top:6px;background:#fff6dc;color:#8a5a00;border-radius:8px;padding:8px 10px;font-weight:700;font-size:11px}
+.quote-actions{display:flex;gap:8px;margin-top:10px}
+.quote-actions span{border-radius:8px;padding:7px 14px;font-weight:700;font-size:11px}
+.qa-yes{background:#0f7052;color:#fff}
+.qa-no{border:1px solid #e3b4b4;color:#b42318}
+@media(max-width:900px){.product-wide{flex-direction:column}.product-wide .card-copy{align-self:stretch;padding:36px 36px 18px}.product-wide .product-visual{flex:none;min-height:300px;margin:19px 25px 25px}}
+.product-card{position:relative;transition:transform .2s,box-shadow .2s}
+.product-card:hover{transform:translateY(-4px);box-shadow:0 12px 32px #17382b13}
+.product-link::after{content:"";position:absolute;inset:0;z-index:2}
+@media(max-width:650px){.product-wide .product-visual{min-height:350px}}
