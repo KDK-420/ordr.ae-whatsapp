@@ -21,16 +21,16 @@ function setup(opts: { settings?: Record<string, unknown>; phoneNumberId?: strin
 const published = { site: { published: true, headline: "Play tonight", about: "Six courts in JLT." } };
 
 describe("customer sites", () => {
-  it("hides a page until it is published, and issues no certificate for it", async () => {
+  it("hides a page until it is published, but still gives the host a certificate for its sign-in page", async () => {
     const off = setup();
     expect(await off.publicSite("asian-sports")).toBeNull();
-    expect(await off.allowsCertificate("asian-sports.ordr.ae")).toBe(false);
+    expect(await off.allowsCertificate("asian-sports.ordr.ae")).toBe(true);
 
     const draft = setup({ settings: { site: { published: false, headline: "Soon" } } });
     expect(await draft.publicSite("asian-sports")).toBeNull();
   });
 
-  it("issues certificates only for published sites on our domain", async () => {
+  it("issues certificates only for a company's own host on our domain", async () => {
     const on = setup({ settings: published });
     expect(await on.allowsCertificate("asian-sports.ordr.ae")).toBe(true);
     expect(await on.allowsCertificate("ASIAN-SPORTS.ordr.ae")).toBe(true);

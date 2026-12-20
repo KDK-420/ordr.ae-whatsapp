@@ -3,6 +3,7 @@
 import { type ChangeEvent, type FormEvent, useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { ApiError, BRANDING_CHANGED, type BrandingSettings, getConversationSettings, me, updateConversationSettings, uploadImage } from "@/lib/api";
+import { companySignInUrl } from "@/lib/hosts";
 
 const readAsDataUrl = (file: File, failMessage: string) =>
   new Promise<string>((resolve, reject) => {
@@ -17,6 +18,9 @@ export default function BrandingSettingsPage() {
   const t = useT();
   const [brand, setBrand] = useState<BrandingSettings | null>(null);
   const [name, setName] = useState("");
+  // The company's own sign-in page, <slug>.ordr.ae/login, to hand to the team.
+  const [signIn, setSignIn] = useState("");
+  const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +30,10 @@ export default function BrandingSettingsPage() {
       .then((s) => setBrand(s.branding))
       .catch((err) => setError(err instanceof Error ? err.message : t("Could not load settings")));
     me()
-      .then((m) => setName(m.tenant?.name ?? ""))
+      .then((m) => {
+        setName(m.tenant?.name ?? "");
+        if (m.tenant?.slug) setSignIn(companySignInUrl(m.tenant.slug, window.location));
+      })
       .catch(() => undefined);
   }, []);
 
@@ -146,6 +153,30 @@ export default function BrandingSettingsPage() {
           {busy ? t("Saving…") : t("Save")}
         </button>
       </form>
+
+      {signIn ? (
+        <section className="mt-8 rounded-xl border border-slate-200 bg-white p-4 text-sm">
+          <h2 className="font-medium">{t("Your team's sign-in page")}</h2>
+          <p className="mt-1 text-slate-600">{t("Your own address, with your name and logo. Only your team can sign in there.")}</p>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <a href={signIn} target="_blank" rel="noreferrer" dir="ltr" className="break-all font-mono text-[13px] text-brand underline underline-offset-2">
+              {signIn.replace(/^https?:\/\//, "")}
+            </a>
+            <button
+              type="button"
+              className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium hover:bg-slate-50"
+              onClick={() => {
+                void navigator.clipboard?.writeText(signIn).then(() => {
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 2000);
+                });
+              }}
+            >
+              {t(copied ? "Copied" : "Copy")}
+            </button>
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

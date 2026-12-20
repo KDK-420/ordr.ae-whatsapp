@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { customerSlug, SITE_BASE_DOMAINS } from "./lib/hosts";
 
 const SESSION_COOKIE = "ordr_session";
-const APP_PREFIXES = ["/roster", "/home", "/orders", "/shop-orders", "/calendar", "/classes", "/team", "/properties", "/inbox", "/catalog", "/reports", "/financials", "/settings", "/demo", "/admin", "/r"];
+const APP_PREFIXES = ["/roster", "/home", "/orders", "/shop-orders", "/calendar", "/classes", "/team", "/properties", "/inbox", "/catalog", "/reports", "/financials", "/settings", "/sales", "/demo", "/admin", "/r"];
 
 /** Ordering-site pages a restaurant's host serves besides its front page. */
 const STORE_PREFIXES = ["/menu", "/checkout", "/o", "/events"];
@@ -21,7 +21,10 @@ function websiteFor(host: string): string | null {
   return name.endsWith(`.${base}`) ? `https://${base}` : null;
 }
 
-/** Serves customer pages on their subdomains, keeps signed-out visitors away from the app pages and signed-in ones away from the login form. */
+/**
+ * Serves a company's pages on its subdomain (its public site, its staff apps under /admin, its own sign-in page at /login and the
+ * dashboard behind it), keeps signed-out visitors away from the app pages and signed-in ones away from the login form.
+ */
 export function proxy(request: NextRequest) {
   const signedIn = request.cookies.has(SESSION_COOKIE);
   const { pathname } = request.nextUrl;
@@ -60,13 +63,11 @@ export function proxy(request: NextRequest) {
       url.pathname = `/admin${pathname.slice(2)}`;
       return NextResponse.redirect(url);
     }
-    if (pathname === "/login") {
-      url.pathname = "/admin/login";
-      return NextResponse.redirect(url);
-    }
-    // The rest of the dashboard is not part of a restaurant's host.
-    if (isApp) {
-      url.pathname = "/";
+    // The company's own sign-in page; app/login/page.tsx sends someone already signed in to their first page.
+    if (pathname === "/login") return NextResponse.next();
+    // The dashboard works on the company's host too, for whoever signed in there.
+    if (isApp && !signedIn) {
+      url.pathname = "/login";
       return NextResponse.redirect(url);
     }
     return NextResponse.next();
@@ -95,4 +96,4 @@ export function proxy(request: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/", "/chat", "/for/:path*", "/roster/:path*", "/home/:path*", "/orders/:path*", "/shop-orders/:path*", "/calendar/:path*", "/classes/:path*", "/team/:path*", "/properties/:path*", "/inbox/:path*", "/catalog/:path*", "/reports/:path*", "/financials/:path*", "/settings/:path*", "/demo/:path*", "/admin/:path*", "/r/:path*", "/menu/:path*", "/events/:path*", "/checkout/:path*", "/o/:path*", "/login"] };
+export const config = { matcher: ["/", "/chat", "/for/:path*", "/roster/:path*", "/home/:path*", "/orders/:path*", "/shop-orders/:path*", "/calendar/:path*", "/classes/:path*", "/team/:path*", "/properties/:path*", "/inbox/:path*", "/catalog/:path*", "/reports/:path*", "/financials/:path*", "/settings/:path*", "/sales/:path*", "/demo/:path*", "/admin/:path*", "/r/:path*", "/menu/:path*", "/events/:path*", "/checkout/:path*", "/o/:path*", "/login"] };

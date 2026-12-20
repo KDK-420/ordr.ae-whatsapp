@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { type PublicSite, SitePage } from "@/components/site/site-page";
 import { StoreFrame } from "@/components/store/chrome";
 import { StoreHome } from "@/components/store/pages";
-import { storeBase } from "@/lib/hosts";
+import { customerSlug, storeBase } from "@/lib/hosts";
 import { JsonLd } from "@/components/store/json-ld";
 import { loadStore, restaurantJsonLd, storeSeo } from "@/lib/store-server";
 
@@ -57,6 +57,10 @@ export default async function CustomerSite({ params, searchParams }: Props) {
     );
   }
   const site = await load(slug, lang);
-  if (!site) notFound();
+  if (!site) {
+    // A company with no public page still has its own host: the front door there is its sign-in page.
+    if (customerSlug((await headers()).get("host") ?? "") === slug) redirect("/login");
+    notFound();
+  }
   return <SitePage site={site} />;
 }

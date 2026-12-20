@@ -3,7 +3,6 @@ import { formatMoney, localized, type Offering, type Tenant } from "@ordr/domain
 import type { AppConfig } from "../config";
 import type { CatalogRepository, PropertyRepository, TenantRepository } from "../ports";
 import { type BusinessProfile, businessProfile } from "../tenant-profile";
-import { tenantModules } from "../suite/types";
 import type { ClassRepository } from "../classes/types";
 import { TOKENS } from "../tokens";
 
@@ -103,10 +102,8 @@ export class SiteService {
     const suffix = `.${this.config.SITE_BASE_DOMAIN}`;
     if (!host.endsWith(suffix)) return false;
     const slug = host.slice(0, -suffix.length);
-    if ((await this.publishedTenant(slug)) !== null) return true;
-    // A restaurant in the suite needs its host for the storefront and for /admin, published page or not.
-    const tenant = SUBDOMAIN.test(slug) ? await this.tenants.findBySlug(slug) : null;
-    return !!tenant && tenantModules(tenant.settings).some((m) => m !== "whatsapp");
+    // Every company has its own sign-in page at <slug>.<base domain>/login, published page or not.
+    return SUBDOMAIN.test(slug) && (await this.tenants.findBySlug(slug)) !== null;
   }
 
   async publicSite(slug: string, requestedLanguage?: string): Promise<PublicSite | null> {

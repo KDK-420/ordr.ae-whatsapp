@@ -443,8 +443,12 @@ export const sendDemoMessage = (waId: string, input: DemoInput) =>
   call<DemoThread>(`/merchant/simulator/customers/${encodeURIComponent(waId)}/messages`, { method: "POST", body: JSON.stringify(input) });
 export const resetDemoCustomer = (waId: string) => call<DemoThread>(`/merchant/simulator/customers/${encodeURIComponent(waId)}/reset`, { method: "POST" });
 
-export const login = (email: string, password: string) =>
-  call<{ token: string; expiresAt: string }>("/merchant/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
+/** With `slug`, only that company's people can sign in: its own sign-in page sends it. */
+export const login = (email: string, password: string, slug?: string) =>
+  call<{ token: string; expiresAt: string }>("/merchant/auth/login", { method: "POST", body: JSON.stringify(slug ? { email, password, slug } : { email, password }) });
+/** The first page for someone who has just signed in: crew see their roster, a sales desk its enquiries, an academy its Home page, everyone else their orders. */
+export const homeFor = (who: Pick<Me, "user" | "tenant"> | null): string =>
+  who?.user.role === "crew" ? "/roster" : who?.tenant?.modules.includes("sales") ? "/sales" : who?.tenant?.modules.includes("classes") ? "/home" : "/orders";
 export const logout = () => call<void>("/merchant/auth/logout", { method: "POST" });
 export const me = () => call<Me>("/merchant/me");
 /** `kind` splits an events business that also runs a shop: "events" are the bookings, "shop" the counter and web orders. */

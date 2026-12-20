@@ -7,7 +7,7 @@ import { ApiError, login } from "@/lib/api";
  * The email and password form both sign-in pages share. Colours come from the caller through
  * `tone`, so the platform page can use its green and a shop's staff page the shop's own colour.
  */
-export function SignInForm({ onSignedIn, tone }: { onSignedIn: () => Promise<void> | void; tone: { field: string; button: string; label: string; link: string } }) {
+export function SignInForm({ onSignedIn, tone, slug }: { onSignedIn: () => Promise<void> | void; tone: { field: string; button: string; label: string; link: string }; /** A company's own page: only its people can sign in. */ slug?: string }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -19,7 +19,7 @@ export function SignInForm({ onSignedIn, tone }: { onSignedIn: () => Promise<voi
     setBusy(true);
     setError(null);
     try {
-      await login(email.trim(), password);
+      await login(email.trim(), password, slug);
       await onSignedIn();
     } catch (err) {
       setError(err instanceof ApiError && err.status === 401 ? "That email and password do not match. Check them and try again." : "We could not sign you in just now. Please try again.");

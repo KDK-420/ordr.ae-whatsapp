@@ -18,6 +18,16 @@ export function customerSlug(host: string): string | null {
   return null;
 }
 
+/**
+ * A company's own sign-in page, as seen from the host we are on: https://<slug>.ordr.ae/login
+ * from app.ordr.ae, http://<slug>.localhost:3001/login when developing.
+ */
+export function companySignInUrl(slug: string, here: { protocol: string; host: string }): string {
+  const [name, port] = here.host.toLowerCase().split(":") as [string, string | undefined];
+  const base = SITE_BASE_DOMAINS.find((b) => name === b || name.endsWith(`.${b}`)) ?? SITE_BASE_DOMAINS[0]!;
+  return `${here.protocol}//${slug}.${base}${port ? `:${port}` : ""}/login`;
+}
+
 /** Where the staff apps are mounted for this host: /admin on a restaurant's own host, /r on ours. */
 export function staffBase(host: string): string {
   return customerSlug(host) ? "/admin" : "/r";

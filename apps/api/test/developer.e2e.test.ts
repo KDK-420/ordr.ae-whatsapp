@@ -131,6 +131,26 @@ describe("developer API", () => {
     expect(other.body.message).toBe("invalid email or password");
   });
 
+  it("gives a company's sign-in page its name, brand and colours, and nothing else", async () => {
+    const [seed] = await tenants.list();
+    const tenant = seed!.tenant;
+    const res = await request(server()).get(`/merchant/auth/company/${tenant.slug.toUpperCase()}`).expect(200);
+    expect(Object.keys(res.body).sort()).toEqual(["brand", "name", "slug", "theme"]);
+    expect(res.body).toMatchObject({ slug: tenant.slug, name: tenant.name, brand: { text: tenant.name } });
+    expect(Object.keys(res.body.theme).sort()).toEqual(["accent", "background", "ink", "primary", "staffColors", "text"]);
+    expect((await request(server()).get("/merchant/auth/company/no-such-company")).status).toBe(404);
+    expect((await request(server()).get("/merchant/auth/company/bad..slug")).status).toBe(404);
+  });
+
+  it("lets every company's own host have a certificate, and no other host", async () => {
+    const [seed] = await tenants.list();
+    const base = process.env.SITE_BASE_DOMAIN ?? "ordr.ae";
+    await request(server()).get(`/v1/sites/tls-check?domain=${seed!.tenant.slug}.${base}`).expect(200);
+    expect((await request(server()).get(`/v1/sites/tls-check?domain=no-such-company.${base}`)).status).toBe(404);
+    expect((await request(server()).get(`/v1/sites/tls-check?domain=${seed!.tenant.slug}.example.com`)).status).toBe(404);
+    expect((await request(server()).get("/v1/sites/tls-check")).status).toBe(404);
+  });
+
   it("answers cross-origin requests on the developer host only", () => {
     const cors = developerCors("api.ordr.ae");
     const run = (hostname: string, method: string) => {

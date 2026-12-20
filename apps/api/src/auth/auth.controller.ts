@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Inject, Post, Req, Res, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, HttpCode, Inject, NotFoundException, Param, Post, Req, Res, UseGuards } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { z } from "zod";
 import type { AppConfig } from "../config";
@@ -6,7 +6,7 @@ import type { BlueprintRegistry, TenantRepository } from "../ports";
 import { TOKENS } from "../tokens";
 import { AgentAllowed, AuthGuard, CrewAllowed, CurrentUser, SESSION_COOKIE } from "./auth.guard";
 import { AuthService, type AuthUser } from "./auth.service";
-import { tenantModules } from "../suite/types";
+import { tenantModules, tenantTheme } from "../suite/types";
 import { brandingView } from "../tenant-branding";
 
 export const LoginSchema = z.object({
@@ -15,6 +15,9 @@ export const LoginSchema = z.object({
   /** A business's own app sends its slug, so only that business's staff can sign in there. */
   slug: z.string().min(1).max(63).optional(),
 });
+
+/** A company's web address, as in <slug>.ordr.ae. */
+const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
 const isSecure = (req: Request): boolean => req.secure || req.headers["x-forwarded-proto"] === "https";
 
@@ -56,6 +59,20 @@ export class AuthController {
       res.cookie(SESSION_COOKIE, session.token, { httpOnly: true, sameSite: "lax", secure: isSecure(req), path: "/", maxAge: this.config.AUTH_TOKEN_TTL_SECONDS * 1000 });
     }
     return session;
+  }
+
+  /**
+   * What a company's own sign-in page (<slug>.ordr.ae/login) shows before anyone signs in: its
+   * name, its logo or brand text, and its colours. Public, and nothing else about the company.
+   */
+  @Get("auth/company/:slug")
+  async company(@Param("slug") slug: string) {
+    const key = slug.toLowerCase();
+    const tenant = SLUG.test(key) ? await this.tenants.findBySlug(key) : null;
+    if (!tenant) throw new NotFoundException("no such company");
+    const brand = brandingView(tenant.settings, tenant.name);
+    const { staffColors, primary, accent, ink, background, text } = tenantTheme(tenant.settings);
+    return { slug: tenant.slug, name: tenant.name, brand: { logoUrl: brand.logoUrl, text: brand.text }, theme: { staffColors, primary, accent, ink, background, text } };
   }
 
   @Post("auth/logout")

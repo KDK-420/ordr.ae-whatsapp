@@ -233,12 +233,13 @@ Settings › Website publishes it and sets the headline, description and main ph
 (`tenant.settings.site`); until `published` is true the page, its API and its certificate all
 answer 404. `GET /v1/sites/:slug?lang=en|ar` is the public read model, built field by field in
 `SiteService` so tokens and staff numbers cannot ride along. `apps/dashboard/proxy.ts` maps the
-host to `/site/<slug>`, keeps dashboard paths off customer hosts, and reserves `app`, `www`, `api`,
-`admin`, `mail`, `staging`, `demo`, `pos` and `booking`. Test locally at `http://<slug>.localhost:3001`.
+host to `/site/<slug>`, sends signed-out dashboard paths on customer hosts to `/login`, and reserves `app`, `www`, `api`,
+`admin`, `mail`, `staging`, `demo`, `pos`, `booking` and `sales`. Test locally at `http://<slug>.localhost:3001`.
 
 Production needs one wildcard DNS record, `*.ordr.ae` A `<server ip>`. Caddy then gets a
 certificate per subdomain on its first visit (on-demand TLS), after asking
-`GET /v1/sites/tls-check?domain=<host>`, which allows only published sites on `SITE_BASE_DOMAIN`.
+`GET /v1/sites/tls-check?domain=<host>`, which allows the host of every existing company on
+`SITE_BASE_DOMAIN` (each one has a sign-in page there, published page or not) and nothing else.
 The subdomain is the tenant's slug.
 
 ## Restaurant suite (`<slug>.ordr.ae` and `<slug>.ordr.ae/admin`)
@@ -254,9 +255,10 @@ Built on branch `claude/restaurant-suite`; see `docs/MODULES_PLAN.md` section 0 
 - **Hosts**: `apps/dashboard/proxy.ts` rewrites `<slug>.<base>/admin/*` to `/r/*` and
   `/menu`, `/checkout`, `/o/*` to `/site/<slug>/...`. Caddy needs no change: restaurant hosts
   already send `/merchant/*` and `/v1/*` to the API, and the certificate check
-  (`GET /v1/sites/tls-check`) accepts any tenant with a non-WhatsApp module.
-- **Sessions** are per host. Staff sign in at `<slug>.ordr.ae/admin/login`. A session of another
-  restaurant on that host is shown a notice instead of the wrong shop.
+  (`GET /v1/sites/tls-check`) accepts any existing company.
+- **Sessions** are per host (the cookie is host-only). Staff sign in at `<slug>.ordr.ae/admin/login`
+  and land in the staff apps; the team signs in to the dashboard at `<slug>.ordr.ae/login`. A session
+  of another restaurant on that host is shown a notice instead of the wrong shop.
 - **Live updates**: `GET /merchant/suite/stream` (server-sent events). It sends "something
   changed" and screens refetch. In memory mode and on one API instance this is complete. With
   several API instances a screen connected to another instance learns of a change at its next
@@ -329,9 +331,20 @@ Built on branch `claude/restaurant-suite`; see `docs/MODULES_PLAN.md` section 0 
   reset, template status), New merchant, WhatsApp numbers (the add form opens from "Add number") and
   sales by merchant. **Store setup** (`/admin/stores`) lists restaurants and events businesses only and
   opens the store drawer: modules, theme and logo, the example shop, RAZAT's menu, search listing.
-- **Sign-in**: `/login` (merchants) and `<slug>.ordr.ae/admin/login` (shop staff, in the shop's colours
-  and logo) share `components/auth/sign-in-form.tsx`. Wide screens get a brand panel beside the form;
-  phones get the form only. `/login` follows the saved light/dark theme (boot script), not the language.
+- **Sign-in** has three pages, all sharing `components/auth/sign-in-form.tsx`:
+  - `app.ordr.ae/login` is neutral (`components/auth/platform-login.tsx`): it names no trade, because
+    every kind of business signs in there. Any account works on it.
+  - `<slug>.ordr.ae/login` is the company's own page (`components/auth/company-login.tsx`): its name,
+    logo or brand text, and its colours when Settings > Branding says "Shop's colours". The name and
+    colours come from `GET /merchant/auth/company/:slug` (public; name, brand and colours only). The
+    form sends `slug`, so accounts of other companies get the ordinary 401. After sign-in the dashboard
+    runs on that host; signed out, dashboard paths there go back to `/login`. A company with no public
+    page sends `/` to `/login`. The address is shown in Settings > Branding and in Admin after
+    "Create merchant".
+  - `<slug>.ordr.ae/admin/login` is for shop staff (shop's colours and logo) and lands in the staff apps.
+
+  Wide screens get a brand panel beside the form; phones get the form only. `/login` follows the saved
+  light/dark theme (boot script), not the language.
 
 ## Money and financial reports (every business type)
 

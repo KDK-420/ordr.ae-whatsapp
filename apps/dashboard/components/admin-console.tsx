@@ -18,6 +18,7 @@ import { NumberSetupPanel } from "./admin/number-setup";
 import { TemplatesPanel } from "./admin/templates";
 import { AdminSales } from "./admin-sales";
 import type { SuiteModule } from "@/lib/suite";
+import { companySignInUrl } from "@/lib/hosts";
 import { ALL_MODULES, ModulePicker, SwatchPicker } from "./admin-suite";
 
 const inputCls = "w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand";
@@ -34,7 +35,7 @@ export function AdminConsole() {
   const [error, setError] = useState<string | null>(null);
   const [settingUp, setSettingUp] = useState<PooledNumber | null>(null);
   const [templatesOf, setTemplatesOf] = useState<{ id: string; name: string } | null>(null);
-  const [reveal, setReveal] = useState<{ title: string; email: string; password: string } | null>(null);
+  const [reveal, setReveal] = useState<{ title: string; email: string; password: string; signIn?: string } | null>(null);
   const [creating, setCreating] = useState(false);
   const [addingNumber, setAddingNumber] = useState(false);
 
@@ -94,6 +95,14 @@ export function AdminConsole() {
           <p className="mt-1">
             Login <span className="font-mono">{reveal.email}</span> · temporary password <span className="font-mono text-base">{reveal.password}</span>
           </p>
+          {reveal.signIn ? (
+            <p className="mt-1">
+              Their own sign-in page:{" "}
+              <a href={reveal.signIn} target="_blank" rel="noreferrer" className="font-mono underline underline-offset-2">
+                {reveal.signIn.replace(/^https?:\/\//, "")}
+              </a>
+            </p>
+          ) : null}
           <p className="mt-1 text-xs text-amber-800">Shown once. Send it privately; they can change it under Settings › Your password.</p>
           <button type="button" onClick={() => setReveal(null)} className="mt-2 text-xs underline">
             Dismiss
@@ -247,7 +256,7 @@ export function AdminConsole() {
           onClose={() => setCreating(false)}
           onCreated={async (r: CreateTenantResult) => {
             setCreating(false);
-            setReveal({ title: `${r.tenant.name} is ready${r.channel ? ` on ${r.channel.displayPhone}` : ""}`, email: r.owner.email, password: r.owner.temporaryPassword });
+            setReveal({ title: `${r.tenant.name} is ready${r.channel ? ` on ${r.channel.displayPhone}` : ""}`, email: r.owner.email, password: r.owner.temporaryPassword, signIn: companySignInUrl(r.tenant.slug, window.location) });
             await refresh();
           }}
         />
