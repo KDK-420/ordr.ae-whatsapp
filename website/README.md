@@ -1,7 +1,7 @@
 # ordr.ae product website
 
-The public marketing site, in English and Arabic. `pos/` is served as pos.ordr.ae and `booking/` as
-booking.ordr.ae; everything else is ordr.ae.
+The public marketing site, in English and Arabic. `pos/` is served as pos.ordr.ae, `booking/` as
+booking.ordr.ae and `sales/` as sales.ordr.ae; everything else is ordr.ae.
 Static HTML, CSS and JavaScript with no dependencies. It is separate from the product, which lives
 in `apps/`.
 
@@ -15,7 +15,8 @@ the server, where Caddy serves it. Links to the product point at https://app.ord
 
 Every page, `sitemap.xml` and `robots.txt` are generated. Edit `website-src/home.mjs` for the home
 pages, `website-src/suite.mjs` for the ordr POS overview and its module pages (point of sale,
-kitchen display, inventory, online ordering site, coffee shops) or `website-src/pages.mjs` for the
+kitchen display, inventory, online ordering site, coffee shops), `website-src/sales.mjs` for the
+Sales Desk page or `website-src/pages.mjs` for the
 others, run `node website-src/build.mjs`, and commit the output. Run it after changing `assets/styles.css` or `assets/site.js` too, so pages pick up the new
 file versions.
 

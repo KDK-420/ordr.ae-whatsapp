@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://sales.ordr.ae/sitemap.xml

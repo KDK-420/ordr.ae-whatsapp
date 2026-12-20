@@ -2,6 +2,7 @@
 // Keep claims to what the product does today: see "What is mocked" in docs/RUNBOOK.md.
 // Inside text, {{slug}} becomes the link to that page in the same language.
 
+import { salesDesk } from "./sales.mjs";
 import { posOverview, suitePages } from "./suite.mjs";
 
 export const pages = [
@@ -485,6 +486,7 @@ export const pages = [
 
   posOverview,
   ...suitePages,
+  salesDesk,
 
   {
     slug: "grocery-whatsapp-ordering",

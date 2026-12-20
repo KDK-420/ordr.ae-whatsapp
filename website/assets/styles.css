@@ -81,6 +81,7 @@ summary.faq-q::-webkit-details-marker{display:none}
 .module-cards{display:grid;grid-template-columns:repeat(5,1fr);gap:15px}
 .module-card{padding:24px 22px;border:1px solid #e2eae6;border-radius:19px;background:#fff;color:#000;display:flex;flex-direction:column;transition:transform .2s,box-shadow .2s}
 .module-card:hover{transform:translateY(-4px);box-shadow:0 12px 32px #17382b13}
+.module-plain:hover{transform:none;box-shadow:none}
 .module-card svg{width:29px;height:29px;color:#179866}
 .module-card h3{font:700 18px var(--display);letter-spacing:-.5px;margin:26px 0 7px}
 .module-card p{font-size:13px;color:#738078;line-height:1.5;margin:0}

@@ -8,7 +8,7 @@ import { home } from "./home.mjs";
 import { ICONS } from "./icons.mjs";
 import { pages } from "./pages.mjs";
 
-const HOSTS = { main: "https://ordr.ae", pos: "https://pos.ordr.ae", booking: "https://booking.ordr.ae" };
+const HOSTS = { main: "https://ordr.ae", pos: "https://pos.ordr.ae", booking: "https://booking.ordr.ae", sales: "https://sales.ordr.ae" };
 const SITE = HOSTS.main;
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "website");
 const UPDATED = "2026-11-06";
@@ -60,6 +60,7 @@ const PAGE_ICON = {
   "whatsapp-ordering-system": "pos", "restaurant-whatsapp-ordering": "restaurant", "grocery-whatsapp-ordering": "grocery", "sell-on-whatsapp": "shop",
   "restaurant-pos-system": "till", "kitchen-display-system": "kitchen", "restaurant-inventory": "stock", "online-ordering-system": "web", "coffee-shop-pos": "coffee",
   "whatsapp-booking-system": "booking", "salon-booking-software": "salon", "padel-court-booking-system": "padel", "hotel-whatsapp-booking": "resort",
+  "sales-desk": "sales",
 };
 
 const byId = (slug) => {
@@ -137,7 +138,7 @@ function topbar(lang, { base, logoHref, otherHref }) {
   const ui = UI[lang];
   const other = ui.otherLangCode;
   const item = (slug) => `<a href="${urlOf(slug, lang)}">${byId(slug).label[lang]}</a>`;
-  const productLinks = ["whatsapp-ordering-system", "whatsapp-booking-system"].map(item).join("");
+  const productLinks = ["whatsapp-ordering-system", "whatsapp-booking-system", "sales-desk"].map(item).join("");
   const industryLinks = ["restaurant-whatsapp-ordering", "coffee-shop-pos", "grocery-whatsapp-ordering", "sell-on-whatsapp", "salon-booking-software", "padel-court-booking-system", "hotel-whatsapp-booking", "industries"].map(item).join("");
   return `<header class="topbar"><a class="logo" href="${logoHref}" aria-label="${ui.homeLabel}">ordr<b>.ae</b></a><nav class="mainnav" aria-label="${ui.nav}"><div class="nav-drop"><a href="${base}#products">${ui.products} ⌄</a><div class="nav-menu"><div>${productLinks}</div></div></div><div class="nav-drop"><a href="${base}#industries">${ui.industries} ⌄</a><div class="nav-menu"><div>${industryLinks}</div></div></div><a href="${base}#how">${ui.howItWorks}</a><a href="${base}#faq">${ui.questions}</a></nav><div class="nav-right"><a class="lang" href="${otherHref}" lang="${other}" hreflang="${other}">${ui.otherLang}</a><a class="signin-link" href="https://app.ordr.ae/login">${ui.signIn}</a><a class="outline-link demo-link" href="${DEMO_REQUEST[lang]}" target="_blank" rel="noopener">${ui.bookDemo} ${ui.out}</a><button class="mobile-toggle" id="menuBtn" type="button" aria-label="${ui.openNav}" aria-expanded="false">☰</button></div><nav class="mobile-panel" id="mobilePanel" aria-label="${ui.nav}">${productLinks}<a href="${urlOf("industries", lang)}">${ui.industries}</a><a href="${base}#how">${ui.howItWorks}</a><a href="${base}#faq">${ui.questions}</a><a href="${DEMO_REQUEST[lang]}" target="_blank" rel="noopener">${ui.bookDemo}</a><a href="https://app.ordr.ae/login">${ui.signIn}</a><a href="${otherHref}" lang="${other}" hreflang="${other}">${ui.otherLang}</a></nav></header>`;
 }
@@ -161,15 +162,15 @@ function staticPhone(chat, lang) {
   });
 }
 
-function endCta(lang) {
+function endCta(lang, c = {}) {
   const ui = UI[lang];
-  return `<section class="end-cta" id="get-started"><div class="shell"><div class="cta-panel"><div><h2>${ui.closing}</h2><p>${ui.closingSub}</p></div><a class="button-primary" href="${DEMO_REQUEST[lang]}" target="_blank" rel="noopener">${ui.bookDemo} <span>${ui.out}</span></a></div></div></section>`;
+  return `<section class="end-cta" id="get-started"><div class="shell"><div class="cta-panel"><div><h2>${c.closing ?? ui.closing}</h2><p>${c.closingSub ?? ui.closingSub}</p></div><a class="button-primary" href="${DEMO_REQUEST[lang]}" target="_blank" rel="noopener">${ui.bookDemo} <span>${ui.out}</span></a></div></div></section>`;
 }
 
 function footer(lang) {
   const ui = UI[lang];
   const list = (slugs) => slugs.map((slug) => `<a href="${urlOf(slug, lang)}">${byId(slug).label[lang]}</a>`).join("");
-  return `<footer><div class="shell"><div class="footer-layout"><div class="footer-brand"><a class="logo" href="${homeOf(lang)}" aria-label="${ui.homeLabel}">ordr<b>.ae</b></a><p>${ui.brand}</p></div><div class="footer-col"><h4>${ui.posName}</h4>${list(["whatsapp-ordering-system", "restaurant-pos-system", "kitchen-display-system", "restaurant-inventory", "online-ordering-system", "restaurant-whatsapp-ordering", "coffee-shop-pos", "grocery-whatsapp-ordering", "sell-on-whatsapp"])}</div><div class="footer-col"><h4>${ui.bookingName}</h4>${list(["whatsapp-booking-system", "salon-booking-software", "padel-court-booking-system", "hotel-whatsapp-booking"])}</div><div class="footer-col"><h4>${ui.more}</h4>${list(["industries", "whatsapp-chatbot", "guides/whatsapp-business-api-uae"])}<a href="https://app.ordr.ae/privacy">${ui.privacy}</a><a href="https://app.ordr.ae/login">${ui.signIn}</a><a href="mailto:hello@ordr.ae" dir="ltr">hello@ordr.ae</a></div></div><div class="copyright"><span>${ui.copyright}</span><span>${ui.tagline}</span></div></div></footer>`;
+  return `<footer><div class="shell"><div class="footer-layout"><div class="footer-brand"><a class="logo" href="${homeOf(lang)}" aria-label="${ui.homeLabel}">ordr<b>.ae</b></a><p>${ui.brand}</p></div><div class="footer-col"><h4>${ui.posName}</h4>${list(["whatsapp-ordering-system", "restaurant-pos-system", "kitchen-display-system", "restaurant-inventory", "online-ordering-system", "restaurant-whatsapp-ordering", "coffee-shop-pos", "grocery-whatsapp-ordering", "sell-on-whatsapp"])}</div><div class="footer-col"><h4>${ui.bookingName}</h4>${list(["whatsapp-booking-system", "salon-booking-software", "padel-court-booking-system", "hotel-whatsapp-booking"])}</div><div class="footer-col"><h4>${ui.more}</h4>${list(["sales-desk", "industries", "whatsapp-chatbot", "guides/whatsapp-business-api-uae"])}<a href="https://app.ordr.ae/privacy">${ui.privacy}</a><a href="https://app.ordr.ae/login">${ui.signIn}</a><a href="mailto:hello@ordr.ae" dir="ltr">hello@ordr.ae</a></div></div><div class="copyright"><span>${ui.copyright}</span><span>${ui.tagline}</span></div></div></footer>`;
 }
 
 const faqItems = (items, lang) => items.map(([q, a], i) =>
@@ -241,21 +242,26 @@ function page(p, lang) {
   if (p.app) {
     graph.push({ "@type": "SoftwareApplication", name: `ordr POS: ${p.label.en}`, applicationCategory: "BusinessApplication", operatingSystem: "Web browser", description: c.description, url, inLanguage: lang, image: `${HOSTS[p.host]}/assets/shots/${c.hero.img}.webp`, publisher: { "@type": "Organization", name: "ordr.ae", url: SITE } });
   }
+  if (p.software) {
+    graph.push({ "@type": "SoftwareApplication", name: p.software, applicationCategory: "BusinessApplication", operatingSystem: "Web browser, WhatsApp", description: c.description, url, inLanguage: lang, image: `${HOSTS[p.host]}/assets/shots/${c.showcase[0].img}.webp`, publisher: { "@type": "Organization", name: "ordr.ae", url: SITE } });
+  }
   const ticks = (items) => (items ? `<ul class="ticks">${items.map((t) => `<li>${links(t, lang)}</li>`).join("")}</ul>` : "");
   const sections = c.sections.map((s) => `<h2>${s.h}</h2><p>${links(s.p, lang)}</p>${ticks(s.ticks)}${s.img ? shot(s.img, s.alt) : ""}`).join("");
-  const modules = c.modules ? `<section class="section modules-section" id="modules"><div class="shell"><div class="section-header"><div><p class="section-label">${ui.modules}</p><h2>${c.modulesTitle}</h2></div><p class="section-intro">${c.modulesIntro}</p></div><div class="module-cards">${c.modules.map(([slug, line, title, icon]) => `<a class="module-card" href="${urlOf(slug, lang)}">${ICONS[icon ?? PAGE_ICON[slug]]}<h3>${title ?? byId(slug).label[lang]}</h3><p>${line}</p></a>`).join("")}</div></div></section>
+  const modules = c.modules ? `<section class="section modules-section" id="modules"><div class="shell"><div class="section-header"><div><p class="section-label">${c.modulesLabel ?? ui.modules}</p><h2>${c.modulesTitle}</h2></div><p class="section-intro">${c.modulesIntro}</p></div><div class="module-cards">${c.modules.map(([slug, line, title, icon]) => slug
+    ? `<a class="module-card" href="${urlOf(slug, lang)}">${ICONS[icon ?? PAGE_ICON[slug]]}<h3>${title ?? byId(slug).label[lang]}</h3><p>${line}</p></a>`
+    : `<div class="module-card module-plain">${ICONS[icon]}<h3>${title}</h3><p>${line}</p></div>`).join("")}</div></div></section>
 ` : "";
-  const showcase = c.showcase ? `<section class="section showcase"><div class="shell">${c.showcase.map((r) => `<div class="show-row"><div class="show-copy"><p class="section-label">${byId(r.slug).label[lang]}</p><h2>${r.h}</h2><p>${r.p}</p>${ticks(r.ticks)}<a class="text-link" href="${urlOf(r.slug, lang)}">${ui.learnMore} <span>${ui.next}</span></a></div>${shot(r.img, r.alt)}</div>`).join("")}</div></section>
+  const showcase = c.showcase ? `<section class="section showcase"><div class="shell">${c.showcase.map((r) => `<div class="show-row"><div class="show-copy"><p class="section-label">${r.label ?? byId(r.slug).label[lang]}</p><h2>${r.h}</h2><p>${r.p}</p>${ticks(r.ticks)}${r.slug ? `<a class="text-link" href="${urlOf(r.slug, lang)}">${ui.learnMore} <span>${ui.next}</span></a>` : ""}</div>${shot(r.img, r.alt)}</div>`).join("")}</div></section>
 ` : "";
   const heroVisual = c.hero ? shot(c.hero.img, c.hero.alt, { eager: true }) : c.chat ? staticPhone(c.chat, lang) : "";
-  const second = p.app || p.suite ? `<a class="watch" href="${STORE_DEMO}" target="_blank" rel="noopener"><span class="watch-icon">▶</span> <span>${ui.liveStore}</span></a>` : `<a class="watch" href="${BROWSER_DEMO}"><span class="watch-icon">▶</span> <span>${ui.browser}</span></a>`;
+  const second = c.second ? `<a class="watch" href="${c.second.href}"><span class="watch-icon">▶</span> <span>${c.second.text}</span></a>` : p.app || p.suite ? `<a class="watch" href="${STORE_DEMO}" target="_blank" rel="noopener"><span class="watch-icon">▶</span> <span>${ui.liveStore}</span></a>` : `<a class="watch" href="${BROWSER_DEMO}"><span class="watch-icon">▶</span> <span>${ui.browser}</span></a>`;
   const body = `<section class="hero hero-page" id="home"><div class="shell">${topbar(lang, { base, logoHref: base, otherHref: urlOf(p.slug, other) })}<div class="stage ${c.hero ? "stage-shot" : c.chat ? "stage-page" : "stage-text"}"><div class="hero-copy"><nav class="crumbs" aria-label="${ui.crumbs}"><a href="${base}">${ui.home}</a> <span aria-hidden="true">/</span> ${parent ? `<a href="${urlOf(parent.slug, lang)}">${parent.label[lang]}</a> <span aria-hidden="true">/</span> ` : ""}<span aria-current="page">${p.label[lang]}</span></nav><h1>${c.h1}</h1><p>${c.lead}</p><div class="cta-row"><a class="button-primary" href="${DEMO_REQUEST[lang]}" target="_blank" rel="noopener">${ui.bookDemo} <span>${ui.next}</span></a>${second}</div><p class="hero-note">${c.note ?? ui.note}</p></div>${heroVisual}</div></div></section>
 <main>
 ${modules}${showcase}${children ? `<section class="section products-section"><div class="shell"><div class="section-header"><div><p class="section-label">${ui.industries}</p><h2>${c.childrenTitle}</h2></div></div><div class="industry-cards${p.children.length === 4 ? " cols-4" : ""}">${children}</div><p class="also"><strong>${ui.alsoFor}</strong> ${c.also} <a href="${urlOf("industries", lang)}">${ui.allIndustries}</a></p></div></section>
 ` : ""}<section class="section"><div class="shell faq-grid"><div class="article-side"><p class="section-label">${ui.detail}</p><p class="article-title">${p.label[lang]}</p></div><div class="article">${sections}</div></div></section>
 <section class="section faq" id="faq"><div class="shell faq-grid"><div><p class="section-label">${ui.faqLabel}</p><h2>${ui.faqTitle}</h2><p class="section-intro">${ui.faqIntro}</p></div><div class="faq-list">${faqItems(c.faq, lang)}</div></div></section>
 <section class="section section-related"><div class="shell"><div class="section-header"><div><p class="section-label">${ui.related}</p><h2>${ui.relatedTitle}</h2></div></div><div class="industry-cards">${related}</div></div></section>
-${endCta(lang)}
+${endCta(lang, c)}
 </main>
 ${footer(lang)}`;
   return document_({ lang, title: c.title, description: c.description, url, en: urlOf(p.slug, "en"), ar: urlOf(p.slug, "ar"), ogTitle: c.title, ogDescription: c.description, ogType: p.guide ? "article" : "website", graph, body });
@@ -285,7 +291,7 @@ function write(path, content) {
   writeFileSync(file, content);
 }
 
-// pos.ordr.ae and booking.ordr.ae are served from website/pos and website/booking.
+// pos.ordr.ae, booking.ordr.ae and sales.ordr.ae are served from website/pos, website/booking and website/sales.
 const folder = (host) => (host === "main" ? "" : `${host}/`);
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
