@@ -422,7 +422,7 @@ export function Quotations() {
                   <LinesTable q={q} products={productsById} />
                   <Totals q={q} />
                 </div>
-                <div className="border-t border-slate-200 xl:hidden">
+                <div className="border-t border-slate-200 min-[1400px]:hidden">
                   <DetailCards q={q} timeZone={timeZone} />
                 </div>
               </div>

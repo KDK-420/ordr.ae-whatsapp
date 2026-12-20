@@ -374,11 +374,12 @@ Settings, Daily summary: on or off, the local time, and up to 3 WhatsApp numbers
 
 **Data** (migration `20261207090000_money_ledger_expenses`): `OrderPayment` is now the ledger for everything (an order, a pass or a class place; `kind` payment or refund; `note`), and `Expense` is new. Existing passes with a price get one payment line (method "other") so old pass sales do not show as unpaid.
 
-## Product website (`ordr.ae`, `pos.ordr.ae`, `booking.ordr.ae`)
+## Product website (`ordr.ae`, `pos.ordr.ae`, `booking.ordr.ae`, `sales.ordr.ae`)
 
 The marketing site is the static files in `website/`, served by Caddy straight from the checkout
-on the server (`/opt/ordr/website`, mounted at `/srv/website`); `www` redirects to it. The two product
-sites are `website/pos` and `website/booking`, on their own hosts, reached through the `*.ordr.ae` record. DNS: `@` and
+on the server (`/opt/ordr/website`, mounted at `/srv/website`); `www` redirects to it. The product
+sites are `website/pos`, `website/booking` and `website/sales` (Sales Desk), on their own hosts, reached through the `*.ordr.ae` record.
+A new product host needs its block in `deploy/caddy/Caddyfile` and an app deploy first, because only the app deploy reloads Caddy. DNS: `@` and
 `www` are A records to the server. A push to `main` that changes `website/` runs
 `.github/workflows/website.yml`, which updates only that folder on the server, so no container
 restarts. The old WordPress install on Hostinger is no longer public; pointing `@` back at Hostinger

@@ -508,7 +508,7 @@ export function Customers() {
                   )}
                 </div>
                 {/* Where there is no room for the panel on the right, its cards come under the history. */}
-                <div className="border-t border-slate-200 xl:hidden">{details}</div>
+                <div className="border-t border-slate-200 min-[1400px]:hidden">{details}</div>
               </div>
             </>
           )}

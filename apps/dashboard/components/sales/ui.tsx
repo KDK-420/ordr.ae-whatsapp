@@ -41,7 +41,7 @@ export function Desk({ children }: { children: ReactNode }) {
 
 /** The list on the left. On phones it is the whole screen until a row is opened. */
 export function ListPane({ hidden, children }: { hidden: boolean; children: ReactNode }) {
-  return <section className={`${hidden ? "hidden md:flex" : "flex"} min-h-0 w-full shrink-0 flex-col border-slate-200 md:w-80 md:border-e lg:w-96`}>{children}</section>;
+  return <section className={`${hidden ? "hidden md:flex" : "flex"} min-h-0 w-full shrink-0 flex-col border-slate-200 md:w-80 md:border-e 2xl:w-96`}>{children}</section>;
 }
 
 export function PaneHeader({ title, count, actions }: { title: string; count?: number; actions?: ReactNode }) {
@@ -255,7 +255,7 @@ export function MainPane({ hidden, children }: { hidden: boolean; children: Reac
 
 /** The details panel on the right, in cards. Under the middle pane on narrower screens. */
 export function SidePane({ children }: { children: ReactNode }) {
-  return <aside className="hidden min-h-0 w-80 shrink-0 overflow-y-auto border-s border-slate-200 bg-white xl:block">{children}</aside>;
+  return <aside className="hidden min-h-0 w-80 shrink-0 overflow-y-auto border-s border-slate-200 bg-white min-[1400px]:block">{children}</aside>;
 }
 
 export function BackToList({ onClick }: { onClick: () => void }) {

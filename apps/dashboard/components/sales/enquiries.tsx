@@ -293,7 +293,7 @@ export function Enquiries() {
                         </ul>
                       )}
                     </div>
-                    <div className="border-t border-slate-200 xl:hidden">{details}</div>
+                    <div className="border-t border-slate-200 min-[1400px]:hidden">{details}</div>
                   </div>
                 </>
               )}
