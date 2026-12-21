@@ -226,7 +226,22 @@ export class CommerceService {
    * customers pay the driver, such as a grocery. Stock that is counted is taken at once, and given
    * back when the order cannot be created.
    */
-  async placeCashOrder(tenantId: string, customerId: string, input: { fulfillmentType: "delivery" | "pickup"; address?: string; latitude?: number; longitude?: number; notes?: string; conversationId?: string; source?: Order["source"] }): Promise<{ order: Order; repriced: boolean }> {
+  async placeCashOrder(
+    tenantId: string,
+    customerId: string,
+    input: {
+      fulfillmentType: "delivery" | "pickup";
+      address?: string;
+      latitude?: number;
+      longitude?: number;
+      notes?: string;
+      conversationId?: string;
+      source?: Order["source"];
+      /** A website order: the basket is the visitor's, the order goes to the person who gave their name and number. */
+      contact?: { customerId: string; name?: string; phone?: string };
+      publicToken?: string;
+    },
+  ): Promise<{ order: Order; repriced: boolean }> {
     const cart = await this.carts.findOpen(tenantId, customerId);
     if (!cart || cart.items.length === 0) throw new CommerceError("empty_cart", "the cart is empty");
     const address = input.address?.trim().slice(0, 300) || undefined;
@@ -241,8 +256,12 @@ export class CommerceService {
     try {
       order = await this.orderService.place({
         tenantId,
-        customerId,
-        conversationId: input.conversationId ?? cart.conversationId,
+        customerId: input.contact?.customerId ?? customerId,
+        // A website order has no chat with the person it belongs to, so nothing is sent to one.
+        conversationId: input.contact ? undefined : input.conversationId ?? cart.conversationId,
+        contactName: input.contact?.name,
+        contactPhone: input.contact?.phone,
+        publicToken: input.publicToken,
         cart: { currency: q.currency, subtotalMinor: q.subtotalMinor, items: q.items.map((l) => ({ offeringId: l.offeringId, variantId: l.variantId, variantTitle: l.variantTitle, title: l.title, quantity: l.quantity, unitPriceMinor: l.unitPriceMinor, modifiers: [], lineTotalMinor: l.lineTotalMinor })) },
         fulfillmentType: input.fulfillmentType,
         // A typed address has no coordinates; 0,0 marks "no pin", as on orders from the ordering website.
@@ -258,6 +277,30 @@ export class CommerceService {
     cart.status = "checked_out";
     await this.carts.save(cart);
     return { order, repriced: q.repriced };
+  }
+
+  /**
+   * Sets how many of a product are in the cart, for a shop page with plus and minus buttons:
+   * zero removes the line. Products that come in variants are not sold this way.
+   */
+  async setCartQuantity(tenantId: string, customerId: string, input: { offeringId: string; quantity: number; language?: string; conversationId?: string }): Promise<CartRecord | null> {
+    if (!Number.isInteger(input.quantity) || input.quantity < 0 || input.quantity > 50) throw new CommerceError("invalid", "quantity must be between 0 and 50");
+    const cart = await this.carts.findOpen(tenantId, customerId);
+    const existing = cart?.items.find((l) => l.offeringId === input.offeringId && !l.variantId);
+    if (input.quantity === 0) {
+      if (!cart || !existing) return cart;
+      cart.items = cart.items.filter((l) => l !== existing);
+      return this.carts.save(cart);
+    }
+    if (!existing) return this.addToCart(tenantId, customerId, { offeringId: input.offeringId, quantity: input.quantity, language: input.language, conversationId: input.conversationId });
+    const offering = await this.product(tenantId, input.offeringId);
+    if (!offering) throw new CommerceError("not_found", "that product is not available");
+    if (offering.stock !== undefined && offering.stock < input.quantity) throw new CommerceError("out_of_stock", `only ${offering.stock} left of ${localized(offering.name, input.language ?? "en")}`, { available: offering.stock });
+    existing.quantity = input.quantity;
+    existing.unitPriceMinor = offering.priceMinor;
+    existing.lineTotalMinor = offering.priceMinor * input.quantity;
+    cart!.expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60_000).toISOString();
+    return this.carts.save(cart!);
   }
 
   /** Empties the open cart, for a customer who wants to start over. */
@@ -351,7 +394,7 @@ export class CommerceService {
 }
 
 /** A search word with its plain singular and plural, so "tomatoes" finds "Tomato" and "egg" finds "Eggs". */
-function wordForms(term: string): string[] {
+export function wordForms(term: string): string[] {
   const forms = new Set([term]);
   if (term.length > 3) {
     if (term.endsWith("ies")) forms.add(`${term.slice(0, -3)}y`);

@@ -50,6 +50,7 @@ lock, conditional stock decrements, tenant scoping of every new table).
 | `GET /v1/pay/:intent` | Checkout page data (amount, items, state) |
 | `POST /v1/pay/:intent/simulate` `{outcome?: "fail"}` | Mock provider only: produces the signed webhook |
 | `POST /v1/webhooks/payments/:provider` | Provider webhook, verified from the raw body |
+| `/v1/shop/:slug/...` | Grocery shopping site: catalogue, basket, shopping list, checkout, tracking (see Grocery) |
 
 Pages: `/chat/<tenant-slug>` (web chat), `/pay/<intent>` (hosted checkout).
 
@@ -725,6 +726,59 @@ A shop with a long catalogue that takes orders in the chat and is paid on delive
   asasalmadinasupermarket.shop on 21 December 2026, free delivery). Its photos are links to that
   website, so they disappear if the shop removes them. Admin > New merchant offers both for the
   Grocery vertical. Product names of that catalogue are in English only; categories have Arabic names.
-- **Not built for groceries yet:** the ordering website, the till and stock screens (those belong
-  to the restaurant suite), substitutions as a recorded step, delivery time slots (the customer's
-  wish goes into the order notes), and a guided fallback that can take an order without the assistant.
+- **Not built for groceries yet:** the till and stock screens (those belong to the restaurant
+  suite), substitutions as a recorded step, a picking list, delivery time slots (the customer's
+  wish goes into the order notes), a minimum order, and a guided fallback that can take an order
+  in the chat without the assistant.
+
+### Shopping website (`<slug>.ordr.ae`)
+
+Every grocery tenant has a shopping site at its own address; nothing has to be switched on, and
+Admin > Store setup (the restaurant suite) does not list it. Other business types get 404 from
+this API, so their pages are unchanged.
+
+- **API** (`apps/api/src/shop`, all public, rate limited per address and shop):
+
+  | Endpoint | Purpose |
+  | --- | --- |
+  | `GET /v1/shop/:slug?lang=en|ar` | Name, colours, delivery fee, categories and every product that can be sold (cached 30 s per shop) |
+  | `POST /v1/shop/:slug/session` | Anonymous visitor; returns the `token` once (20 per 10 minutes) |
+  | `GET /v1/shop/:slug/basket` | The visitor's basket (Bearer token, as all routes below) |
+  | `PUT /v1/shop/:slug/basket/items/:productId` `{quantity}` | Sets a quantity, 0 removes, 50 at most |
+  | `POST /v1/shop/:slug/basket/items` `{lines}` | Adds several products; lines that fail come back in `skipped` |
+  | `DELETE /v1/shop/:slug/basket` | Empties the basket |
+  | `POST /v1/shop/:slug/list` `{text?, photo?}` | Reads a shopping list and returns a match per line with alternatives; changes nothing (15 per 10 minutes) |
+  | `POST /v1/shop/:slug/checkout` | Places the order: name, phone, delivery (address or pin) or pickup, notes (12 per 10 minutes) |
+  | `GET /v1/shop/:slug/orders/:token` | Order tracking by the order's public token, no login |
+
+- **One basket.** The visitor is a web chat session (`WebChatService.start`), and the basket is
+  the same server-side cart the assistant fills. The page, the pasted list and the chat bubble
+  therefore show the same basket. On the website the assistant has no `place_order` tool
+  (`GROCERY_WEB_RULES` in `anthropic.agent.ts`): it fills the basket and the customer taps Checkout.
+- **Checkout** places a cash order through `CommerceService.placeCashOrder` with `source: "web"`.
+  The order belongs to the customer found or created by the phone number (UAE numbers are
+  normalised, 05x becomes 9715x), so it appears on the Orders board with the customer's name and
+  number, and the same person's WhatsApp orders sit under the same customer. Web visitors who
+  never wrote in the chat are left out of the Inbox.
+- **Shopping list** is the `ListReader` port (`TOKENS.ListReader`, `shop/list-reader.ts`). With
+  `ANTHROPIC_API_KEY` it is `AnthropicListReader`: one structured request with the catalogue in
+  the cached system prompt (up to 2,500 products) and the photo, if any, as an image; it handles
+  Arabic, brands and handwriting. Any failure, and a shop without a key, falls back to
+  `parseList` plus the catalogue search, which reads typed English lists only and makes obvious
+  mistakes on snack-heavy shelves ("onions" can become onion crisps). Voice uses the browser's
+  speech recognition, so the button appears only where the browser offers it.
+- **Offers.** A product whose English description says "was AED 9.00" (any "was <amount>") shows
+  that price struck through, a discount badge, and a place in the Offers row.
+- **Look.** `tenant.settings.theme.primary` is the shop's colour (green `#1E8A4C` when unset);
+  the logo and tagline come from the same branding settings. English and Arabic; product names
+  show in the language the catalogue has.
+- **"Continue on WhatsApp"** opens the shop's WhatsApp number with the basket written out as a
+  message; it is hidden when the number is a test number (starts with 000).
+- **Pages** (`apps/dashboard/components/grocery`): one client app, `GroceryShop`, with the view
+  in the query string (`?c=<category>`, `?q=`, `?view=offers|again|checkout`, `?lang=ar`). The
+  visitor's token, "buy again" products and checkout details stay in the browser's local storage.
+  Order tracking is `/o/<token>` and refreshes every 15 seconds.
+- **Try it locally:** start the API with `SEED_BLUEPRINT_ID=grocery SEED_DEMO=asas
+  SEED_TENANT_SLUG=asas-al-madina` and open `http://localhost:3001/site/asas-al-madina`.
+- **Limits:** no card payment, no delivery slots, no minimum order, no customer account (the
+  browser remembers the visitor), and stock is the plain in-stock switch on the product.

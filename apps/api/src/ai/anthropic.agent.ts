@@ -88,7 +88,8 @@ export class AnthropicAgent implements ConversationAgent {
     if (eventsOn) tools.push(...eventTools(ctx, this.deps.events!));
     else if (input.blueprint.offeringType === "service" && this.deps.scheduling) tools.push(...bookingTools(ctx, this.deps.scheduling));
     else if (input.blueprint.offeringType === "stay" && this.deps.stays) tools.push(...stayTools(ctx, this.deps.stays));
-    else if (this.deps.commerce && cashShop(input)) tools.push(...groceryTools(ctx, this.deps.commerce));
+    // On the shop's website the order is placed with the Checkout button on the page, which asks for the name and number.
+    else if (this.deps.commerce && cashShop(input)) tools.push(...groceryTools(ctx, this.deps.commerce).filter((t) => input.channel !== "web" || t.name !== "place_order"));
     else if (this.deps.commerce && input.blueprint.id !== "restaurant") tools.push(...commerceTools(ctx, this.deps.commerce));
     else tools.push(orderingMenuTool(ctx));
     const classesOn = hasClasses(input) && this.deps.classes !== undefined;
@@ -967,7 +968,7 @@ function systemPrompt(input: AgentInput, tz: string, now: Date, memoryOn: boolea
           : eventsOn
             ? "- Before sending, restate in two or three short lines: package, date with start and end time, venue, total and the advance payment, and ask whether to send the request. Once they agree, call request_event at once; do not ask twice. Then say the request is received with its number, that it is not confirmed yet, and that the team confirms it after the advance payment and will send the payment details here."
             : "- Hold the time as soon as they pick it, restate service, staff, date and time in one line and ask for a yes. Once they agree, confirm immediately; do not ask twice.",
-    ...(grocery ? GROCERY_RULES : []),
+    ...(grocery ? (web ? GROCERY_WEB_RULES : GROCERY_RULES) : []),
     ...(eventsOn ? EVENT_RULES : []),
     ...(classPolicy ? classRules(classPolicy) : []),
     "- After any booking or order, repeat the confirmation from the tool (number, time or total). Never promise what the tool did not confirm.",
@@ -1017,6 +1018,14 @@ const GROCERY_RULES = [
   "- To place the order you need: delivery or pickup, and for delivery the address (area, building, flat or villa) or a shared location. A line like [shared location: ... (25.1, 55.2)] is the customer's pin: pass its two numbers as latitude and longitude. Use an address the customer gave before only after they confirm it is the same. Ask once when they want it and put the answer in the notes.",
   "- Once the customer has seen the total and said yes, call place_order at once; do not ask twice. Then give the order number and total, and say the shop will confirm it here. Payment is cash on delivery or at pickup; never ask for card details and never send a payment link.",
   "- Changing or cancelling an order that is already placed is done by the team: call hand_over_to_human with the order number and what they want.",
+];
+
+/** The same shop on its website: the customer sees the basket on the page and places the order there. */
+const GROCERY_WEB_RULES = [
+  ...GROCERY_RULES.slice(0, 4),
+  "- The customer is on the shop's website and sees their basket on the page; it updates by itself when you add or remove something. After a change, say in one or two lines what you added and the new total. Do not list the whole basket unless they ask.",
+  "- You do not place the order here. When they are ready, tell them to open the basket and tap Checkout, where they give their name, number and address. Never ask for an address or a phone number in this chat. Payment is cash on delivery or at pickup.",
+  GROCERY_RULES.at(-1)!,
 ];
 
 /** What an assistant must never get wrong about event requests: money, confirmation and anything off the price list. */

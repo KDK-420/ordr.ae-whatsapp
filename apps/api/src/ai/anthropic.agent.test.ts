@@ -274,6 +274,20 @@ describe("AnthropicAgent", () => {
     expect(await h.commerce.cart(h.tenantId, "c5")).toBeNull();
   });
 
+  it("on the shop's website fills the basket but leaves placing the order to the page", async () => {
+    const h = setupGrocery();
+    const api = fakeApi([{ text: "Added. Open the basket and tap Checkout when you are ready." }]);
+    const agent = new AnthropicAgent(h.deps, { apiKey: "k", model: "claude-opus-5-5", fetch: api.fetchImpl });
+    await agent.reply({ ...h.input, channel: "web", text: "milk and eggs please", history: [] });
+    const tools = (api.requests[0]!.tools as Array<{ name: string }>).map((t) => t.name);
+    expect(tools).toContain("add_to_basket");
+    expect(tools).not.toContain("place_order");
+    const system = JSON.stringify(api.requests[0]!.system);
+    expect(system).toContain("tap Checkout");
+    expect(system).toContain("look all of them up in one find_items call");
+    expect(system).not.toContain("call place_order at once");
+  });
+
   it("sells through commerce tools on a retail tenant: search, cart, checkout link, and stock is checked", async () => {
     const h = setupShop();
     const api = fakeApi([

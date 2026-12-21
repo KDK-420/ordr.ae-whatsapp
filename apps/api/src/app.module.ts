@@ -49,6 +49,9 @@ import { SiteService } from "./site/site.service";
 import { AvailabilityService } from "./site/availability.service";
 import { WebChatController } from "./webchat/webchat.controller";
 import { WebChatService } from "./webchat/webchat.service";
+import { AnthropicListReader, type ListReader, PlainListReader } from "./shop/list-reader";
+import { ShopController } from "./shop/shop.controller";
+import { ShopService } from "./shop/shop.service";
 import { InMemoryMediaRepository, InMemoryPropertyRepository, InMemoryStayRepository } from "./adapters/memory-stays";
 import { PrismaMediaRepository, PrismaPropertyRepository, PrismaStayRepository } from "./adapters/prisma-stays";
 import { OutboxEventBus, PrismaOutboxStore } from "./adapters/outbox";
@@ -195,6 +198,7 @@ export interface AppOptions {
     resources: ResourceRepository;
     assistant: Assistant;
     agent: ConversationAgent;
+    listReader: ListReader;
     transcriber: Transcriber;
     numbers: NumberPoolRepository;
     paymentProvider: PaymentProvider;
@@ -229,7 +233,7 @@ export function seedTenantFromConfig(config: AppConfig): TenantContext {
       blueprintId: config.SEED_BLUEPRINT_ID,
       defaultLanguage: "en",
       timezone: "Asia/Dubai",
-      settings: ((demo) => demo.suite?.settings ?? demo.academy?.settings ?? demo.events?.settings ?? demo.sales?.settings ?? {})(demoDataFor(config.SEED_BLUEPRINT_ID, "tenant_seed", config.SEED_DEMO)),
+      settings: ((demo) => demo.suite?.settings ?? demo.academy?.settings ?? demo.events?.settings ?? demo.sales?.settings ?? demo.grocery?.settings ?? {})(demoDataFor(config.SEED_BLUEPRINT_ID, "tenant_seed", config.SEED_DEMO)),
     },
     channel: {
       id: "channel_seed",
@@ -282,10 +286,19 @@ export class AppModule {
           return new AnthropicBackOffice({ apiKey: config.ANTHROPIC_API_KEY, model: config.ANTHROPIC_MODEL });
         },
       },
+      {
+        provide: TOKENS.ListReader,
+        useFactory: (): ListReader => {
+          if (overrides.listReader) return overrides.listReader;
+          if (!config.ANTHROPIC_API_KEY) return new PlainListReader();
+          return new AnthropicListReader({ apiKey: config.ANTHROPIC_API_KEY, model: config.ANTHROPIC_MODEL });
+        },
+      },
       StayService,
       CommerceService,
       MemoryService,
       WebChatService,
+      ShopService,
       SiteService,
       AvailabilityService,
       MaintenanceService,
@@ -557,6 +570,7 @@ export class AppModule {
               SalesController,
               SalesFileLinkController,
               StoreController,
+              ShopController,
               StoreEventsController,
             ]
           : [],

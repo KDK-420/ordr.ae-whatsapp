@@ -75,7 +75,8 @@ export class InboxService {
   async list(tenantId: string, status?: ConversationStatus): Promise<ConversationView[]> {
     const [rows, open] = await Promise.all([this.conversations.listConversations(tenantId, { status, limit: 200 }), this.requests.listOpen(tenantId)]);
     const byConversation = new Map(open.map((r) => [r.conversationId, r]));
-    return rows.map((r) => this.present(r, byConversation.get(r.id)));
+    // A visitor who opened the website's chat or shop and never wrote has an empty thread: nothing to read, so it is not listed.
+    return rows.filter((r) => r.lastMessage || !r.customer?.waId.startsWith("web:")).map((r) => this.present(r, byConversation.get(r.id)));
   }
 
   /** The thread, with what the assistant actually did (booked, held, cancelled) so a written confirmation can be checked. */

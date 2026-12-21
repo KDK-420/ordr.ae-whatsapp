@@ -6,7 +6,10 @@ import { StoreFrame } from "@/components/store/chrome";
 import { StoreHome } from "@/components/store/pages";
 import { customerSlug, storeBase } from "@/lib/hosts";
 import { JsonLd } from "@/components/store/json-ld";
-import { loadStore, restaurantJsonLd, storeSeo } from "@/lib/store-server";
+import { groceryFonts } from "@/components/grocery/fonts";
+import { GroceryShop } from "@/components/grocery/shop";
+import { loadShop } from "@/lib/shop-server";
+import { loadStore, restaurantJsonLd, storeOrigin, storeSeo } from "@/lib/store-server";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +33,11 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     const intro = design?.subtitle && [store.headline, design.emphasis, design.subtitle].filter(Boolean).join(" ");
     return storeSeo(store, "/", store.name, (intro || store.about || store.theme.tagline || store.headline || store.name).slice(0, 160));
   }
+  const shop = await loadShop(slug, lang);
+  if (shop) {
+    const description = shop.theme.tagline ?? `Order groceries from ${shop.name}: ${shop.categories.slice(0, 6).map((c) => c.name).join(", ")}. Cash on delivery.`;
+    return { title: { absolute: shop.name }, description, alternates: { canonical: `${storeOrigin(shop.slug)}/` }, robots: shop.indexable ? undefined : { index: false, follow: false }, openGraph: { title: shop.name, description, images: shop.theme.logoUrl ? [shop.theme.logoUrl] : undefined } };
+  }
   const site = await load(slug, lang);
   if (!site) return { title: "Not found" };
   const description = site.about?.slice(0, 160) ?? site.headline;
@@ -42,7 +50,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 
 /**
  * A customer's public page; the proxy serves it at the root of <slug>.ordr.ae. A restaurant with
- * the Storefront module gets its ordering site here; everyone else the one-page site.
+ * the Storefront module gets its ordering site here, a grocery its shop; everyone else the one-page site.
  */
 export default async function CustomerSite({ params, searchParams }: Props) {
   const [{ slug }, { lang }] = await Promise.all([params, searchParams]);
@@ -56,6 +64,9 @@ export default async function CustomerSite({ params, searchParams }: Props) {
       </StoreFrame>
     );
   }
+  // A grocery's front page is its shop.
+  const shop = await loadShop(slug, lang);
+  if (shop) return <GroceryShop shop={shop} base={storeBase((await headers()).get("host") ?? "", slug)} fonts={groceryFonts} />;
   const site = await load(slug, lang);
   if (!site) {
     // A company with no public page still has its own host: the front door there is its sign-in page.

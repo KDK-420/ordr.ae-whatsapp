@@ -28,6 +28,11 @@ export interface PlaceOrderInput {
   notes?: string;
   paymentMethod?: string;
   source?: Order["source"];
+  /** Who to ask for and call, when the order was placed on a website rather than in a chat. */
+  contactName?: string;
+  contactPhone?: string;
+  /** The key of the customer's own tracking page. */
+  publicToken?: string;
 }
 
 export interface PlaceBookingInput {
@@ -135,6 +140,9 @@ export class OrderService {
       paymentMethod,
         deliveryLocation: input.deliveryLocation ? { ...input.deliveryLocation, notes: input.notes } : undefined,
         notes: input.notes,
+        contactName: input.contactName,
+        contactPhone: input.contactPhone,
+        publicToken: input.publicToken,
       },
       placed,
     );
