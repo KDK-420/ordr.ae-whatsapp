@@ -6,7 +6,11 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { home } from "./home.mjs";
 import { ICONS } from "./icons.mjs";
-import { pages } from "./pages.mjs";
+import { libraryLinks, libraryPages, libraryText } from "./library/index.mjs";
+import { pages as corePages } from "./pages.mjs";
+
+// The product pages plus the library: city pages, guides, blog posts and their hubs.
+const pages = [...corePages, ...libraryPages];
 
 const HOSTS = { main: "https://ordr.ae", pos: "https://pos.ordr.ae", booking: "https://booking.ordr.ae", sales: "https://sales.ordr.ae" };
 const SITE = HOSTS.main;
@@ -22,6 +26,25 @@ const BROWSER_DEMO = "https://app.ordr.ae/chat/demo-salon";
 const DEMO_REQUEST = {
   en: "https://wa.me/971501122420?text=Hi%2C%20I%27d%20like%20a%20demo%20of%20ordr%20for%20my%20business.",
   ar: "https://wa.me/971501122420?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%20%D8%A3%D9%88%D8%AF%20%D8%AD%D8%AC%D8%B2%20%D8%B9%D8%B1%D8%B6%20%D8%AA%D8%AC%D8%B1%D9%8A%D8%A8%D9%8A%20%D9%85%D9%86%20ordr%20%D9%84%D8%B9%D9%85%D9%84%D9%8A.",
+};
+// "Contact us" on every page: the team's WhatsApp and email, never the demo bot.
+const CONTACT = {
+  phone: "+971 50 11 22 420",
+  email: "hello@ordr.ae",
+  wa: {
+    en: `https://wa.me/971501122420?text=${encodeURIComponent("Hi, I'd like a preview of ordr for my business.")}`,
+    ar: `https://wa.me/971501122420?text=${encodeURIComponent("مرحباً، أود الحصول على عرض أولي من ordr لنشاطي.")}`,
+  },
+  mail: {
+    en: `mailto:hello@ordr.ae?subject=${encodeURIComponent("A preview of ordr for my business")}`,
+    ar: `mailto:hello@ordr.ae?subject=${encodeURIComponent("عرض أولي من ordr لنشاطي")}`,
+  },
+};
+// Live demos a page can link to. All three are made-up businesses.
+const DEMOS = {
+  store: { href: STORE_DEMO, en: "A restaurant's ordering site", ar: "موقع طلبات لمطعم" },
+  coffee: { href: "https://daybreak-coffee.ordr.ae", en: "A coffee shop's ordering site", ar: "موقع طلبات لمقهى" },
+  chat: { href: BROWSER_DEMO, en: "Chat with a salon's booking assistant", ar: "تحدث مع مساعد حجوزات لصالون" },
 };
 const FONTS = {
   en: "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap",
@@ -40,6 +63,7 @@ const UI = {
     liveStore: "See a live store", learnMore: "Learn more", modules: "Modules", screenshot: "Screenshot",
     privacy: "Privacy", signIn: "Sign in", copyright: "© 2026 ordr.ae, by <a href='https://kdk420.ae' target='_blank' rel='noopener'>Kdk420 General Trading LLC</a>, Dubai", tagline: "Built to make business feel effortless.",
     brand: "AI-assisted conversations for bookings and orders on WhatsApp.", crumbs: "Breadcrumb", exampleChat: "Example WhatsApp conversation", homeLabel: "ordr home",
+    contactTitle: "Talk to us", contactLine: "Contact us for a preview within 48 hours. Go live within days, not weeks.", waChat: "Chat with us on WhatsApp", demoTitle: "See a live demo",
   },
   ar: {
     dir: "rtl", locale: "ar_AE", whatsapp: "https://wa.me/971509397420?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7", next: "←", out: "↖", back: "›",
@@ -52,6 +76,7 @@ const UI = {
     liveStore: "شاهد متجراً حياً", learnMore: "اعرف المزيد", modules: "الوحدات", screenshot: "لقطة شاشة",
     privacy: "الخصوصية", signIn: "تسجيل الدخول", copyright: "© 2026 ordr.ae، من شركة <a href='https://kdk420.ae' target='_blank' rel='noopener'>Kdk420 General Trading LLC</a>، دبي", tagline: "صُمم ليجعل إدارة عملك أسهل.",
     brand: "محادثات مدعومة بالذكاء الاصطناعي للحجوزات والطلبات عبر واتساب.", crumbs: "مسار التنقل", exampleChat: "مثال على محادثة واتساب", homeLabel: "الصفحة الرئيسية لـ ordr",
+    contactTitle: "تحدث معنا", contactLine: "تواصل معنا لتحصل على عرض أولي خلال 48 ساعة، وابدأ العمل خلال أيام لا أسابيع.", waChat: "راسلنا عبر واتساب", demoTitle: "شاهد عرضاً حياً",
   },
 };
 
@@ -63,11 +88,19 @@ const PAGE_ICON = {
   "sales-desk": "sales",
 };
 
+const bySlug = new Map();
+for (const p of pages) {
+  if (bySlug.has(p.slug)) throw new Error(`two pages share the slug ${p.slug}`);
+  bySlug.set(p.slug, p);
+}
 const byId = (slug) => {
-  const p = pages.find((x) => x.slug === slug);
+  const p = bySlug.get(slug);
   if (!p) throw new Error(`unknown page: ${slug}`);
   return p;
 };
+const iconOf = (slug) => ICONS[PAGE_ICON[slug] ?? byId(slug).icon ?? "spark"];
+// The WhatsApp number and the email, as links. The number always reads left to right.
+const contactLinks = (lang) => `<a class="contact-wa" href="${CONTACT.wa[lang]}" target="_blank" rel="noopener">${ICONS.connect}<span dir="ltr">${CONTACT.phone}</span></a><a class="contact-mail" href="${CONTACT.mail[lang]}">${ICONS.mail}<span dir="ltr">${CONTACT.email}</span></a>`;
 // The path of a page on its own host, and its full address.
 const localPath = (p, lang) => `${lang === "ar" ? "/ar" : ""}${p.path}`;
 const urlOf = (slug, lang) => { const p = byId(slug); return HOSTS[p.host] + localPath(p, lang); };
@@ -127,6 +160,7 @@ function document_({ lang, title, description, url, en, ar, ogTitle, ogDescripti
 </head>
 <body>
 ${body}
+  <a class="wa-float" href="${CONTACT.wa[lang]}" target="_blank" rel="noopener" aria-label="${ui.waChat}">${ICONS.connect}<span>${ui.waChat}</span></a>
   <script src="${asset("site.js")}" defer></script>
 </body>
 </html>
@@ -140,7 +174,7 @@ function topbar(lang, { base, logoHref, otherHref }) {
   const item = (slug) => `<a href="${urlOf(slug, lang)}">${byId(slug).label[lang]}</a>`;
   const productLinks = ["whatsapp-ordering-system", "whatsapp-booking-system", "sales-desk"].map(item).join("");
   const industryLinks = ["restaurant-whatsapp-ordering", "coffee-shop-pos", "grocery-whatsapp-ordering", "sell-on-whatsapp", "salon-booking-software", "padel-court-booking-system", "hotel-whatsapp-booking", "industries"].map(item).join("");
-  return `<header class="topbar"><a class="logo" href="${logoHref}" aria-label="${ui.homeLabel}">ordr<b>.ae</b></a><nav class="mainnav" aria-label="${ui.nav}"><div class="nav-drop"><a href="${base}#products">${ui.products} ⌄</a><div class="nav-menu"><div>${productLinks}</div></div></div><div class="nav-drop"><a href="${base}#industries">${ui.industries} ⌄</a><div class="nav-menu"><div>${industryLinks}</div></div></div><a href="${base}#how">${ui.howItWorks}</a><a href="${base}#faq">${ui.questions}</a></nav><div class="nav-right"><a class="lang" href="${otherHref}" lang="${other}" hreflang="${other}">${ui.otherLang}</a><a class="signin-link" href="https://app.ordr.ae/login">${ui.signIn}</a><a class="outline-link demo-link" href="${DEMO_REQUEST[lang]}" target="_blank" rel="noopener">${ui.bookDemo} ${ui.out}</a><button class="mobile-toggle" id="menuBtn" type="button" aria-label="${ui.openNav}" aria-expanded="false">☰</button></div><nav class="mobile-panel" id="mobilePanel" aria-label="${ui.nav}">${productLinks}<a href="${urlOf("industries", lang)}">${ui.industries}</a><a href="${base}#how">${ui.howItWorks}</a><a href="${base}#faq">${ui.questions}</a><a href="${DEMO_REQUEST[lang]}" target="_blank" rel="noopener">${ui.bookDemo}</a><a href="https://app.ordr.ae/login">${ui.signIn}</a><a href="${otherHref}" lang="${other}" hreflang="${other}">${ui.otherLang}</a></nav></header>`;
+  return `<header class="topbar"><a class="logo" href="${logoHref}" aria-label="${ui.homeLabel}">ordr<b>.ae</b></a><nav class="mainnav" aria-label="${ui.nav}"><div class="nav-drop"><a href="${base}#products">${ui.products} ⌄</a><div class="nav-menu"><div>${productLinks}</div></div></div><div class="nav-drop"><a href="${base}#industries">${ui.industries} ⌄</a><div class="nav-menu"><div>${industryLinks}</div></div></div><a href="${base}#how">${ui.howItWorks}</a><a href="${urlOf("guides", lang)}">${byId("guides").label[lang]}</a><a href="${base}#faq">${ui.questions}</a></nav><div class="nav-right"><a class="lang" href="${otherHref}" lang="${other}" hreflang="${other}">${ui.otherLang}</a><a class="signin-link" href="https://app.ordr.ae/login">${ui.signIn}</a><a class="outline-link demo-link" href="${DEMO_REQUEST[lang]}" target="_blank" rel="noopener">${ui.bookDemo} ${ui.out}</a><button class="mobile-toggle" id="menuBtn" type="button" aria-label="${ui.openNav}" aria-expanded="false">☰</button></div><nav class="mobile-panel" id="mobilePanel" aria-label="${ui.nav}">${productLinks}<a href="${urlOf("industries", lang)}">${ui.industries}</a><a href="${base}#how">${ui.howItWorks}</a><a href="${urlOf("guides", lang)}">${byId("guides").label[lang]}</a><a href="${urlOf("blog", lang)}">${byId("blog").label[lang]}</a><a href="${base}#faq">${ui.questions}</a><a href="${DEMO_REQUEST[lang]}" target="_blank" rel="noopener">${ui.bookDemo}</a><a href="https://app.ordr.ae/login">${ui.signIn}</a><a href="${otherHref}" lang="${other}" hreflang="${other}">${ui.otherLang}</a></nav></header>`;
 }
 
 function phone(lang, { attrs, avatar, name, back, area, form }) {
@@ -164,13 +198,13 @@ function staticPhone(chat, lang) {
 
 function endCta(lang, c = {}) {
   const ui = UI[lang];
-  return `<section class="end-cta" id="get-started"><div class="shell"><div class="cta-panel"><div><h2>${c.closing ?? ui.closing}</h2><p>${c.closingSub ?? ui.closingSub}</p></div><a class="button-primary" href="${DEMO_REQUEST[lang]}" target="_blank" rel="noopener">${ui.bookDemo} <span>${ui.out}</span></a></div></div></section>`;
+  return `<section class="end-cta" id="get-started"><div class="shell"><div class="cta-panel"><div><h2>${c.closing ?? ui.closing}</h2><p>${c.closingSub ?? ui.closingSub}</p><p class="cta-contact">${ui.contactLine}</p><div class="contact-links">${contactLinks(lang)}</div></div><a class="button-primary" href="${DEMO_REQUEST[lang]}" target="_blank" rel="noopener">${ui.bookDemo} <span>${ui.out}</span></a></div></div></section>`;
 }
 
 function footer(lang) {
   const ui = UI[lang];
   const list = (slugs) => slugs.map((slug) => `<a href="${urlOf(slug, lang)}">${byId(slug).label[lang]}</a>`).join("");
-  return `<footer><div class="shell"><div class="footer-layout"><div class="footer-brand"><a class="logo" href="${homeOf(lang)}" aria-label="${ui.homeLabel}">ordr<b>.ae</b></a><p>${ui.brand}</p></div><div class="footer-col"><h4>${ui.posName}</h4>${list(["whatsapp-ordering-system", "restaurant-pos-system", "kitchen-display-system", "restaurant-inventory", "online-ordering-system", "restaurant-whatsapp-ordering", "coffee-shop-pos", "grocery-whatsapp-ordering", "sell-on-whatsapp"])}</div><div class="footer-col"><h4>${ui.bookingName}</h4>${list(["whatsapp-booking-system", "salon-booking-software", "padel-court-booking-system", "hotel-whatsapp-booking"])}</div><div class="footer-col"><h4>${ui.more}</h4>${list(["sales-desk", "industries", "whatsapp-chatbot", "guides/whatsapp-business-api-uae"])}<a href="https://app.ordr.ae/privacy">${ui.privacy}</a><a href="https://app.ordr.ae/login">${ui.signIn}</a><a href="mailto:hello@ordr.ae" dir="ltr">hello@ordr.ae</a></div></div><div class="copyright"><span>${ui.copyright}</span><span>${ui.tagline}</span></div></div></footer>`;
+  return `<footer><div class="shell"><div class="footer-layout"><div class="footer-brand"><a class="logo" href="${homeOf(lang)}" aria-label="${ui.homeLabel}">ordr<b>.ae</b></a><p>${ui.brand}</p></div><div class="footer-col"><h4>${ui.posName}</h4>${list(["whatsapp-ordering-system", "restaurant-pos-system", "kitchen-display-system", "restaurant-inventory", "online-ordering-system", "restaurant-whatsapp-ordering", "coffee-shop-pos", "grocery-whatsapp-ordering", "sell-on-whatsapp"])}</div><div class="footer-col"><h4>${ui.bookingName}</h4>${list(["whatsapp-booking-system", "salon-booking-software", "padel-court-booking-system", "hotel-whatsapp-booking"])}</div><div class="footer-col"><h4>${ui.more}</h4>${list(["sales-desk", "industries", "whatsapp-chatbot", "guides", "blog", "uae"])}<a href="https://app.ordr.ae/privacy">${ui.privacy}</a><a href="https://app.ordr.ae/login">${ui.signIn}</a><a href="${CONTACT.wa[lang]}" target="_blank" rel="noopener" dir="ltr">${CONTACT.phone}</a><a href="mailto:hello@ordr.ae" dir="ltr">hello@ordr.ae</a></div></div><div class="footer-cities"><span>${byId("uae").label[lang]}</span>${list(libraryLinks.cities)}</div><div class="copyright"><span>${ui.copyright}</span><span>${ui.tagline}</span></div></div></footer>`;
 }
 
 const faqItems = (items, lang) => items.map(([q, a], i) =>
@@ -186,6 +220,7 @@ function homePage(lang) {
   const sales = t.products.sales;
   const salesUrl = urlOf("sales-desk", lang);
   const times = ["10:00", "11:30", "14:00", "15:30", "17:00"];
+  const learn = libraryText[lang];
   const graph = [
     { "@type": "Organization", "@id": `${SITE}/#org`, name: "ordr.ae", alternateName: ["ordr", "اوردر", "ordr POS", "ordr Booking", "ordr Sales Desk"], legalName: "Kdk420 General Trading LLC", url: SITE, logo: `${SITE}/assets/og.png`, email: "hello@ordr.ae", areaServed: "AE" },
     { "@type": "WebSite", "@id": `${SITE}/#site`, url: `${SITE}/`, name: "ordr.ae", inLanguage: ["en", "ar"], publisher: { "@id": `${SITE}/#org` } },
@@ -208,6 +243,7 @@ function homePage(lang) {
 <section class="platform" id="platform"><div class="shell platform-layout"><div class="dashboard" role="img" aria-label="${t.platform.preview}"><div class="dash-sidebar"><strong dir="ltr">ordr<span>.ae</span></strong>${t.platform.nav.map((n, i) => `<div class="dash-link${i === 0 ? " selected" : ""}">${"▦▤▧▣☷"[i]} &nbsp; ${n}</div>`).join("")}</div><div class="dash-body"><div class="dash-h">${t.platform.head}<small>${t.platform.sub}</small></div><div class="mini-metrics">${t.platform.metrics.map(([a, b]) => `<div class="metric"><small>${a}</small><strong>${b}</strong><em>${t.platform.demoData}</em></div>`).join("")}</div><div class="chart"><div class="chart-title">${t.platform.chart}</div><svg viewBox="0 0 500 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="area" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#30c58a" stop-opacity=".3"/><stop offset="1" stop-color="#30c58a" stop-opacity="0"/></linearGradient></defs><path d="M0 82Q30 60 60 70T120 55T180 52T240 34T300 45T360 27T420 23T500 7V100H0Z" fill="url(#area)"/><path d="M0 82Q30 60 60 70T120 55T180 52T240 34T300 45T360 27T420 23T500 7" fill="none" stroke="#21b97e" stroke-width="3"/></svg></div></div></div><div><p class="section-label">${t.platform.label}</p><h2 class="large-title">${t.platform.h2}</h2><p class="section-intro">${t.platform.intro}</p><div class="platform-features">${t.platform.features.map((f) => `<div class="platform-feature"><span class="check">✓</span><span>${f}</span></div>`).join("")}</div></div></div></section>
 <section class="section industry-section" id="industries"><div class="shell"><div class="section-header"><div><p class="section-label">${t.industries.label}</p><h2>${t.industries.h2}</h2></div><p class="section-intro">${t.industries.intro}</p></div><div class="industry-cards">${t.industries.cards.map(([icon, slug, h, p]) => `<a class="industry-card" href="${urlOf(slug, lang)}">${ICONS[icon]}<h3>${text(h)}</h3><p>${p}</p></a>`).join("")}</div><p class="also"><a class="section-arrow" href="${urlOf("industries", lang)}">${t.industries.all} ${ui.next}</a></p></div></section>
 <section class="section proof"><div class="shell"><div class="section-header"><div><p class="section-label">${t.proof.label}</p><h2>${t.proof.h2}</h2></div></div><div class="benefit-grid">${t.proof.items.map(([a, b]) => `<div class="benefit"><b>${a}</b><p>${b}</p></div>`).join("")}</div></div></section>
+<section class="section learn-section" id="learn"><div class="shell"><div class="section-header"><div><p class="section-label">${learn.label}</p><h2>${learn.h2}</h2></div><p class="section-intro">${learn.intro}</p></div><div class="industry-cards">${learn.cards.map(([slug, icon, h, p]) => `<a class="industry-card" href="${urlOf(slug, lang)}">${ICONS[icon]}<h3>${h}</h3><p>${p}</p></a>`).join("")}</div><p class="also city-links"><strong>${learn.cities}</strong> ${libraryLinks.cities.map((slug) => `<a href="${urlOf(slug, lang)}">${byId(slug).label[lang]}</a>`).join(" ")}</p></div></section>
 <section class="section faq" id="faq"><div class="shell faq-grid"><div><p class="section-label">${ui.faqLabel}</p><h2>${ui.faqTitle}</h2><p class="section-intro">${t.faqIntro}</p></div><div class="faq-list">${faqItems(t.faq, lang)}</div></div></section>
 ${endCta(lang)}
 </main>
@@ -224,7 +260,7 @@ function page(p, lang) {
   const base = homeOf(lang);
   const card = (slug) => {
     const r = byId(slug);
-    return `<a class="industry-card" href="${urlOf(slug, lang)}">${ICONS[PAGE_ICON[slug]]}<h3>${r.label[lang]}</h3><p>${attr(r[lang].description)}</p></a>`;
+    return `<a class="industry-card" href="${urlOf(slug, lang)}">${iconOf(slug)}<h3>${r.label[lang]}</h3><p>${attr(r[lang].description)}</p></a>`;
   };
   const related = (p.en.related ?? []).map(card).join("");
   const children = (p.children ?? []).map(card).join("");
@@ -239,7 +275,7 @@ function page(p, lang) {
     { "@type": "FAQPage", mainEntity: c.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: plain(links(a, lang)) } })) },
   ];
   if (p.guide) {
-    graph.push({ "@type": "Article", headline: plain(c.h1), description: c.description, inLanguage: lang, datePublished: UPDATED, dateModified: p.updated ?? UPDATED, mainEntityOfPage: url, image: `${SITE}/assets/og.png`, author: { "@type": "Organization", name: "ordr.ae", url: SITE }, publisher: { "@type": "Organization", name: "ordr.ae", logo: { "@type": "ImageObject", url: `${SITE}/assets/og.png` } } });
+    graph.push({ "@type": "Article", headline: plain(c.h1), description: c.description, inLanguage: lang, datePublished: p.published ?? UPDATED, dateModified: p.updated ?? UPDATED, mainEntityOfPage: url, image: `${SITE}/assets/og.png`, author: { "@type": "Organization", name: "ordr.ae", url: SITE }, publisher: { "@type": "Organization", name: "ordr.ae", logo: { "@type": "ImageObject", url: `${SITE}/assets/og.png` } } });
   }
   if (p.app) {
     graph.push({ "@type": "SoftwareApplication", name: `ordr POS: ${p.label.en}`, applicationCategory: "BusinessApplication", operatingSystem: "Web browser", description: c.description, url, inLanguage: lang, image: `${HOSTS[p.host]}/assets/shots/${c.hero.img}.webp`, publisher: { "@type": "Organization", name: "ordr.ae", url: SITE } });
@@ -255,12 +291,19 @@ function page(p, lang) {
 ` : "";
   const showcase = c.showcase ? `<section class="section showcase"><div class="shell">${c.showcase.map((r) => `<div class="show-row"><div class="show-copy"><p class="section-label">${r.label ?? byId(r.slug).label[lang]}</p><h2>${r.h}</h2><p>${r.p}</p>${ticks(r.ticks)}${r.slug ? `<a class="text-link" href="${urlOf(r.slug, lang)}">${ui.learnMore} <span>${ui.next}</span></a>` : ""}</div>${shot(r.img, r.alt)}</div>`).join("")}</div></section>
 ` : "";
+  // Hub pages list their pages: cards for a short list, plain links for a long one.
+  const index = c.index ? `<section class="section index-section"><div class="shell">${c.index.map((g) => `<div class="index-group"><h2>${g.href ? `<a href="${urlOf(g.href, lang)}">${g.h} <span>${ui.next}</span></a>` : g.h}</h2>${g.cards ? `<div class="industry-cards">${g.cards.map(card).join("")}</div>` : `<div class="link-grid">${g.links.map((slug) => `<a href="${urlOf(slug, lang)}">${byId(slug).label[lang]}</a>`).join("")}</div>`}</div>`).join("")}</div></section>
+` : "";
+  // Every page ends its article with how to reach us and, where one fits, a live demo.
+  const demos = p.demos ?? (p.slug === "sales-desk" ? [] : p.app || p.suite ? ["store"] : ["store", "chat"]);
+  const talk = `<aside class="talk"><div class="talk-main"><h3>${ui.contactTitle}</h3><p>${ui.contactLine}</p><div class="contact-links">${contactLinks(lang)}</div></div>${demos.length ? `<div class="talk-demos"><h3>${ui.demoTitle}</h3>${demos.map((d) => `<a href="${DEMOS[d].href}" target="_blank" rel="noopener">${DEMOS[d][lang]} <span>${ui.out}</span></a>`).join("")}</div>` : ""}</aside>`;
   const heroVisual = c.hero ? shot(c.hero.img, c.hero.alt, { eager: true }) : c.chat ? staticPhone(c.chat, lang) : "";
-  const second = c.second ? `<a class="watch" href="${c.second.href}"><span class="watch-icon">▶</span> <span>${c.second.text}</span></a>` : p.app || p.suite ? `<a class="watch" href="${STORE_DEMO}" target="_blank" rel="noopener"><span class="watch-icon">▶</span> <span>${ui.liveStore}</span></a>` : `<a class="watch" href="${BROWSER_DEMO}"><span class="watch-icon">▶</span> <span>${ui.browser}</span></a>`;
+  const libraryDemo = p.demos ? (p.demos[0] ? `<a class="watch" href="${DEMOS[p.demos[0]].href}" target="_blank" rel="noopener"><span class="watch-icon">▶</span> <span>${p.demos[0] === "chat" ? ui.browser : ui.liveStore}</span></a>` : `<a class="watch" href="${urlOf("sales-desk", lang)}"><span class="watch-icon">▶</span> <span>${ui.learnMore}</span></a>`) : "";
+  const second = libraryDemo ? libraryDemo : c.second ? `<a class="watch" href="${c.second.href}"><span class="watch-icon">▶</span> <span>${c.second.text}</span></a>` : p.app || p.suite ? `<a class="watch" href="${STORE_DEMO}" target="_blank" rel="noopener"><span class="watch-icon">▶</span> <span>${ui.liveStore}</span></a>` : `<a class="watch" href="${BROWSER_DEMO}"><span class="watch-icon">▶</span> <span>${ui.browser}</span></a>`;
   const body = `<section class="hero hero-page" id="home"><div class="shell">${topbar(lang, { base, logoHref: base, otherHref: urlOf(p.slug, other) })}<div class="stage ${c.hero ? "stage-shot" : c.chat ? "stage-page" : "stage-text"}"><div class="hero-copy"><nav class="crumbs" aria-label="${ui.crumbs}"><a href="${base}">${ui.home}</a> <span aria-hidden="true">/</span> ${parent ? `<a href="${urlOf(parent.slug, lang)}">${parent.label[lang]}</a> <span aria-hidden="true">/</span> ` : ""}<span aria-current="page">${p.label[lang]}</span></nav><h1>${c.h1}</h1><p>${c.lead}</p><div class="cta-row"><a class="button-primary" href="${DEMO_REQUEST[lang]}" target="_blank" rel="noopener">${ui.bookDemo} <span>${ui.next}</span></a>${second}</div><p class="hero-note">${c.note ?? ui.note}</p></div>${heroVisual}</div></div></section>
 <main>
-${modules}${showcase}${children ? `<section class="section products-section"><div class="shell"><div class="section-header"><div><p class="section-label">${ui.industries}</p><h2>${c.childrenTitle}</h2></div></div><div class="industry-cards${p.children.length === 4 ? " cols-4" : ""}">${children}</div><p class="also"><strong>${ui.alsoFor}</strong> ${c.also} <a href="${urlOf("industries", lang)}">${ui.allIndustries}</a></p></div></section>
-` : ""}<section class="section"><div class="shell faq-grid"><div class="article-side"><p class="section-label">${ui.detail}</p><p class="article-title">${p.label[lang]}</p></div><div class="article">${sections}</div></div></section>
+${modules}${showcase}${index}${children ? `<section class="section products-section"><div class="shell"><div class="section-header"><div><p class="section-label">${ui.industries}</p><h2>${c.childrenTitle}</h2></div></div><div class="industry-cards${p.children.length === 4 ? " cols-4" : ""}">${children}</div><p class="also"><strong>${ui.alsoFor}</strong> ${c.also} <a href="${urlOf("industries", lang)}">${ui.allIndustries}</a></p></div></section>
+` : ""}<section class="section"><div class="shell faq-grid"><div class="article-side"><p class="section-label">${ui.detail}</p><p class="article-title">${p.label[lang]}</p></div><div class="article">${sections}${talk}</div></div></section>
 <section class="section faq" id="faq"><div class="shell faq-grid"><div><p class="section-label">${ui.faqLabel}</p><h2>${ui.faqTitle}</h2><p class="section-intro">${ui.faqIntro}</p></div><div class="faq-list">${faqItems(c.faq, lang)}</div></div></section>
 <section class="section section-related"><div class="shell"><div class="section-header"><div><p class="section-label">${ui.related}</p><h2>${ui.relatedTitle}</h2></div></div><div class="industry-cards">${related}</div></div></section>
 ${endCta(lang, c)}
@@ -278,7 +321,7 @@ function sitemap(host) {
     <xhtml:link rel="alternate" hreflang="ar" href="${ar}"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="${en}"/>
   </url>`).join("\n");
-  const urls = pages.filter((p) => p.host === host).map((p) => entry(urlOf(p.slug, "en"), urlOf(p.slug, "ar"), p.path === "/" ? "1.0" : "0.8", p.updated));
+  const urls = pages.filter((p) => p.host === host).map((p) => entry(urlOf(p.slug, "en"), urlOf(p.slug, "ar"), p.path === "/" ? "1.0" : libraryPages.includes(p) ? "0.6" : "0.8", p.updated));
   if (host === "main") urls.unshift(entry(`${SITE}/`, `${SITE}/ar/`, "1.0", home.updated));
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">

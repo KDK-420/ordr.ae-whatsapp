@@ -3,7 +3,7 @@
 
 export const home = {
   // When the home pages last changed, for the sitemap.
-  updated: "2026-11-17",
+  updated: "2026-12-21",
   en: {
     title: "AI WhatsApp Assistant, Bookings and Restaurant POS, UAE | ordr.ae",
     description: "An AI assistant on WhatsApp for bookings and orders, and a full restaurant system: point of sale, kitchen display, inventory and your own ordering website.",

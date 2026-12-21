@@ -439,6 +439,7 @@ export const pages = [
     slug: "guides/whatsapp-business-api-uae",
     host: "main",
     path: "/guides/whatsapp-business-api-uae/",
+    parent: "guides",
     guide: true,
     label: { en: "WhatsApp Business API guide", ar: "دليل واجهة واتساب للأعمال" },
     en: {

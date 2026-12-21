@@ -399,6 +399,11 @@ A new product host needs its block in `deploy/caddy/Caddyfile` and an app deploy
 restarts. The old WordPress install on Hostinger is no longer public; pointing `@` back at Hostinger
 restores it.
 
+The library (`website-src/library/`, see `website/README.md`) adds a page per business type in each of eight
+UAE cities, guides and blog posts, all in English and Arabic and all listed in `https://ordr.ae/sitemap.xml`.
+Google reads that sitemap on its own schedule; to ask it to look sooner, open Search Console for `ordr.ae`,
+Sitemaps, and submit `sitemap.xml` again. There is no API for requesting indexing of ordinary pages.
+
 The marketing pages in the dashboard (`/`, `/for/*`) now only show locally: on `app.ordr.ae`,
 `proxy.ts` sends them to the matching website page with a 301, and a signed-in `/` goes to `/orders`.
 

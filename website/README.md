@@ -30,5 +30,27 @@ changes; a page names its pictures with `hero.img` and a section's `img`.
 
 Each page carries its own `updated` date for the sitemap; set it when you change a page.
 
+## The library: city pages, guides and blog
+
+`website-src/library/` generates about 300 more pages on ordr.ae, in English and Arabic:
+
+- `/uae/` and one hub per city (`/dubai/`, `/abu-dhabi/`, `/sharjah/`, `/ajman/`, `/ras-al-khaimah/`,
+  `/fujairah/`, `/umm-al-quwain/`, `/al-ain/`), each listing a page per business type
+  (`/dubai/restaurant-whatsapp-ordering/` and so on).
+- `/guides/` and `/blog/`, with three guides and two blog posts per business type and ten general ones.
+
+`verticals/<name>.mjs` holds one business type: the text of its city page (`{city}` and `{area}` are filled
+in per city), one paragraph per city (`local`), and its five articles. `cities.mjs` holds the cities, their
+neighbourhoods and a paragraph per way of selling. `posts.mjs` holds the general articles and `hubs.mjs` the
+hub pages and the block on the home page. `index.mjs` turns all of it into pages.
+
+After editing a content file, run `node website-src/library/check.mjs verticals/<name>.mjs` (or `posts.mjs`):
+it checks lengths, links, placeholders and words that must not appear. To add a business type, copy
+`verticals/restaurant.mjs`, import it in `index.mjs`, and run the check and the build.
+
+Every page ends with "Talk to us": the team's WhatsApp (+971 50 11 22 420), hello@ordr.ae and links to the
+live demos (`CONTACT` and `DEMOS` in `build.mjs`). The floating WhatsApp button on every page opens the same
+chat. Demo links point only at the made-up Daybreak businesses and the demo salon, never at a customer's site.
+
 Visitor analytics are off until `ANALYTICS.plausibleDomain` is set in `website-src/build.mjs`.
 With it set, every page loads Plausible and "Book a demo" clicks are counted as a goal.

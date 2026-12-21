@@ -141,3 +141,47 @@ html[dir="rtl"] :is(.module-card h3,.shot-card h3,.show-copy h2){letter-spacing:
 .product-card:hover{transform:translateY(-4px);box-shadow:0 12px 32px #17382b13}
 .product-link::after{content:"";position:absolute;inset:0;z-index:2}
 @media(max-width:650px){.product-wide .product-visual{min-height:350px}}
+
+/* Contact links, the floating WhatsApp button and the library pages (guides, blog, cities). */
+.contact-links{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.contact-links a{display:inline-flex;align-items:center;gap:9px;padding:11px 17px;border-radius:99px;font-weight:700;font-size:14px;line-height:1;transition:transform .2s,background .2s}
+.contact-links a:hover{transform:translateY(-2px)}
+.contact-links svg{width:17px;height:17px;flex:none}
+.contact-wa{background:#25d366;color:#06301a}
+.contact-wa:hover{background:#3fe07c}
+.contact-mail{background:#fff;color:var(--ink);border:1px solid #dbe5e0}
+.cta-panel>div{position:relative;z-index:1}
+.cta-panel .cta-contact{margin-top:22px;color:#fff;font-weight:600;max-width:560px}
+.cta-panel .contact-mail{background:#ffffff1c;border-color:#ffffff38;color:#fff}
+.talk{margin-top:56px;border:1px solid #dfe9e4;border-radius:22px;background:var(--wash);padding:30px 32px;display:grid;grid-template-columns:1.25fr 1fr;gap:30px}
+.talk h3{font:700 19px var(--display);letter-spacing:-.5px;margin:0}
+.article .talk p{font-size:15px;line-height:1.6;margin:10px 0 0}
+.talk-demos{border-inline-start:1px solid #dfe9e4;padding-inline-start:30px;display:flex;flex-direction:column;gap:12px}
+.article .talk-demos a{color:#187d5a;font-weight:700;font-size:15px;text-decoration:none}
+.article .talk-demos a:hover{text-decoration:underline;text-underline-offset:3px}
+.article .talk .contact-links a{text-decoration:none}
+.article .talk .contact-wa{color:#06301a}
+.article .talk .contact-mail{color:var(--ink)}
+.wa-float{position:fixed;inset-inline-end:22px;bottom:22px;z-index:90;display:inline-flex;align-items:center;gap:10px;height:56px;padding:0 20px 0 16px;border-radius:99px;background:#25d366;color:#06301a;font-weight:700;font-size:14px;box-shadow:0 10px 30px #0d3b2440;transition:transform .2s,background .2s}
+html[dir="rtl"] .wa-float{padding:0 16px 0 20px}
+.wa-float:hover{transform:translateY(-3px);background:#3fe07c}
+.wa-float svg{width:26px;height:26px;flex:none}
+.index-section{padding-bottom:40px}
+.index-group+.index-group{margin-top:64px}
+.index-group h2{font:600 clamp(24px,2.2vw,32px)/1.2 var(--display);letter-spacing:-1px;margin:0 0 24px}
+.index-group h2 a:hover{color:#187d5a}
+.index-group h2 span{color:#179866;font-size:.8em}
+.index-group .industry-card{min-height:0}
+.index-group .industry-card h3{margin-top:20px}
+.link-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.link-grid a{padding:13px 16px;border:1px solid #e2eae6;border-radius:13px;background:#fff;font-size:14px;font-weight:600;color:#31443c;transition:border-color .2s,color .2s}
+.link-grid a:hover{border-color:#8fd3b4;color:#187d5a}
+.learn-section{background:var(--wash)}
+.city-links a{display:inline-block;margin-inline-end:14px}
+.footer-cities{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:0 0 28px;font-size:13px}
+.footer-cities span{color:#fff;font-weight:700}
+.footer-cities a{color:#afc5ba}
+.footer-cities a:hover{color:var(--green)}
+html[dir="rtl"] .index-group h2{letter-spacing:0}
+@media(max-width:960px){.link-grid{grid-template-columns:repeat(2,1fr)}.talk{grid-template-columns:1fr}.talk-demos{border-inline-start:0;padding-inline-start:0;border-top:1px solid #dfe9e4;padding-top:24px}}
+@media(max-width:650px){.wa-float{inset-inline-end:14px;bottom:14px;width:54px;height:54px;padding:0;justify-content:center}.wa-float span{display:none}html[dir="rtl"] .wa-float{padding:0}.talk{padding:24px 20px;margin-top:40px}.link-grid{grid-template-columns:1fr}.cta-panel .contact-links{justify-content:flex-start}.index-group+.index-group{margin-top:44px}}
