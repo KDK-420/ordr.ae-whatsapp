@@ -74,7 +74,7 @@ function write(key: string, value: unknown): void {
 function onColor(hex: string): string {
   const n = Number.parseInt(hex.slice(1), 16);
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)) as [number, number, number];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? "#10231A" : "#ffffff";
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? "#0F1F17" : "#ffffff";
 }
 
 export function shopStyle(shop: PublicShop): CSSProperties {

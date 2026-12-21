@@ -770,13 +770,20 @@ this API, so their pages are unchanged.
   speech recognition, so the button appears only where the browser offers it.
 - **Offers.** A product whose English description says "was AED 9.00" (any "was <amount>") shows
   that price struck through, a discount badge, and a place in the Offers row.
-- **Look.** `tenant.settings.theme.primary` is the shop's colour (green `#1E8A4C` when unset);
-  the logo and tagline come from the same branding settings. English and Arabic; product names
+- **Look.** The logo is the one uploaded in Settings > Branding (`theme.logoUrl`); without one the
+  shop shows its first letter. The colour is green `#1E8A4C` until the shop has a colour swatch of
+  its own (`theme.swatch`), so uploading a logo alone does not change it. There is no screen yet
+  where a grocery picks its colour. English and Arabic; product names
   show in the language the catalogue has.
 - **"Continue on WhatsApp"** opens the shop's WhatsApp number with the basket written out as a
   message; it is hidden when the number is a test number (starts with 000).
 - **Pages** (`apps/dashboard/components/grocery`): one client app, `GroceryShop`, with the view
-  in the query string (`?c=<category>`, `?q=`, `?view=offers|again|checkout`, `?lang=ar`). The
+  in the query string (`?c=<category>`, `?q=`, `?view=offers|again|categories|checkout`,
+  `?p=<product>` for a product's own sheet, `?lang=ar`). `shop.tsx` holds the header (facts strip,
+  search, department bar with the all-categories menu), the phone tab bar, the home page (list
+  box, offer and WhatsApp tiles, category tiles, offers panel, shelves with category banners
+  between them), the listings and the product sheet; `parts.tsx` holds the product card and the
+  small pieces. The design is in the code: there is no template to choose. The
   visitor's token, "buy again" products and checkout details stay in the browser's local storage.
   Order tracking is `/o/<token>` and refreshes every 15 seconds.
 - **Try it locally:** start the API with `SEED_BLUEPRINT_ID=grocery SEED_DEMO=asas

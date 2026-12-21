@@ -8,7 +8,7 @@ import { Glyph, Price, ProductImage } from "./parts";
 import { useShop } from "./state";
 
 const detailsKey = (slug: string) => `ordr.shop.${slug}.details`;
-const field = "mt-1.5 block w-full rounded-[14px] bg-white px-3.5 py-3 text-[16px] text-[#10231A] outline-none ring-1 ring-[#10231A]/12 placeholder:text-[#10231A]/35 focus:ring-2 focus:ring-[var(--g-primary)]";
+const field = "mt-1.5 block w-full rounded-[14px] bg-white px-3.5 py-3 text-[16px] text-[#0F1F17] outline-none ring-1 ring-[#0F1F17]/12 placeholder:text-[#0F1F17]/35 focus:ring-2 focus:ring-[var(--g-primary)]";
 
 /** Name, number, where to bring it, and the order is placed: cash on delivery, nothing to pay here. */
 export function Checkout({ onBack }: { onBack: () => void }) {
@@ -89,22 +89,22 @@ export function Checkout({ onBack }: { onBack: () => void }) {
   const fee = fulfillment === "delivery" ? shop.deliveryFeeMinor : 0;
   return (
     <div className="mx-auto max-w-5xl px-4 pb-24 pt-2 md:px-6">
-      <button type="button" onClick={onBack} className="inline-flex items-center gap-1 text-sm font-semibold text-[#10231A]/60 hover:text-[#10231A]">
+      <button type="button" onClick={onBack} className="inline-flex items-center gap-1 text-sm font-semibold text-[#0F1F17]/60 hover:text-[#0F1F17]">
         <Glyph name="back" size={16} className="rtl:rotate-180" />
         {t("keepShopping")}
       </button>
-      <h1 className="g-display mt-2 text-[34px] font-bold leading-none text-[#10231A]">{t("checkoutTitle")}</h1>
+      <h1 className="g-display mt-2 text-[34px] font-bold leading-none text-[#0F1F17]">{t("checkoutTitle")}</h1>
       {lines.length === 0 ? (
-        <p className="mt-6 rounded-[20px] bg-white p-5 text-sm text-[#10231A]/70">{t("emptyBasket")}</p>
+        <p className="mt-6 rounded-[20px] bg-white p-5 text-sm text-[#0F1F17]/70">{t("emptyBasket")}</p>
       ) : (
         <form onSubmit={place} className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:items-start">
           <div className="min-w-0 space-y-6">
             {canDeliver && canPickup ? (
               <fieldset className="min-w-0">
-                <legend className="text-sm font-semibold text-[#10231A]">{t("howGet")}</legend>
-                <div className="mt-2 grid grid-cols-2 gap-2 rounded-[18px] bg-[#EAE6D8] p-1.5">
+                <legend className="text-sm font-semibold text-[#0F1F17]">{t("howGet")}</legend>
+                <div className="mt-2 grid grid-cols-2 gap-2 rounded-[18px] bg-[#E6EAE1] p-1.5">
                   {(["delivery", "pickup"] as const).map((kind) => (
-                    <button key={kind} type="button" onClick={() => setFulfillment(kind)} aria-pressed={fulfillment === kind} className={`flex items-center justify-center gap-2 rounded-[13px] py-2.5 text-sm font-semibold transition ${fulfillment === kind ? "bg-white text-[#10231A] shadow-sm" : "text-[#10231A]/55"}`}>
+                    <button key={kind} type="button" onClick={() => setFulfillment(kind)} aria-pressed={fulfillment === kind} className={`flex items-center justify-center gap-2 rounded-[13px] py-2.5 text-sm font-semibold transition ${fulfillment === kind ? "bg-white text-[#0F1F17] shadow-sm" : "text-[#0F1F17]/55"}`}>
                       <Glyph name={kind === "delivery" ? "truck" : "store"} size={18} />
                       {t(kind === "delivery" ? "delivery" : "pickup")}
                     </button>
@@ -113,19 +113,19 @@ export function Checkout({ onBack }: { onBack: () => void }) {
               </fieldset>
             ) : null}
             <fieldset className="min-w-0 space-y-4">
-              <legend className="text-sm font-semibold text-[#10231A]">{t("yourDetails")}</legend>
-              <label className="block text-[13px] font-medium text-[#10231A]/70">
+              <legend className="text-sm font-semibold text-[#0F1F17]">{t("yourDetails")}</legend>
+              <label className="block text-[13px] font-medium text-[#0F1F17]/70">
                 {t("name")}
                 <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={80} className={field} />
               </label>
-              <label className="block text-[13px] font-medium text-[#10231A]/70">
+              <label className="block text-[13px] font-medium text-[#0F1F17]/70">
                 {t("phone")}
                 <input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel" dir="ltr" placeholder="05X XXX XXXX" maxLength={20} className={`${field} rtl:text-right`} />
-                <span className="mt-1 block text-xs font-normal text-[#10231A]/50">{t("phoneHint")}</span>
+                <span className="mt-1 block text-xs font-normal text-[#0F1F17]/50">{t("phoneHint")}</span>
               </label>
               {fulfillment === "delivery" ? (
                 <div>
-                  <label className="block text-[13px] font-medium text-[#10231A]/70">
+                  <label className="block text-[13px] font-medium text-[#0F1F17]/70">
                     {t("address")}
                     <textarea value={address} onChange={(e) => setAddress(e.target.value)} rows={2} autoComplete="street-address" maxLength={300} placeholder={t("addressHint")} dir="auto" className={`${field} resize-none`} />
                   </label>
@@ -145,19 +145,19 @@ export function Checkout({ onBack }: { onBack: () => void }) {
                   )}
                 </div>
               ) : shop.profile.address ? (
-                <p className="flex items-start gap-2 rounded-[14px] bg-white p-3.5 text-sm text-[#10231A]/75 ring-1 ring-[#10231A]/10">
+                <p className="flex items-start gap-2 rounded-[14px] bg-white p-3.5 text-sm text-[#0F1F17]/75 ring-1 ring-[#0F1F17]/10">
                   <Glyph name="store" size={18} className="mt-0.5 shrink-0 text-[var(--g-primary)]" />
                   <span dir="auto">{shop.profile.address}</span>
                 </p>
               ) : null}
-              <label className="block text-[13px] font-medium text-[#10231A]/70">
+              <label className="block text-[13px] font-medium text-[#0F1F17]/70">
                 {t("notes")}
                 <input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} placeholder={t("notesHint")} dir="auto" className={field} />
               </label>
             </fieldset>
             <div>
-              <p className="text-sm font-semibold text-[#10231A]">{t("payment")}</p>
-              <p className="mt-2 flex items-center gap-3 rounded-[14px] bg-white p-3.5 text-sm text-[#10231A]/80 ring-1 ring-[#10231A]/10">
+              <p className="text-sm font-semibold text-[#0F1F17]">{t("payment")}</p>
+              <p className="mt-2 flex items-center gap-3 rounded-[14px] bg-white p-3.5 text-sm text-[#0F1F17]/80 ring-1 ring-[#0F1F17]/10">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--g-primary)]/10 text-[var(--g-primary)]">
                   <Glyph name="cash" size={18} />
                 </span>
@@ -165,20 +165,20 @@ export function Checkout({ onBack }: { onBack: () => void }) {
               </p>
             </div>
           </div>
-          <aside className="min-w-0 rounded-[24px] bg-white p-5 ring-1 ring-[#10231A]/[0.06] md:sticky md:top-28">
-            <h2 className="g-display text-lg font-bold text-[#10231A]">{t("summary")}</h2>
+          <aside className="min-w-0 rounded-[24px] bg-white p-5 ring-1 ring-[#0F1F17]/[0.06] md:sticky md:top-28">
+            <h2 className="g-display text-lg font-bold text-[#0F1F17]">{t("summary")}</h2>
             <ul className="mt-3 max-h-64 space-y-2.5 overflow-y-auto pe-1">
               {lines.map(({ product, quantity }) => (
                 <li key={product.id} className="flex items-center gap-3 text-[13px]">
                   <ProductImage product={product} className="h-10 w-10 shrink-0 rounded-[10px]" />
-                  <span className="min-w-0 flex-1 truncate text-[#10231A]" dir="auto">
+                  <span className="min-w-0 flex-1 truncate text-[#0F1F17]" dir="auto">
                     <span className="font-semibold tabular-nums">{quantity} ×</span> {product.name}
                   </span>
-                  <Price minor={product.priceMinor * quantity} className="font-semibold text-[#10231A]" />
+                  <Price minor={product.priceMinor * quantity} className="font-semibold text-[#0F1F17]" />
                 </li>
               ))}
             </ul>
-            <div className="mt-4 border-t border-[#10231A]/10 pt-4">
+            <div className="mt-4 border-t border-[#0F1F17]/10 pt-4">
               <Totals delivery={fulfillment === "delivery"} />
             </div>
             {error ? (

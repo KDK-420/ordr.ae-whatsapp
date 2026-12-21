@@ -10,9 +10,18 @@ import { useShop } from "./state";
  * The shop's assistant in a corner of the page. It is the same assistant as on WhatsApp and it
  * fills the same basket as the page: after each answer the basket on screen is read again.
  */
+const OPEN_EVENT = "ordr:assistant";
+/** Opens the assistant's chat from anywhere on the page. */
+export const openAssistant = () => window.dispatchEvent(new Event(OPEN_EVENT));
+
 export function Assistant() {
-  const { shop, t, lang, asVisitor, refresh, count, basketOpen } = useShop();
+  const { shop, t, lang, asVisitor, refresh, basketOpen } = useShop();
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const onOpen = () => setOpen(true);
+    window.addEventListener(OPEN_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_EVENT, onOpen);
+  }, []);
   const [messages, setMessages] = useState<WebMessage[]>([]);
   const [human, setHuman] = useState(false);
   const [text, setText] = useState("");
@@ -78,16 +87,16 @@ export function Assistant() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={t("assistantOpen")}
-        className={`g-display fixed end-3 z-30 flex items-center gap-2 rounded-full bg-[#10231A] py-3 pe-4 ps-3.5 text-sm font-bold text-white shadow-[0_14px_34px_-10px_rgba(6,19,12,.7)] transition hover:scale-[1.03] md:bottom-6 md:end-6 ${count > 0 ? "bottom-[5.25rem]" : "bottom-4"}`}
+        className="g-display fixed bottom-[5.25rem] end-3 z-30 flex h-[52px] items-center gap-2 rounded-full bg-[#0F1F17] px-4 text-sm font-bold text-white shadow-[0_14px_34px_-10px_rgba(6,19,12,.7)] transition hover:scale-[1.03] md:bottom-6 md:end-6"
       >
-        <Glyph name="sparkle" size={18} className="text-[#FFC83D]" />
-        {t("assistantOpen")}
+        <Glyph name="sparkle" size={20} className="text-[#FFC83D]" />
+        <span className="hidden sm:inline">{t("assistantOpen")}</span>
       </button>
     );
   }
   return (
-    <div className="g-rise fixed inset-x-0 bottom-0 z-40 flex h-[78dvh] flex-col overflow-hidden rounded-t-[26px] bg-[#F5F3EA] shadow-[0_-20px_60px_-20px_rgba(6,19,12,.55)] ring-1 ring-[#10231A]/10 md:inset-x-auto md:bottom-6 md:end-6 md:h-[600px] md:max-h-[80dvh] md:w-[390px] md:rounded-[26px]" role="dialog" aria-label={t("assistant")}>
-      <header className="flex items-center gap-3 bg-[#10231A] px-4 py-3.5 text-white">
+    <div className="g-rise fixed inset-x-0 bottom-0 z-40 flex h-[82dvh] flex-col overflow-hidden rounded-t-[26px] bg-[#F4F6F1] shadow-[0_-20px_60px_-20px_rgba(6,19,12,.55)] ring-1 ring-[#0F1F17]/10 md:inset-x-auto md:bottom-6 md:end-6 md:h-[600px] md:max-h-[80dvh] md:w-[390px] md:rounded-[26px]" role="dialog" aria-label={t("assistant")}>
+      <header className="flex items-center gap-3 bg-[#0F1F17] px-4 py-3.5 text-white">
         <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/12 text-[#FFC83D]">
           <Glyph name="sparkle" size={18} />
         </span>
@@ -100,10 +109,10 @@ export function Assistant() {
         </button>
       </header>
       <div className="flex-1 space-y-2 overflow-y-auto px-3.5 py-4">
-        {messages.length === 0 ? <p className="rounded-[18px] rounded-ss-md bg-white px-4 py-3 text-sm leading-relaxed text-[#10231A]/75 ring-1 ring-[#10231A]/[0.06]">{t("assistantHint")}</p> : null}
+        {messages.length === 0 ? <p className="rounded-[18px] rounded-ss-md bg-white px-4 py-3 text-sm leading-relaxed text-[#0F1F17]/75 ring-1 ring-[#0F1F17]/[0.06]">{t("assistantHint")}</p> : null}
         {messages.map((m) => (
           <div key={m.id} className={`flex ${m.role === "customer" ? "justify-end" : "justify-start"}`}>
-            <div dir="auto" className={`max-w-[86%] whitespace-pre-wrap break-words px-3.5 py-2.5 text-sm leading-relaxed ${m.role === "customer" ? "rounded-[18px] rounded-ee-md bg-[var(--g-primary)] text-[var(--g-on-primary)]" : "rounded-[18px] rounded-ss-md bg-white text-[#10231A] ring-1 ring-[#10231A]/[0.06]"}`}>
+            <div dir="auto" className={`max-w-[86%] whitespace-pre-wrap break-words px-3.5 py-2.5 text-sm leading-relaxed ${m.role === "customer" ? "rounded-[18px] rounded-ee-md bg-[var(--g-primary)] text-[var(--g-on-primary)]" : "rounded-[18px] rounded-ss-md bg-white text-[#0F1F17] ring-1 ring-[#0F1F17]/[0.06]"}`}>
               {m.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={m.imageUrl} alt="" referrerPolicy="no-referrer" className="mb-1.5 max-h-48 rounded-xl bg-white object-contain" />
@@ -114,7 +123,7 @@ export function Assistant() {
         ))}
         {busy ? (
           <div className="flex justify-start">
-            <p className="flex items-center gap-2 rounded-[18px] rounded-ss-md bg-white px-3.5 py-2.5 text-sm text-[#10231A]/60 ring-1 ring-[#10231A]/[0.06]">
+            <p className="flex items-center gap-2 rounded-[18px] rounded-ss-md bg-white px-3.5 py-2.5 text-sm text-[#0F1F17]/60 ring-1 ring-[#0F1F17]/[0.06]">
               <span className="g-spin h-3.5 w-3.5 rounded-full border-2 border-[var(--g-primary)] border-t-transparent" />
               {t("thinking")}
             </p>
@@ -123,8 +132,8 @@ export function Assistant() {
         {error ? <p className="text-center text-xs text-[#B42318]">{error}</p> : null}
         <div ref={bottom} />
       </div>
-      <form onSubmit={send} className="flex items-center gap-2 border-t border-[#10231A]/10 bg-white p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
-        <input ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} dir="auto" placeholder={t("typeMessage")} aria-label={t("typeMessage")} className="h-11 min-w-0 flex-1 rounded-full bg-[#F5F3EA] px-4 text-[16px] text-[#10231A] outline-none placeholder:text-[#10231A]/40 focus:ring-2 focus:ring-[var(--g-primary)]" />
+      <form onSubmit={send} className="flex items-center gap-2 border-t border-[#0F1F17]/10 bg-white p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+        <input ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} dir="auto" placeholder={t("typeMessage")} aria-label={t("typeMessage")} className="h-11 min-w-0 flex-1 rounded-full bg-[#F4F6F1] px-4 text-[16px] text-[#0F1F17] outline-none placeholder:text-[#0F1F17]/40 focus:ring-2 focus:ring-[var(--g-primary)]" />
         <button type="submit" disabled={busy || !text.trim()} aria-label={t("send")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--g-primary)] text-[var(--g-on-primary)] disabled:opacity-40">
           <Glyph name="send" size={18} className="rtl:-scale-x-100" />
         </button>

@@ -8,7 +8,7 @@ import { AppModule } from "../src/app.module";
 import { CommerceService } from "../src/commerce/commerce.service";
 import { loadConfig } from "../src/config";
 import { InboxService } from "../src/inbox/inbox.service";
-import type { OrderRepository } from "../src/ports";
+import type { OrderRepository, TenantRepository } from "../src/ports";
 import { type ListLine, type ListReader, type ListReadInput, parseList } from "../src/shop/list-reader";
 import { TOKENS } from "../src/tokens";
 
@@ -119,6 +119,18 @@ describe("grocery shopping site", () => {
     await http().post("/v1/shop/corner/list").set(me).send({ photo: { mediaType: "image/jpeg", data: "A".repeat(200) } }).expect(400);
     await http().post("/v1/shop/corner/list").set(me).send({}).expect(400);
     await http().post("/v1/shop/corner/list").send({ text: "milk" }).expect(401);
+  });
+
+  it("shows the logo from Settings > Branding and keeps its own green until the shop picks colours", async () => {
+    const tenants = app.get<TenantRepository>(TOKENS.TenantRepository);
+    const tenant = (await tenants.list()).find((t) => t.tenant.slug === "corner")!.tenant;
+    await tenants.updateSettings(tenant.id, { theme: { logoUrl: "https://cdn.example/logo.png" } });
+    await new Promise((r) => setTimeout(r, 5));
+    const logo = (await http().get("/v1/shop/corner").expect(200)).body;
+    expect(logo.theme).toMatchObject({ primary: "#1E8A4C", logoUrl: "https://cdn.example/logo.png" });
+    await tenants.updateSettings(tenant.id, { theme: { swatch: "custom", primary: "#0B5FFF", logoUrl: "https://cdn.example/logo.png" } });
+    const own = (await http().get("/v1/shop/corner").expect(200)).body;
+    expect(own.theme.primary).toBe("#0B5FFF");
   });
 
   it("uses the product the assistant chose for a list, shows the catalogue to it, and ignores products it made up", async () => {

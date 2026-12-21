@@ -131,7 +131,9 @@ export class ShopService {
       })
       .filter((c) => c.count > 0);
     const theme = tenantTheme(tenant.settings);
-    const own = tenant.settings.theme && typeof tenant.settings.theme === "object";
+    // A logo alone (Settings > Branding) also makes a theme; the colour is the shop's own only once a swatch was chosen.
+    const raw = tenant.settings.theme && typeof tenant.settings.theme === "object" ? (tenant.settings.theme as Record<string, unknown>) : {};
+    const own = typeof raw.swatch === "string";
     const digits = (context?.channel.displayPhone ?? "").replace(/\D/g, "");
     return {
       slug: tenant.slug,

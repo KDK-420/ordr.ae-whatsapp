@@ -40,28 +40,28 @@ export function OrderPage({ shop, base, token, initial }: { shop: PublicShop; ba
             const reached = i <= order.step;
             return (
               <li key={step} className="relative flex flex-1 flex-col items-center text-center">
-                {i > 0 ? <span className={`absolute end-1/2 top-4 h-0.5 w-full ${reached ? "bg-[var(--g-primary)]" : "bg-[#10231A]/12"}`} aria-hidden="true" /> : null}
-                <span className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold ${reached ? "bg-[var(--g-primary)] text-[var(--g-on-primary)]" : "bg-white text-[#10231A]/35 ring-1 ring-[#10231A]/12"} ${i === order.step && !done ? "g-pulse" : ""}`}>
+                {i > 0 ? <span className={`absolute end-1/2 top-4 h-0.5 w-full ${reached ? "bg-[var(--g-primary)]" : "bg-[#0F1F17]/12"}`} aria-hidden="true" /> : null}
+                <span className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold ${reached ? "bg-[var(--g-primary)] text-[var(--g-on-primary)]" : "bg-white text-[#0F1F17]/35 ring-1 ring-[#0F1F17]/12"} ${i === order.step && !done ? "g-pulse" : ""}`}>
                   {reached ? <Glyph name="check" size={16} strokeWidth={2.6} /> : i + 1}
                 </span>
-                <span className={`mt-2 px-1 text-[11px] font-semibold leading-tight ${reached ? "text-[#10231A]" : "text-[#10231A]/40"}`}>{t(`step_${step}` as ShopTextKey)}</span>
+                <span className={`mt-2 px-1 text-[11px] font-semibold leading-tight ${reached ? "text-[#0F1F17]" : "text-[#0F1F17]/40"}`}>{t(`step_${step}` as ShopTextKey)}</span>
               </li>
             );
           })}
         </ol>
       ) : null}
 
-      <div className="mt-7 rounded-[24px] bg-white p-5 ring-1 ring-[#10231A]/[0.06]">
-        <ul className="divide-y divide-[#10231A]/8">
+      <div className="mt-7 rounded-[24px] bg-white p-5 ring-1 ring-[#0F1F17]/[0.06]">
+        <ul className="divide-y divide-[#0F1F17]/8">
           {order.items.map((line, i) => (
             <li key={i} className="flex gap-3 py-2.5 text-sm">
-              <span className="g-display w-8 shrink-0 font-bold tabular-nums text-[#10231A]">{line.quantity}×</span>
-              <span className="min-w-0 flex-1 text-[#10231A]" dir="auto">{line.title}</span>
-              <span className="tabular-nums text-[#10231A]" dir="ltr">{line.lineTotal}</span>
+              <span className="g-display w-8 shrink-0 font-bold tabular-nums text-[#0F1F17]">{line.quantity}×</span>
+              <span className="min-w-0 flex-1 text-[#0F1F17]" dir="auto">{line.title}</span>
+              <span className="tabular-nums text-[#0F1F17]" dir="ltr">{line.lineTotal}</span>
             </li>
           ))}
         </ul>
-        <dl className="mt-3 space-y-1.5 border-t border-[#10231A]/10 pt-3 text-sm text-[#10231A]/70">
+        <dl className="mt-3 space-y-1.5 border-t border-[#0F1F17]/10 pt-3 text-sm text-[#0F1F17]/70">
           <div className="flex justify-between">
             <dt>{t("subtotal")}</dt>
             <dd className="tabular-nums" dir="ltr">{order.subtotal}</dd>
@@ -72,12 +72,12 @@ export function OrderPage({ shop, base, token, initial }: { shop: PublicShop; ba
               <dd className="tabular-nums" dir="ltr">{order.deliveryFee ?? t("free")}</dd>
             </div>
           ) : null}
-          <div className="flex items-baseline justify-between pt-1 text-[#10231A]">
+          <div className="flex items-baseline justify-between pt-1 text-[#0F1F17]">
             <dt className="font-semibold">{t("total")}</dt>
             <dd className="g-display text-xl font-bold tabular-nums" dir="ltr">{order.total}</dd>
           </div>
         </dl>
-        <p className="mt-3 flex items-center gap-2 rounded-[12px] bg-[#F5F3EA] px-3 py-2.5 text-[13px] text-[#10231A]/70">
+        <p className="mt-3 flex items-center gap-2 rounded-[12px] bg-[#F4F6F1] px-3 py-2.5 text-[13px] text-[#0F1F17]/70">
           <Glyph name="cash" size={17} className="shrink-0 text-[var(--g-primary)]" />
           {t(order.fulfillmentType === "delivery" ? "cashNote" : "cashPickup")}
         </p>
