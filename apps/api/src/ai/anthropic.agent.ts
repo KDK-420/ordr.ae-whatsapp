@@ -88,6 +88,7 @@ export class AnthropicAgent implements ConversationAgent {
     if (eventsOn) tools.push(...eventTools(ctx, this.deps.events!));
     else if (input.blueprint.offeringType === "service" && this.deps.scheduling) tools.push(...bookingTools(ctx, this.deps.scheduling));
     else if (input.blueprint.offeringType === "stay" && this.deps.stays) tools.push(...stayTools(ctx, this.deps.stays));
+    else if (this.deps.commerce && cashShop(input)) tools.push(...groceryTools(ctx, this.deps.commerce));
     else if (this.deps.commerce && input.blueprint.id !== "restaurant") tools.push(...commerceTools(ctx, this.deps.commerce));
     else tools.push(orderingMenuTool(ctx));
     const classesOn = hasClasses(input) && this.deps.classes !== undefined;
@@ -703,6 +704,115 @@ function commerceTools(ctx: ToolContext, commerce: CommerceService): Tool[] {
   ];
 }
 
+/** A shop that takes its orders in the conversation and is paid on delivery: a grocery or supermarket. */
+function cashShop(input: AgentInput): boolean {
+  return input.blueprint.id === "grocery";
+}
+
+/**
+ * Tools for a grocery: a customer sends a whole shopping list, so the search and the basket take
+ * many lines per call, and the order is placed here and paid on delivery.
+ */
+function groceryTools(ctx: ToolContext, commerce: CommerceService): Tool[] {
+  const lang = ctx.input.language;
+  const tenantId = ctx.input.tenant.id;
+  const customerId = ctx.input.customer.id;
+  const conversationId = ctx.input.conversationId;
+  const money = (n: number, c: string) => formatMoney(n, c);
+  const feeMinor = Number((ctx.input.tenant.settings as Record<string, unknown>).deliveryFeeMinor ?? (ctx.input.blueprint.settings as Record<string, unknown>).deliveryFeeMinor ?? 0);
+  const basketText = async () => {
+    const cart = await commerce.cart(tenantId, customerId);
+    if (!cart || cart.items.length === 0) return "The basket is empty.";
+    const q = await commerce.quote(tenantId, cart);
+    const lines = q.items.map((l) => `${l.quantity} x ${l.title} = ${money(l.lineTotalMinor, q.currency)} [product_id ${l.offeringId}]`);
+    const delivery = feeMinor > 0 ? `Delivery adds ${money(feeMinor, q.currency)}: ${money(q.totalMinor + feeMinor, q.currency)} delivered, ${money(q.totalMinor, q.currency)} for pickup.` : "Delivery is free.";
+    return `${lines.join("\n")}\nItems total ${money(q.totalMinor, q.currency)} incl. VAT. ${delivery}${q.repriced ? " (prices were updated from the catalog)" : ""}`;
+  };
+  return [
+    betaZodTool({
+      name: "find_items",
+      description: "Looks up several shopping-list lines at once. Give one short query per item the customer named (the product words, with brand or size when they said one), in English: the catalog is in English. Returns up to five matching products per query with ids, pack sizes and prices. Call before adding or quoting anything.",
+      inputSchema: z.object({ queries: z.array(z.string().min(1).max(80)).min(1).max(20) }),
+      run: traced(ctx, "find_items", async ({ queries }) => {
+        const found = await commerce.searchMany(tenantId, queries, { language: lang, limit: 5, plainFirst: true });
+        return found
+          .map(({ query, matches }) =>
+            matches.length === 0
+              ? `"${query}": nothing matches. Try other words once; if still nothing, tell the customer it is not in the shop.`
+              : `"${query}":\n${matches.map((h) => `  ${h.offering.id}: ${localized(h.offering.name, lang)} ${money(h.priceMinor, h.offering.currency)}${h.available ? "" : " SOLD OUT"}${h.offering.description ? ` (${localized(h.offering.description, lang)})` : ""}${h.offering.imageUrl ? " [photo]" : ""}`).join("\n")}`,
+          )
+          .join("\n");
+      }),
+    }),
+    betaZodTool({
+      name: "view_basket",
+      description: "What is in the customer's basket with the total.",
+      inputSchema: z.object({}),
+      run: traced(ctx, "view_basket", basketText),
+    }),
+    betaZodTool({
+      name: "add_to_basket",
+      description: "Adds one or more products to the basket, each with how many packs. Use ids from find_items. Lines that cannot be added are reported; the rest are added.",
+      inputSchema: z.object({ items: z.array(z.object({ product_id: z.string(), quantity: z.number().int().min(1).max(50).default(1) })).min(1).max(30) }),
+      run: traced(ctx, "add_to_basket", async ({ items }) => {
+        const problems: string[] = [];
+        for (const item of items) {
+          try {
+            await commerce.addToCart(tenantId, customerId, { offeringId: item.product_id, quantity: item.quantity, language: lang, conversationId });
+          } catch (err) {
+            if (!(err instanceof CommerceError)) throw err;
+            problems.push(`${item.product_id}: ${err.message}`);
+          }
+        }
+        return `${problems.length ? `Not added: ${problems.join("; ")}.\n` : ""}Basket now:\n${await basketText()}`;
+      }),
+    }),
+    betaZodTool({
+      name: "remove_from_basket",
+      description: "Removes a product from the basket, or lowers how many.",
+      inputSchema: z.object({ product_id: z.string(), quantity: z.number().int().min(1).optional().describe("How many to take off; omit to remove the line") }),
+      run: traced(ctx, "remove_from_basket", async ({ product_id, quantity }) => {
+        await commerce.removeFromCart(tenantId, customerId, { offeringId: product_id, quantity });
+        return `Removed.\n${await basketText()}`;
+      }),
+    }),
+    betaZodTool({
+      name: "empty_basket",
+      description: "Empties the basket when the customer wants to start over.",
+      inputSchema: z.object({}),
+      run: traced(ctx, "empty_basket", async () => {
+        await commerce.clearCart(tenantId, customerId);
+        return "The basket is empty.";
+      }),
+    }),
+    betaZodTool({
+      name: "place_order",
+      description: "Places the order from the basket, paid in cash on delivery or at pickup. Call only after the customer saw the basket total and said yes, and, for delivery, gave an address or shared a location. Returns the order number and total.",
+      inputSchema: z.object({
+        fulfillment: z.enum(["delivery", "pickup"]),
+        address: z.string().max(300).optional().describe("Delivery address in the customer's words: area, building, flat or villa number"),
+        latitude: z.number().min(-90).max(90).optional().describe("From a location the customer shared in this chat"),
+        longitude: z.number().min(-180).max(180).optional(),
+        notes: z.string().max(300).optional().describe("When they want it, replacements they accept or refuse, anything for the packer or driver"),
+      }),
+      run: traced(ctx, "place_order", async ({ fulfillment, address, latitude, longitude, notes }) => {
+        const { order, repriced } = await commerce.placeCashOrder(tenantId, customerId, { fulfillmentType: fulfillment, address, latitude, longitude, notes, conversationId, source: ctx.input.channel === "web" ? "web" : "whatsapp" });
+        return `Order #${order.number} is placed: ${order.items.length} line(s), total ${money(order.totalMinor, order.currency)}${order.deliveryFeeMinor > 0 ? ` including ${money(order.deliveryFeeMinor, order.currency)} delivery` : ""}, cash ${fulfillment === "delivery" ? "on delivery" : "at pickup"}${repriced ? " (some prices changed; this total is current)" : ""}. The shop confirms it and sends updates in this chat.`;
+      }),
+    }),
+    betaZodTool({
+      name: "my_orders",
+      description: "The customer's recent orders here with their status.",
+      inputSchema: z.object({}),
+      run: traced(ctx, "my_orders", async () => {
+        const rows = await commerce.recentOrders(tenantId, customerId);
+        if (rows.length === 0) return "No orders yet.";
+        return rows.map((o) => `#${o.number}: ${o.items.map((i) => `${i.quantity} x ${i.title}`).join(", ")} - ${money(o.totalMinor, o.currency)}, ${statusLabel(o.status, lang)}`).join("\n");
+      }),
+    }),
+  ];
+}
+
 function memoryTools(ctx: ToolContext, memory: MemoryService): Tool[] {
   const tenant = ctx.input.tenant;
   const customerId = ctx.input.customer.id;
@@ -819,7 +929,8 @@ function systemPrompt(input: AgentInput, tz: string, now: Date, memoryOn: boolea
   const today = localDateKey(now, tz);
   const calendar = Array.from({ length: 8 }, (_, i) => addDays(today, i)).map((d, i) => `${d} = ${formatDay(d, tz, "en")}${i === 0 ? " (today)" : i === 1 ? " (tomorrow)" : ""}`);
   const web = input.channel === "web";
-  const selling = input.blueprint.offeringType === "product";
+  const grocery = cashShop(input);
+  const selling = input.blueprint.offeringType === "product" && !grocery;
   const staying = input.blueprint.offeringType === "stay";
   const court = resourceNoun(input.blueprint.settings as Record<string, unknown>) === "court";
   const eventsOn = hasEvents(input);
@@ -834,7 +945,9 @@ function systemPrompt(input: AgentInput, tz: string, now: Date, memoryOn: boolea
     "- Be warm and direct. Ask for one missing detail at a time, do not interrogate.",
     "- Everything you write as text is sent to the customer word for word, so never write notes to yourself, plans or shorthand. If you want to say something before looking something up, make it a short line for the customer, like 'One moment, let me check.'",
     "- A note in square brackets like [sent a voice note] or [sent a document] means the customer sent something you cannot read. Say in one line that you cannot listen to or open it here and ask them to type it. When a photo is attached you can see it: describe or use what is in it, but prices, stock and availability still come only from the tools.",
-    staying
+    grocery
+      ? ""
+      : staying
       ? "- To book a stay you need: which resort (ask only when there is more than one and they have not said), check-in and check-out dates, and how many guests. Ask for what is missing in one question, then call search_stays and offer two or three fitting rooms with the total for the stay; say when something is full."
       : selling
         ? "- Suggest two or three concrete products with prices instead of asking the customer to browse; mention when something is low or out of stock."
@@ -843,7 +956,9 @@ function systemPrompt(input: AgentInput, tz: string, now: Date, memoryOn: boolea
           : eventsOn
             ? "- To take an event request you need: the package, the date, the start time, the emirate, the venue (its name and area) and the kind of event. Use what the customer already said and ask only for what is missing, one or two details per message. The number of guests and special wishes are welcome but optional. Check the date with check_date before you accept it; when their time is not free, offer the nearest free ones."
             : "- Offer a few concrete times instead of asking the customer to guess; prefer 'any' staff unless they name someone.",
-    staying
+    grocery
+      ? ""
+      : staying
       ? "- Hold the room as soon as they pick it, restate resort, room, dates, guests and total in one or two lines, ask for the name for the reservation and a yes. Once they agree, confirm immediately; do not ask twice. Payment is at the property unless the business facts say otherwise."
       : selling
         ? "- Before checkout, show the cart total and ask for a yes. Once they agree, call checkout and send the payment link in your own words; do not invent an order number."
@@ -852,6 +967,7 @@ function systemPrompt(input: AgentInput, tz: string, now: Date, memoryOn: boolea
           : eventsOn
             ? "- Before sending, restate in two or three short lines: package, date with start and end time, venue, total and the advance payment, and ask whether to send the request. Once they agree, call request_event at once; do not ask twice. Then say the request is received with its number, that it is not confirmed yet, and that the team confirms it after the advance payment and will send the payment details here."
             : "- Hold the time as soon as they pick it, restate service, staff, date and time in one line and ask for a yes. Once they agree, confirm immediately; do not ask twice.",
+    ...(grocery ? GROCERY_RULES : []),
     ...(eventsOn ? EVENT_RULES : []),
     ...(classPolicy ? classRules(classPolicy) : []),
     "- After any booking or order, repeat the confirmation from the tool (number, time or total). Never promise what the tool did not confirm.",
@@ -890,6 +1006,18 @@ function systemPrompt(input: AgentInput, tz: string, now: Date, memoryOn: boolea
   if (k.facts.length) lines.push("", "Business facts you may share:", ...k.facts.map((f) => `- ${f}`));
   return lines.filter((l) => l !== "").join("\n");
 }
+
+/** How to take a grocery order: a whole list at once, a basket the customer confirms, cash on delivery. */
+const GROCERY_RULES = [
+  "- Customers send a shopping list, often several items in one message, as a photo of a handwritten list or as a voice note. Read every line, look all of them up in one find_items call, and add what is clear in one add_to_basket call. Do not ask about each item separately.",
+  "- Products are sold in fixed packs; the size is in the product name. Turn what they asked for into packs: 2 kg of something sold in 500 g packs is 4 packs. Say the pack size you used when it differs from what they asked.",
+  "- When they did not name a brand or size and several products fit, add the most ordinary one (the plain product in a common size at a normal price) and say which one you chose, so they can change it. Ask first only when the choices are truly different things. Offer at most three choices, each on its own line with size and price.",
+  "- When something is not in the shop or is sold out, say so in one line and suggest the nearest product you found, without adding it until they agree.",
+  "- After adding, show the basket: each line with quantity, name and line total, then the total. Then ask whether to add anything else or to place the order.",
+  "- To place the order you need: delivery or pickup, and for delivery the address (area, building, flat or villa) or a shared location. A line like [shared location: ... (25.1, 55.2)] is the customer's pin: pass its two numbers as latitude and longitude. Use an address the customer gave before only after they confirm it is the same. Ask once when they want it and put the answer in the notes.",
+  "- Once the customer has seen the total and said yes, call place_order at once; do not ask twice. Then give the order number and total, and say the shop will confirm it here. Payment is cash on delivery or at pickup; never ask for card details and never send a payment link.",
+  "- Changing or cancelling an order that is already placed is done by the team: call hand_over_to_human with the order number and what they want.",
+];
 
 /** What an assistant must never get wrong about event requests: money, confirmation and anything off the price list. */
 const EVENT_RULES = [

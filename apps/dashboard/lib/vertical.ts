@@ -92,6 +92,7 @@ const ALL_KINDS: KindOption[] = [
 const KINDS: Record<string, KindOption[]> = {
   restaurant: [{ value: "product", label: "Product" }],
   retail: [{ value: "product", label: "Product" }],
+  grocery: [{ value: "product", label: "Product" }],
   salon: [{ value: "service", label: "Service" }],
   sports: [{ value: "service", label: "Session (booked by the hour)" }],
   resort: [{ value: "stay", label: "Room type (per night)" }],
@@ -134,6 +135,11 @@ const DEMO_EXAMPLES: Record<string, DemoExamples> = {
 
 DEMO_EXAMPLES.sales = {
   en: "“new lead: Al Reem Contracting, Khalid 050 123 4567, needs 300 bags of tile adhesive for a villa project”, “do we have Gulf Horizon Interiors?”, “quote Al Noor 400 bags TA-200 at 8% off”, “what is due today?”",
+};
+
+DEMO_EXAMPLES.grocery = {
+  en: "“2 kg tomatoes, 1 kg onions, a tray of 30 eggs, 2 litres of fresh milk and a pack of water”, “do you have basmati rice 5 kg?”, “add a jar of peanut butter”, “where is my order?”",
+  ar: "«أريد ٢ كيلو طماطم وكيلو بصل وطبق بيض ٣٠ حبة ولترين حليب طازج»، «هل لديكم أرز بسمتي؟»، «أين طلبي؟»",
 };
 
 export const demoExamples = (blueprintId?: string | null): DemoExamples => DEMO_EXAMPLES[blueprintId ?? ""] ?? SALON_EXAMPLES;

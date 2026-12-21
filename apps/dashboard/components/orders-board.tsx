@@ -292,7 +292,8 @@ function OrderDetail({ order, states, blueprintId, tz, busy, onAction, onChanged
     };
   }, []);
   const loc = order.deliveryLocation;
-  const mapLink = loc ? `https://maps.google.com/?q=${loc.latitude},${loc.longitude}` : null;
+  // 0,0 marks an address that was typed, not pinned: there is nothing to open on a map.
+  const mapLink = loc && (loc.latitude !== 0 || loc.longitude !== 0) ? `https://maps.google.com/?q=${loc.latitude},${loc.longitude}` : null;
   const waLink = order.customer?.waId ? `https://wa.me/${order.customer.waId}` : null;
   void states;
   return (

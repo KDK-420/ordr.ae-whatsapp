@@ -1,0 +1,43 @@
+{
+  "id": "grocery",
+  "version": 1,
+  "name": "Grocery and supermarket",
+  "description": "Customers send their shopping list on WhatsApp; the assistant builds the basket and takes the order for delivery or pickup, paid on delivery.",
+  "defaultLanguage": "en",
+  "languages": ["en", "ar"],
+  "offeringType": "product",
+  "fulfillmentTypes": ["delivery", "pickup"],
+  "orderStates": {
+    "initial": "placed",
+    "states": ["placed", "accepted", "preparing", "ready", "out_for_delivery", "delivered", "completed", "cancelled", "rejected"],
+    "transitions": [
+      { "from": "placed", "to": "accepted", "on": "accept" },
+      { "from": "placed", "to": "rejected", "on": "reject" },
+      { "from": "placed", "to": "cancelled", "on": "cancel" },
+      { "from": "accepted", "to": "preparing", "on": "start" },
+      { "from": "accepted", "to": "cancelled", "on": "cancel" },
+      { "from": "preparing", "to": "ready", "on": "ready" },
+      { "from": "ready", "to": "out_for_delivery", "on": "dispatch" },
+      { "from": "ready", "to": "completed", "on": "complete" },
+      { "from": "out_for_delivery", "to": "delivered", "on": "deliver" },
+      { "from": "delivered", "to": "completed", "on": "complete" }
+    ],
+    "terminal": ["completed", "cancelled", "rejected"]
+  },
+  "entryFlow": "main_menu",
+  "fallbackFlow": "main_menu",
+  "globalCommands": [
+    { "keywords": ["agent", "help", "موظف", "مساعدة"], "flow": "talk_to_us" },
+    { "keywords": ["language", "lang", "اللغة", "لغة"], "flow": "language" }
+  ],
+  "dashboardModules": ["orders", "catalog", "customers", "inbox"],
+  "settings": {
+    "currency": "AED",
+    "vatRate": 0.05,
+    "vatInclusive": true,
+    "deliveryFeeMinor": 0,
+    "paymentMethods": ["cash"],
+    "conversationStyle": "natural",
+    "memoryEnabled": true
+  }
+}

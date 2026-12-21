@@ -55,7 +55,7 @@ on:
       demo_merchant_vertical:
         description: Business type of that demo merchant
         type: choice
-        options: [events, academy, salon, sports, resort, retail, restaurant]
+        options: [events, academy, salon, sports, resort, retail, restaurant, grocery]
         default: events
       demo_merchant_team:
         description: "Real people to add to that merchant's event team for testing: Name=+971501234567; Name=+971501234568 (kept out of the logs)"

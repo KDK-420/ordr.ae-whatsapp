@@ -139,6 +139,7 @@ export class AdminService {
     const blueprint = this.blueprints.get(req.blueprintId);
     if (!blueprint) throw new AdminError("invalid", `unknown vertical "${req.blueprintId}"`);
     if (req.demoSet === "coffee" && req.blueprintId !== "restaurant" && req.blueprintId !== "events") throw new AdminError("invalid", "the coffee shop demo is for the restaurant and events verticals");
+    if (req.demoSet === "asas" && req.blueprintId !== "grocery") throw new AdminError("invalid", "the ASAS Al Madina catalogue is for the grocery vertical");
     const email = req.ownerEmail.trim().toLowerCase();
     if (await this.users.findByEmail(email)) throw new AdminError("conflict", `${email} already has an account`);
     const number = req.numberId ? await this.pooled(req.numberId) : null;
@@ -351,6 +352,8 @@ export class AdminService {
       const shop = await this.loadCatalog(tenant.id, coffee, propertyIds);
       return this.seedSuite(events, coffee, shop, req);
     }
+    // A grocery: the delivery fee and the facts the assistant shares about delivery and payment.
+    if (demo.grocery) return (await this.tenants.updateSettings(tenant.id, demo.grocery.settings)) ?? tenant;
     if (demo.sales) return this.seedSales(tenant, demo.sales, offeringIds, req.sampleBookings === true);
     return demo.suite ? this.seedSuite(tenant, demo.suite, { categoryIds, offeringIds, optionIds }, req) : tenant;
   }

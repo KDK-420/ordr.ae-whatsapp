@@ -367,6 +367,9 @@ function NewTenantDrawer({ overview, onClose, onCreated }: { overview: AdminOver
   const events = form.blueprintId === "events";
   // Sales Desk demos can come with an example sales team and a month of customers, enquiries and quotations.
   const salesDesk = form.blueprintId === "sales";
+  // A grocery demo is a small made-up shop, or the real catalogue of the supermarket the demo is for.
+  const grocery = form.blueprintId === "grocery";
+  const [groceryDemo, setGroceryDemo] = useState<"asas" | "">("asas");
   const [sampleBookings, setSampleBookings] = useState(true);
   // An events business can also sell coffee and food: the online store, till, kitchen screen and stock beside the event bookings.
   const [shop, setShop] = useState(true);
@@ -379,7 +382,7 @@ function NewTenantDrawer({ overview, onClose, onCreated }: { overview: AdminOver
     setBusy(true);
     setError(null);
     try {
-      await onCreated(await createTenant({ ...form, numberId: form.numberId || undefined, ...(suite ? { modules, swatch, ...(form.seedDemo && (restaurant ? demoSet === "coffee" : true) ? { demoSet: "coffee" as const } : {}) } : {}), ...((academy || events || salesDesk) && form.seedDemo && sampleBookings ? { sampleBookings: true } : {}) }));
+      await onCreated(await createTenant({ ...form, numberId: form.numberId || undefined, ...(suite ? { modules, swatch, ...(form.seedDemo && (restaurant ? demoSet === "coffee" : true) ? { demoSet: "coffee" as const } : {}) } : {}), ...(grocery && form.seedDemo && groceryDemo ? { demoSet: groceryDemo } : {}), ...((academy || events || salesDesk) && form.seedDemo && sampleBookings ? { sampleBookings: true } : {}) }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create the merchant");
     } finally {
@@ -476,6 +479,16 @@ function NewTenantDrawer({ overview, onClose, onCreated }: { overview: AdminOver
                 <option value="">Restaurant menu only</option>
               </select>
               {demoSet === "coffee" ? <span className="mt-1 block text-xs font-normal text-slate-500">Everything is the merchant's own copy and can be edited or deleted. Stock moves with the first sale.</span> : null}
+            </label>
+          ) : null}
+          {grocery && form.seedDemo ? (
+            <label className="block text-sm font-medium">
+              Demo to load
+              <select value={groceryDemo} onChange={(e) => setGroceryDemo(e.target.value as "asas" | "")} className={`${inputCls} mt-1`}>
+                <option value="asas">ASAS Al Madina Supermarket: its own catalogue, 518 products in 26 categories, free delivery</option>
+                <option value="">Example grocery: 41 everyday items, AED 10 delivery</option>
+              </select>
+              {groceryDemo === "asas" ? <span className="mt-1 block text-xs font-normal text-slate-500">Copied from the shop&apos;s website for its own demo. Photos are linked from that website, not stored here.</span> : null}
             </label>
           ) : null}
           {academy && form.seedDemo ? (

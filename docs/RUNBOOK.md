@@ -694,3 +694,37 @@ three columns on the product table (`unit`, `code`, `minPriceMinor`). Nothing ex
 desk's number, sales reports, Arabic text in the PDF. Reading real visiting-card photos and voice
 notes goes through the same media handling as the other business types and the Claude-backed
 assistant; neither has been tried with real cards or recordings.
+
+## Grocery and supermarket (blueprint `grocery`)
+
+A shop with a long catalogue that takes orders in the chat and is paid on delivery.
+
+- **Conversation.** The blueprint runs in the natural style: there are no menus of buttons, because
+  a supermarket has hundreds of products. The customer sends a shopping list (text, a photo of a
+  list, a voice note) and the assistant builds the basket with the grocery tools in
+  `anthropic.agent.ts` (`groceryTools`): `find_items` looks up every line of the list in one call,
+  `add_to_basket` adds several products at once, `place_order` places the order. The rules the
+  assistant follows are `GROCERY_RULES` in the same file. Without `ANTHROPIC_API_KEY` the shop
+  cannot take orders in the chat: the fallback flow hands the conversation to the team.
+- **Search** is `CommerceService.searchMany`: one read of the catalog for all lines, plural and
+  singular treated alike, a whole-word match in the name ranked above a partial one, and among
+  equal matches the shortest name first (so "potato" finds potatoes before potato chips). The
+  catalog is searched in the language it is written in; the assistant is told to search in English.
+- **Orders** are placed by `CommerceService.placeCashOrder` through `OrderService.place`, so they
+  use the restaurant's states (placed, accepted, preparing, ready, out for delivery, delivered) and
+  the same Orders board. Payment is cash, on delivery or at pickup; there is no payment link.
+  Delivery needs an address or a shared location. A typed address is stored with latitude and
+  longitude 0, which the board shows without a map link.
+- **Delivery fee** is `deliveryFeeMinor` in the tenant settings (0 = free). There is no minimum
+  order and no free-delivery threshold yet.
+- **Products** are sold in packs; the pack size is part of the product name ("Tomato Jordan 500 g").
+  The assistant converts what the customer asks for into packs. There is no sale by loose weight.
+- **Demo data** (`apps/api/src/actions/demo-grocery.ts`): the plain demo is a made-up shop of 41
+  items with an AED 10 delivery fee. The demo set `asas` is the real catalogue of ASAS Al Madina
+  Supermarket (`catalog-asas.ts`: 518 products in 26 categories, copied from
+  asasalmadinasupermarket.shop on 21 December 2026, free delivery). Its photos are links to that
+  website, so they disappear if the shop removes them. Admin > New merchant offers both for the
+  Grocery vertical. Product names of that catalogue are in English only; categories have Arabic names.
+- **Not built for groceries yet:** the ordering website, the till and stock screens (those belong
+  to the restaurant suite), substitutions as a recorded step, delivery time slots (the customer's
+  wish goes into the order notes), and a guided fallback that can take an order without the assistant.

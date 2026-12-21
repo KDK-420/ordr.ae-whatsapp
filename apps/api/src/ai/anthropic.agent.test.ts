@@ -12,7 +12,8 @@ import { CommerceService } from "../commerce/commerce.service";
 import { MemoryService } from "../memory/memory.service";
 import { MockPaymentProvider } from "../payments/payment-provider";
 import { demoRetailCatalog } from "../actions/demo-retail";
-import { retail } from "@ordr/blueprints";
+import { grocery, retail } from "@ordr/blueprints";
+import { demoGrocery } from "../actions/demo-grocery";
 import { seedTenantFromConfig } from "../app.module";
 import { loadConfig } from "../config";
 import { OrderService } from "../orders/order.service";
@@ -57,6 +58,23 @@ function setupShop() {
   const knowledge: TenantKnowledge = { tenantName: "Demo Shop", blueprintId: "retail", timezone: "Asia/Dubai", services: [], staff: [], intents: [], facts: [] };
   const input = { tenant: seed.tenant, blueprint: retail, customer: { id: "c9", tenantId: seed.tenant.id, waId: "web:abc", name: "Omar" }, conversationId: "conv9", language: "en", knowledge, channel: "web" as const, memories: [], consent: undefined, recentOrders: [] };
   return { commerce, orders, intents, catalog, deps: { scheduling, commerce }, input, tenantId: seed.tenant.id };
+}
+
+/** A grocery with the real catalogue of ASAS Al Madina Supermarket: free delivery, cash on delivery. */
+function setupGrocery() {
+  const config = loadConfig({ META_APP_SECRET: "s", META_VERIFY_TOKEN: "v", STORAGE: "memory", SEED_BLUEPRINT_ID: "grocery", SEED_TENANT_NAME: "ASAS Al Madina Supermarket" });
+  const seed = seedTenantFromConfig(config);
+  const demo = demoGrocery(seed.tenant.id, "asas");
+  seed.tenant.settings = { ...seed.tenant.settings, ...demo.settings };
+  const catalog = new InMemoryCatalogRepository(demo.categories, demo.offerings);
+  const orders = new InMemoryOrderRepository();
+  const holds = new InMemoryBookingHoldRepository(orders);
+  const orderService = new OrderService(orders, new InMemoryTenantRepository([seed]), { get: getBlueprint }, new InMemoryEventBus(), new InMemoryOutboxStore());
+  const scheduling = new SchedulingService(catalog, new InMemoryResourceRepository([]), orders, { get: getBlueprint }, orderService, holds, config);
+  const commerce = new CommerceService(config, catalog, new InMemoryCartRepository(), orders, new InMemoryPaymentIntentRepository(), new InMemoryWebhookReceiptRepository(), new MockPaymentProvider("secret-secret-secret", "http://localhost:3001"), { get: getBlueprint }, new InMemoryEventBus(), orderService);
+  const knowledge: TenantKnowledge = { tenantName: "ASAS Al Madina Supermarket", blueprintId: "grocery", timezone: "Asia/Dubai", services: [], staff: [], intents: [], facts: demo.settings.facts as string[] };
+  const input = { tenant: seed.tenant, blueprint: grocery, customer: { id: "c5", tenantId: seed.tenant.id, waId: "971500000005", name: "Fatima" }, conversationId: "conv5", language: "en", knowledge, channel: "whatsapp" as const, memories: [], consent: undefined, recentOrders: [] };
+  return { commerce, orders, catalog, demo, deps: { scheduling, commerce, catalog }, input, tenantId: seed.tenant.id };
 }
 
 /** A demo fencing academy on Monday 7 Dec 2026, 08:00 in Dubai: lessons with a coach, and group classes with seats. */
@@ -208,6 +226,52 @@ describe("AnthropicAgent", () => {
       ],
     });
     expect(JSON.stringify(api.requests[0]!.system)).toContain("[sent a voice note]");
+  });
+
+  it("takes a grocery shopping list in one go and places a cash-on-delivery order", async () => {
+    const h = setupGrocery();
+    const id = (name: string) => h.demo.offerings.find((o) => o.name.en === name)!.id;
+    const tomatoes = id("Tomato Jordan 500 g");
+    const eggs = id("Jenan White Eggs Large 30 pcs");
+    const milk = id("Almarai Full Fat Fresh Milk, 2L");
+    const api = fakeApi([
+      { tool: { name: "find_items", input: { queries: ["tomatoes", "eggs 30", "almarai fresh milk 2l", "saffron ice cream cake"] } } },
+      { tool: { name: "add_to_basket", input: { items: [{ product_id: tomatoes, quantity: 4 }, { product_id: eggs, quantity: 1 }, { product_id: milk, quantity: 1 }, { product_id: "no_such_product", quantity: 1 }] } } },
+      { tool: { name: "place_order", input: { fulfillment: "delivery" } } },
+      { tool: { name: "place_order", input: { fulfillment: "delivery", address: "Arjan, Vincitore Boulevard, flat 512", notes: "After 6 pm. No replacements." } } },
+      { text: "Order *#1* is placed, AED 49.75, cash on delivery." },
+    ]);
+    const agent = new AnthropicAgent(h.deps, { apiKey: "k", model: "claude-opus-5-5", fetch: api.fetchImpl });
+    await agent.reply({ ...h.input, text: "2 kg tomatoes, a tray of 30 eggs and 2 litres of Almarai fresh milk. Deliver to Arjan, Vincitore Boulevard, flat 512, after 6 pm", history: [] });
+    expect((api.requests[0]!.tools as Array<{ name: string }>).map((t) => t.name)).toEqual(["find_items", "view_basket", "add_to_basket", "remove_from_basket", "empty_basket", "place_order", "my_orders", "send_photos", "hand_over_to_human"]);
+    const system = JSON.stringify(api.requests[0]!.system);
+    expect(system).toContain("a grocery business");
+    expect(system).toContain("look all of them up in one find_items call");
+    expect(system).toContain("Delivery is free on all orders");
+    expect(system).not.toContain("payment link in your own words");
+    expect(system).not.toContain("prefer 'any' staff");
+
+    const results = api.toolResults();
+    // One answer per line of the list, the plural and the brand both understood; what the shop does not sell says so.
+    expect(results[0]).toContain(`"tomatoes":`);
+    expect(results[0]).toContain(`${tomatoes}: Tomato Jordan 500 g AED`);
+    expect(results[0]).toContain(`${eggs}: Jenan White Eggs Large 30 pcs AED`);
+    expect(results[0]!.split(`"almarai fresh milk 2l":`)[1]!.split("\n")[1]).toContain("Almarai Full Fat Fresh Milk, 2L");
+    expect(results[0]).toContain("[photo]");
+    // A line that cannot be added does not stop the others.
+    expect(results[1]).toMatch(/^Not added: no_such_product: that product is not available\.\nBasket now:\n4 x Tomato Jordan 500 g = AED /);
+    expect(results[1]).toContain("Delivery is free.");
+    // No address, no delivery order: the order that follows is the first one.
+    expect(results[2]).toContain("delivery needs an address or a shared location");
+    expect(results[3]).toMatch(/^Order #1 is placed: 3 line\(s\), total AED \d+\.\d\d, cash on delivery\./);
+
+    const [order] = await h.orders.listByStatus(h.tenantId, ["placed"]);
+    expect(order).toMatchObject({ status: "placed", paymentStatus: "unpaid", paymentMethod: "cash", fulfillmentType: "delivery", source: "whatsapp", deliveryFeeMinor: 0, notes: "After 6 pm. No replacements." });
+    expect(order!.deliveryLocation).toMatchObject({ latitude: 0, longitude: 0, address: "Arjan, Vincitore Boulevard, flat 512" });
+    expect(order!.items.map((i) => [i.title, i.quantity])).toEqual([["Tomato Jordan 500 g", 4], ["Jenan White Eggs Large 30 pcs", 1], ["Almarai Full Fat Fresh Milk, 2L", 1]]);
+    expect(order!.totalMinor).toBe(order!.items.reduce((n, i) => n + i.lineTotalMinor, 0));
+    // The basket is used up by the order.
+    expect(await h.commerce.cart(h.tenantId, "c5")).toBeNull();
   });
 
   it("sells through commerce tools on a retail tenant: search, cart, checkout link, and stock is checked", async () => {

@@ -3,6 +3,7 @@ import { type AcademyDemo, demoAcademy } from "./demo-academy";
 import { type CoffeeDemo, demoCoffee } from "./demo-coffee";
 import { demoCatalog } from "./demo-catalog";
 import { type EventsDemo, demoEvents } from "./demo-events";
+import { type GroceryDemo, demoGrocery } from "./demo-grocery";
 import { demoResortCatalog } from "./demo-resort";
 import { demoRetailCatalog } from "./demo-retail";
 import { type SalesDemo, demoSales } from "./demo-sales";
@@ -23,10 +24,12 @@ export interface DemoData {
   events?: EventsDemo;
   /** Sales Desk demo: a price list with units and lowest prices, the example team and a month of made-up leads. */
   sales?: SalesDemo;
+  /** Grocery demo: the delivery terms and the facts the assistant shares. */
+  grocery?: GroceryDemo;
 }
 
-/** Demo sets a restaurant can be seeded with besides the default menu. */
-export const DEMO_SETS = ["coffee"] as const;
+/** Demo sets besides a vertical's plain one. "coffee": the coffee shop for a restaurant or events business. "asas": the real catalogue of ASAS Al Madina Supermarket, for a grocery. */
+export const DEMO_SETS = ["coffee", "asas"] as const;
 export type DemoSet = (typeof DEMO_SETS)[number];
 
 /** The demo data that fits a vertical: salon services and staff, retail products with stock, four resorts with room types, sports courts, an academy timetable, event packages with a team, else the restaurant menu. */
@@ -36,6 +39,10 @@ export function demoDataFor(blueprintId: string, tenantId: string, set?: DemoSet
     return { categories: coffee.categories, offerings: coffee.offerings, resources: [], properties: [], suite: coffee };
   }
   if (blueprintId === "salon") return { ...demoSalonCatalog(tenantId), properties: [] };
+  if (blueprintId === "grocery") {
+    const grocery = demoGrocery(tenantId, set);
+    return { categories: grocery.categories, offerings: grocery.offerings, resources: [], properties: [], grocery };
+  }
   if (blueprintId === "retail") return { ...demoRetailCatalog(tenantId), properties: [] };
   if (blueprintId === "resort") return demoResortCatalog(tenantId);
   if (blueprintId === "sports") return { ...demoSportsCatalog(tenantId), properties: [] };

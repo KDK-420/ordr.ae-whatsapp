@@ -70,7 +70,7 @@ describe("platform admin: tenants and the number pool", () => {
     const before = await request(server()).get("/merchant/admin/overview").set("authorization", auth);
     expect(before.status).toBe(200);
     expect(before.body.tenants.map((t: { tenant: { slug: string } }) => t.tenant.slug)).toEqual(["seed"]);
-    expect(before.body.verticals.map((v: { id: string }) => v.id).sort()).toEqual(["academy", "events", "resort", "restaurant", "retail", "sales", "salon", "sports"]);
+    expect(before.body.verticals.map((v: { id: string }) => v.id).sort()).toEqual(["academy", "events", "grocery", "resort", "restaurant", "retail", "sales", "salon", "sports"]);
 
     const added = await request(server())
       .post("/merchant/admin/numbers")
@@ -187,6 +187,37 @@ describe("platform admin: tenants and the number pool", () => {
     expect(api.status).toBe(201);
     expect(api.body.tenant.slug).toBe("api-2");
   });
+  it("creates a grocery with the supermarket's own catalogue and delivery terms, and keeps that catalogue to groceries", async () => {
+    const { auth } = await login(ADMIN.email, ADMIN.password);
+    const wrong = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Not A Grocery", blueprintId: "salon", ownerEmail: "x@salon.test", ownerName: "X", demoSet: "asas" });
+    expect(wrong.status).toBe(400);
+
+    const created = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "ASAS Al Madina Supermarket", blueprintId: "grocery", ownerEmail: "owner@asas.test", ownerName: "Owner", demoSet: "asas" });
+    expect(created.status).toBe(201);
+    expect(created.body.tenant).toMatchObject({ slug: "asas-al-madina-supermarket", blueprintId: "grocery" });
+    expect(created.body.tenant.settings).toMatchObject({ deliveryFeeMinor: 0 });
+    expect(created.body.tenant.settings.facts).toContain("Payment is cash on delivery.");
+
+    const owner = await login("owner@asas.test", created.body.owner.temporaryPassword);
+    const catalog = await request(server()).get("/merchant/catalog").set("authorization", owner.auth);
+    expect(catalog.body.categories).toHaveLength(26);
+    expect(catalog.body.categories[0].name).toEqual({ en: "Fresh fruits", ar: "فواكه طازجة" });
+    expect(catalog.body.offerings).toHaveLength(518);
+    const apples = catalog.body.offerings.find((o: { name: { en: string } }) => o.name.en === "Royal Gala apples, 1 kg");
+    expect(apples).toMatchObject({ type: "product", priceMinor: 850, currency: "AED", description: { en: "On offer, was AED 10.50" } });
+    expect(apples.imageUrl).toMatch(/^https:\/\/asasalmadinasupermarket\.shop\/media\//);
+    // Every product has a name and a price; nothing from the website's own test rows came along.
+    expect(catalog.body.offerings.every((o: { name: { en: string }; priceMinor: number }) => o.name.en.length > 2 && o.priceMinor > 0)).toBe(true);
+    expect(catalog.body.offerings.some((o: { name: { en: string } }) => /^demo /i.test(o.name.en))).toBe(false);
+
+    // The plain grocery demo is a small made-up shop with a delivery fee.
+    const example = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Corner Grocery", blueprintId: "grocery", ownerEmail: "owner@corner.test", ownerName: "Owner" });
+    expect(example.status).toBe(201);
+    expect(example.body.tenant.settings).toMatchObject({ deliveryFeeMinor: 1000 });
+    const corner = await login("owner@corner.test", example.body.owner.temporaryPassword);
+    expect((await request(server()).get("/merchant/catalog").set("authorization", corner.auth)).body.offerings).toHaveLength(41);
+  });
+
   it("creates an academy with its timetable, coaches and passes under fresh ids", async () => {
     const { auth } = await login(ADMIN.email, ADMIN.password);
     const created = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Blade Academy", blueprintId: "academy", ownerEmail: "owner@blade.test", ownerName: "Sami" });

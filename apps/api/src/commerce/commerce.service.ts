@@ -51,35 +51,44 @@ export class CommerceService {
     @Inject(OrderService) private readonly orderService: OrderService,
   ) {}
 
-  /** Simple relevance search over names and descriptions in every language, with an optional price ceiling. */
+  /** Relevance search over names, descriptions and categories in every language, with an optional price ceiling. */
   async searchProducts(tenantId: string, query: string, opts: { maxPriceMinor?: number; language?: string; limit?: number } = {}): Promise<ProductMatch[]> {
+    return (await this.searchMany(tenantId, [query], opts))[0]!.matches;
+  }
+
+  /** Several searches over one read of the catalog: a shopping list is many items, and one round trip beats one per line. */
+  async searchMany(tenantId: string, queries: string[], opts: { maxPriceMinor?: number; language?: string; limit?: number; /** Among equal matches, the product with the shortest name first: "Farm potatoes" before "Sea salt potato chips". */ plainFirst?: boolean } = {}): Promise<Array<{ query: string; matches: ProductMatch[] }>> {
     const [offerings, categories] = await Promise.all([this.catalog.listAllOfferings(tenantId), this.catalog.listCategories(tenantId)]);
     const categoryNames = new Map(categories.map((c) => [c.id, Object.values(c.name).join(" ")]));
-    const all = offerings.filter((o) => o.isActive && o.type === "product");
-    const terms = query.toLowerCase().split(/\s+/).filter((t) => t.length > 1);
-    const scored = all
+    const all = offerings
+      .filter((o) => o.isActive && o.type === "product")
       .map((o) => {
-        const hay = [...Object.values(o.name), ...Object.values(o.description ?? {}), categoryNames.get(o.categoryId ?? "") ?? "", ...(o.variants ?? []).flatMap((v) => Object.values(v.name))].join(" ").toLowerCase();
-        const score = terms.length === 0 ? 1 : terms.filter((t) => hay.includes(t)).length;
-        return { o, score };
-      })
-      .filter((x) => x.score > 0)
-      .sort((a, b) => b.score - a.score || a.o.sortOrder - b.o.sortOrder);
-    const out: ProductMatch[] = [];
-    for (const { o } of scored) {
-      const variants = (o.variants ?? []).filter((v) => v.isActive);
-      if (variants.length === 0) {
-        const price = o.priceMinor;
-        if (opts.maxPriceMinor !== undefined && price > opts.maxPriceMinor) continue;
-        out.push({ offering: o, priceMinor: price, available: o.stock === undefined || o.stock > 0, stock: o.stock });
-      } else {
-        const cheapest = Math.min(...variants.map((v) => v.priceMinor ?? o.priceMinor));
-        if (opts.maxPriceMinor !== undefined && cheapest > opts.maxPriceMinor) continue;
-        out.push({ offering: o, priceMinor: cheapest, available: variants.some((v) => v.stock === undefined || v.stock > 0) });
+        const name = Object.values(o.name).join(" ").toLowerCase();
+        const rest = [...Object.values(o.description ?? {}), categoryNames.get(o.categoryId ?? "") ?? "", ...(o.variants ?? []).flatMap((v) => Object.values(v.name))].join(" ").toLowerCase();
+        return { o, name, words: new Set(name.split(/[^\p{L}\p{N}]+/u).filter(Boolean)), rest };
+      });
+    return queries.map((query) => {
+      const terms = query.toLowerCase().split(/[^\p{L}\p{N}.]+/u).filter((t) => t.length > 1).map(wordForms);
+      const scored = all
+        .map((x) => ({ o: x.o, words: x.words.size, score: terms.length === 0 ? 1 : terms.reduce((n, forms) => n + (forms.some((f) => x.words.has(f)) ? 3 : forms.some((f) => x.name.includes(f)) ? 2 : forms.some((f) => x.rest.includes(f)) ? 1 : 0), 0) }))
+        .filter((x) => x.score > 0)
+        .sort((a, b) => b.score - a.score || (opts.plainFirst ? a.words - b.words : 0) || a.o.sortOrder - b.o.sortOrder);
+      const matches: ProductMatch[] = [];
+      for (const { o } of scored) {
+        const variants = (o.variants ?? []).filter((v) => v.isActive);
+        if (variants.length === 0) {
+          const price = o.priceMinor;
+          if (opts.maxPriceMinor !== undefined && price > opts.maxPriceMinor) continue;
+          matches.push({ offering: o, priceMinor: price, available: o.stock === undefined || o.stock > 0, stock: o.stock });
+        } else {
+          const cheapest = Math.min(...variants.map((v) => v.priceMinor ?? o.priceMinor));
+          if (opts.maxPriceMinor !== undefined && cheapest > opts.maxPriceMinor) continue;
+          matches.push({ offering: o, priceMinor: cheapest, available: variants.some((v) => v.stock === undefined || v.stock > 0) });
+        }
+        if (matches.length >= (opts.limit ?? 8)) break;
       }
-      if (out.length >= (opts.limit ?? 8)) break;
-    }
-    return out;
+      return { query, matches };
+    });
   }
 
   async product(tenantId: string, offeringId: string): Promise<Offering | null> {
@@ -212,6 +221,53 @@ export class CommerceService {
     return { order, intent, repriced: q.repriced };
   }
 
+  /**
+   * Turns the cart into an order paid on delivery or at pickup: no payment page. For shops whose
+   * customers pay the driver, such as a grocery. Stock that is counted is taken at once, and given
+   * back when the order cannot be created.
+   */
+  async placeCashOrder(tenantId: string, customerId: string, input: { fulfillmentType: "delivery" | "pickup"; address?: string; latitude?: number; longitude?: number; notes?: string; conversationId?: string; source?: Order["source"] }): Promise<{ order: Order; repriced: boolean }> {
+    const cart = await this.carts.findOpen(tenantId, customerId);
+    if (!cart || cart.items.length === 0) throw new CommerceError("empty_cart", "the cart is empty");
+    const address = input.address?.trim().slice(0, 300) || undefined;
+    const pinned = input.latitude !== undefined && input.longitude !== undefined;
+    if (input.fulfillmentType === "delivery" && !address && !pinned) throw new CommerceError("invalid", "delivery needs an address or a shared location");
+    const q = await this.quote(tenantId, cart);
+    if (q.items.length === 0) throw new CommerceError("not_found", "nothing in the cart is still available");
+    const lines: StockLine[] = q.items.map((l) => ({ offeringId: l.offeringId, variantId: l.variantId, quantity: l.quantity }));
+    const reserved = await this.catalog.reserveStock(tenantId, lines);
+    if (!reserved.ok) throw new CommerceError("out_of_stock", `not enough stock: ${reserved.shortages.map((s) => `${this.lineTitle(q.items, s)} (${s.available} left)`).join(", ")}`, { shortages: reserved.shortages });
+    let order: Order;
+    try {
+      order = await this.orderService.place({
+        tenantId,
+        customerId,
+        conversationId: input.conversationId ?? cart.conversationId,
+        cart: { currency: q.currency, subtotalMinor: q.subtotalMinor, items: q.items.map((l) => ({ offeringId: l.offeringId, variantId: l.variantId, variantTitle: l.variantTitle, title: l.title, quantity: l.quantity, unitPriceMinor: l.unitPriceMinor, modifiers: [], lineTotalMinor: l.lineTotalMinor })) },
+        fulfillmentType: input.fulfillmentType,
+        // A typed address has no coordinates; 0,0 marks "no pin", as on orders from the ordering website.
+        deliveryLocation: input.fulfillmentType === "delivery" ? { latitude: pinned ? input.latitude! : 0, longitude: pinned ? input.longitude! : 0, address } : undefined,
+        notes: input.notes?.trim().slice(0, 500) || undefined,
+        paymentMethod: "cash",
+        source: input.source ?? "whatsapp",
+      });
+    } catch (err) {
+      await this.catalog.releaseStock(tenantId, lines);
+      throw err;
+    }
+    cart.status = "checked_out";
+    await this.carts.save(cart);
+    return { order, repriced: q.repriced };
+  }
+
+  /** Empties the open cart, for a customer who wants to start over. */
+  async clearCart(tenantId: string, customerId: string): Promise<void> {
+    const cart = await this.carts.findOpen(tenantId, customerId);
+    if (!cart) return;
+    cart.items = [];
+    await this.carts.save(cart);
+  }
+
   /** Verifies the raw webhook, dedupes on the provider's event id and moves the order once. */
   async handleWebhook(rawBody: Buffer, headers: Record<string, string | string[] | undefined>): Promise<{ accepted: boolean; applied: boolean; order?: Order }> {
     const event = this.provider.verifyWebhook(rawBody, headers);
@@ -292,4 +348,16 @@ export class CommerceService {
       this.logger.error(`event ${event.type} failed: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
+}
+
+/** A search word with its plain singular and plural, so "tomatoes" finds "Tomato" and "egg" finds "Eggs". */
+function wordForms(term: string): string[] {
+  const forms = new Set([term]);
+  if (term.length > 3) {
+    if (term.endsWith("ies")) forms.add(`${term.slice(0, -3)}y`);
+    if (term.endsWith("es")) forms.add(term.slice(0, -2));
+    if (term.endsWith("s")) forms.add(term.slice(0, -1));
+    else forms.add(`${term}s`).add(`${term}es`);
+  }
+  return [...forms];
 }
