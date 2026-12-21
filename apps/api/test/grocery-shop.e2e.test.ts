@@ -128,6 +128,7 @@ describe("grocery shopping site", () => {
     reader.next = () => [
       { name: "apples", quantity: 2, productId: apples, alternativeIds: [oranges, "invented"] },
       { name: "tomatoes", quantity: 1, productId: "invented" },
+      { name: "onions", quantity: 1, productId: null, alternativeIds: [oranges] },
     ];
     const res = await http().post("/v1/shop/corner/list").set(me).send({ photo: { mediaType: "image/jpeg", data: "A".repeat(200) }, language: "ar" }).expect(200);
     expect(reader.calls[0]!.catalog).toHaveLength(41);
@@ -137,6 +138,8 @@ describe("grocery shopping site", () => {
     expect(res.body.matches[0].alternatives[0]).toMatchObject({ id: oranges });
     // The made-up product is dropped and the shop's own search fills the line.
     expect(res.body.matches[1].product.name).toBe("طماطم، ١ كغ");
+    // What the assistant says the shop does not sell stays not found, even though the search would find a product by that name.
+    expect(res.body.matches[2]).toEqual({ asked: "onions", quantity: 1, alternatives: [] });
   });
 
   it("places a cash order for the person who gave their name and number, and lets them follow it", async () => {

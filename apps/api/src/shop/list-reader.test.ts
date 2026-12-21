@@ -53,7 +53,7 @@ describe("AnthropicListReader", () => {
     const lines = await reader.read({ photo: { mediaType: "image/jpeg", data: "QUJD" }, catalog: CATALOG, currency: "AED" });
     expect(lines).toEqual([
       { name: "milk", quantity: 2, productId: "prod_milk", alternativeIds: ["prod_laban"] },
-      { name: "saffron", quantity: 1, productId: undefined, alternativeIds: [] },
+      { name: "saffron", quantity: 1, productId: null, alternativeIds: [] },
     ]);
     const body = api.calls[0]!;
     const system = JSON.stringify(body.system);

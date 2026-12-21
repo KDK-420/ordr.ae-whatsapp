@@ -763,7 +763,8 @@ this API, so their pages are unchanged.
 - **Shopping list** is the `ListReader` port (`TOKENS.ListReader`, `shop/list-reader.ts`). With
   `ANTHROPIC_API_KEY` it is `AnthropicListReader`: one structured request with the catalogue in
   the cached system prompt (up to 2,500 products) and the photo, if any, as an image; it handles
-  Arabic, brands and handwriting. Any failure, and a shop without a key, falls back to
+  Arabic, brands and handwriting. When it finds nothing that fits, the line is shown as not found
+  and the shop's search is not asked for the nearest name. Any failure, and a shop without a key, falls back to
   `parseList` plus the catalogue search, which reads typed English lists only and makes obvious
   mistakes on snack-heavy shelves ("onions" can become onion crisps). Voice uses the browser's
   speech recognition, so the button appears only where the browser offers it.

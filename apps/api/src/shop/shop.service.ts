@@ -214,6 +214,8 @@ export class ShopService {
     const found = await this.commerce.searchMany(tenant.id, lines.map((l) => l.name), { plainFirst: true, limit: 60 });
     const view = (o: Offering) => this.product(o, language, tenant.defaultLanguage);
     const matches = lines.map((line, i): ListMatch => {
+      // The reader saw the whole catalogue and found nothing: say so instead of offering the nearest name.
+      if (line.productId === null) return { asked: line.name, quantity: line.quantity, product: undefined, alternatives: [] };
       const searched = shelfFirst(found[i]!.matches.map((m) => m.offering).filter(canSell), line.name, line.size);
       const picked = line.productId ? catalogue.byId.get(line.productId) : undefined;
       const chosen = picked && canSell(picked) ? picked : searched[0];
