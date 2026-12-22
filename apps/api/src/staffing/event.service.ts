@@ -139,9 +139,12 @@ export class EventService {
     return rows.map((order) => ({ order, details: details.find((d) => d.orderId === order.id) ?? null }));
   }
 
-  /** Moves the customer's event to another start time; the team is asked again for the new time. */
-  async move(tenantId: string, customerId: string, orderId: string, startAt: Date): Promise<Order> {
-    const { order } = await this.scheduling.reschedule({ tenantId, customerId, orderId, resourceId: ANY_RESOURCE, startAt });
+  /**
+   * Moves the customer's event to another start time; the team is asked again for the new time.
+   * `actor` is set when the office moves it for the customer ("user:<email>").
+   */
+  async move(tenantId: string, customerId: string, orderId: string, startAt: Date, actor?: string): Promise<Order> {
+    const { order } = await this.scheduling.reschedule({ tenantId, customerId, orderId, resourceId: ANY_RESOURCE, startAt, actor });
     return order;
   }
 

@@ -171,8 +171,11 @@ export class SchedulingService {
     if (hold && hold.customerId === customerId && hold.status === "held") await this.holds.setStatus(holdId, "released");
   }
 
-  /** Moves the customer's own booking to a free time, atomically against other bookings and holds. */
-  async reschedule(input: { tenantId: string; customerId: string; orderId: string; resourceId: string; startAt: Date }): Promise<{ order: Order; resource: Resource; settings: SchedulingSettings }> {
+  /**
+   * Moves the customer's own booking to a free time, atomically against other bookings and holds.
+   * `actor` names who moved it when that is not the customer (the office, "user:<email>").
+   */
+  async reschedule(input: { tenantId: string; customerId: string; orderId: string; resourceId: string; startAt: Date; actor?: string }): Promise<{ order: Order; resource: Resource; settings: SchedulingSettings }> {
     const settings = await this.settings(input.tenantId);
     const order = await this.orders.findById(input.tenantId, input.orderId);
     if (!order || order.customerId !== input.customerId || order.kind !== "booking") throw new BookingError("not_found", "booking not found");
@@ -185,7 +188,7 @@ export class SchedulingService {
     const match = free.find((s) => s.startAt.getTime() === input.startAt.getTime());
     if (!match) throw new BookingError("slot_taken", "that time is not available");
     try {
-      const moved = await this.orderService.rescheduleBooking(input.tenantId, order.id, { startAt: input.startAt, resourceId: match.resource.id, durationMinutes: order.durationMinutes ?? settings.slotStepMinutes, blockingStatuses: settings.blocking, actor: `customer:${input.customerId}` });
+      const moved = await this.orderService.rescheduleBooking(input.tenantId, order.id, { startAt: input.startAt, resourceId: match.resource.id, durationMinutes: order.durationMinutes ?? settings.slotStepMinutes, blockingStatuses: settings.blocking, actor: input.actor ?? `customer:${input.customerId}` });
       return { order: moved, resource: match.resource, settings };
     } catch (err) {
       if (err instanceof SlotTakenError) throw new BookingError("slot_taken", "that time was just taken");

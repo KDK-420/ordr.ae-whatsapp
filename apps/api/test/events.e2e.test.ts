@@ -315,6 +315,18 @@ describe("events: requests, the team and the advance payment", () => {
     expect(v.event.staffing.assignments.find((a) => a.staffPhone === KHALID)).toMatchObject({ status: "accepted" });
     expect(body(last(KHALID))).toContain("22");
 
+    // The office moves it for the customer (they phoned): same checks, and the history says who did it.
+    await post(`/merchant/events/orders/${order.id}/move`, { startAt: "22 Dec 7pm" }).expect(400);
+    await post(`/merchant/events/orders/nope/move`, { startAt: "2026-12-23T19:00:00+04:00" }).expect(404);
+    // 03:00 is not a time the business offers.
+    await post(`/merchant/events/orders/${order.id}/move`, { startAt: "2026-12-23T03:00:00+04:00" }).expect(409);
+    const byOffice = (await post(`/merchant/events/orders/${order.id}/move`, { startAt: "2026-12-23T18:00:00+04:00" }).expect(200)).body;
+    expect(byOffice.event.staffing.assignments.find((a: { staffPhone: string }) => a.staffPhone === KHALID)).toMatchObject({ status: "accepted" });
+    expect((await get(`/merchant/orders/${order.id}`)).scheduledAt).toBe("2026-12-23T14:00:00.000Z");
+    expect(body(last(KHALID))).toContain("23");
+    // And back, so the rest of the story keeps its dates.
+    await post(`/merchant/events/orders/${order.id}/move`, { startAt: "2026-12-22T19:00:00+04:00" }).expect(200);
+
     // A day before, the people on it are reminded once.
     clock = new Date("2026-12-21T19:00:00+04:00");
     expect(await staffing.tick()).toMatchObject({ reminded: 1 });
