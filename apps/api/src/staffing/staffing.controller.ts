@@ -7,6 +7,7 @@ import { temporaryPassword } from "../merchant/users.controller";
 import type { AuthUser } from "../auth/auth.service";
 import type { OrderRepository, UserRepository } from "../ports";
 import { TOKENS } from "../tokens";
+import { BookingError } from "../scheduling/scheduling.service";
 import { EventService } from "./event.service";
 import { StaffingService } from "./staffing.service";
 import { StaffingError } from "./types";
@@ -199,6 +200,28 @@ export class StaffingController {
   @Patch("orders/:orderId")
   async updateEvent(@CurrentUser() user: AuthUser, @Param("orderId") orderId: string, @Body() body: unknown) {
     await this.staffing.updateDetails(user.tenantId, orderId, parse(DetailsSchema.partial(), body)).catch(rethrow);
+    return this.event(user, orderId);
+  }
+
+  /**
+   * The office moves an event to another day or time, for a customer who asked by phone or in
+   * person. Same checks as the customer's own move: the new time must be free, and the team is
+   * asked again for it.
+   */
+  @Post("orders/:orderId/move")
+  @HttpCode(200)
+  async move(@CurrentUser() user: AuthUser, @Param("orderId") orderId: string, @Body() body: unknown) {
+    const { startAt } = parse(z.object({ startAt: z.string().datetime({ offset: true }) }), body);
+    const order = await this.orders.findById(user.tenantId, orderId);
+    // Only events: other bookings are moved from their own screens.
+    if (!order || !(await this.events.views(user.tenantId, [order])).has(orderId)) throw new NotFoundException("event not found");
+    await this.events.move(user.tenantId, order.customerId, orderId, new Date(startAt), `user:${user.email}`).catch((err: unknown) => {
+      if (err instanceof BookingError) {
+        if (err.code === "not_found") throw new NotFoundException("event not found");
+        throw new ConflictException(err.message);
+      }
+      throw err;
+    });
     return this.event(user, orderId);
   }
 
