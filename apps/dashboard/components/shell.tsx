@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { BRANDING_CHANGED, listConversations, logout, me, type Me } from "@/lib/api";
+import { useKeepSignedIn } from "@/lib/keep-signed-in";
 import { tenantLogo } from "@/lib/brand";
 import { useI18n } from "@/lib/i18n";
 import { getOverview, salesMe } from "@/lib/sales";
@@ -46,6 +47,8 @@ const DOCUMENT_PAGES = ["/sales/team"];
 
 /** App chrome: a sidebar (a drawer on phones) with the business, the pages, language, theme and sign out. */
 export function Shell({ children }: { children: ReactNode }) {
+  // Renew the sign-in while a page is open, so a device in daily use is never signed out mid-shift.
+  useKeepSignedIn();
   const { lang, setLang, theme, setTheme, t } = useI18n();
   const router = useRouter();
   const pathname = usePathname();

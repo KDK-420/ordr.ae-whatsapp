@@ -131,6 +131,35 @@ describe("developer API", () => {
     expect(other.body.message).toBe("invalid email or password");
   });
 
+  /**
+   * The dashboard and the staff apps carry their session in a cookie, not a bearer token, and a
+   * till that is signed in once renews it from the page while it is open. So the cookie has to
+   * come back with a full life each time; otherwise the shop's screen stops selling on the day
+   * the first sign-in happens to run out.
+   */
+  it("renews the session cookie a browser signs in with, and gives it a full life again", async () => {
+    const signIn = await login();
+    expect(signIn.status).toBe(200);
+    const setCookie = signIn.headers["set-cookie"] as unknown as string[];
+    const session = setCookie.find((c) => c.startsWith("ordr_session="))!;
+    expect(session).toBeDefined();
+    const cookie = session.split(";")[0]!;
+
+    const refreshed = await request(server()).post("/merchant/auth/refresh").set("Cookie", cookie).expect(200);
+    const renewed = (refreshed.headers["set-cookie"] as unknown as string[]).find((c) => c.startsWith("ordr_session="))!;
+    expect(renewed).toBeDefined();
+    expect(renewed).toContain("HttpOnly");
+    // A full lifetime again, not whatever was left of the old one.
+    const maxAge = Number(/Max-Age=(\d+)/.exec(renewed)?.[1]);
+    expect(maxAge).toBe(7 * 24 * 60 * 60);
+
+    // The renewed cookie is a working session on its own.
+    const newCookie = renewed.split(";")[0]!;
+    await request(server()).get("/merchant/me").set("Cookie", newCookie).expect(200);
+    // And a page with no session gets nothing to renew.
+    expect((await request(server()).post("/merchant/auth/refresh").set("Cookie", "ordr_session=not-a-token")).status).toBe(401);
+  });
+
   it("gives a company's sign-in page its name, brand and colours, and nothing else", async () => {
     const [seed] = await tenants.list();
     const tenant = seed!.tenant;
