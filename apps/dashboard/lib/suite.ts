@@ -42,6 +42,15 @@ export function themeStyle(theme: Pick<Theme, "primary" | "accent" | "ink" | "ba
   return { "--suite-primary": theme.primary, "--suite-accent": theme.accent, "--suite-ink": theme.ink, "--suite-bg": theme.background, "--suite-text": theme.text, "--color-brand": theme.primary, "--color-brand-dark": theme.primary } as CSSProperties;
 }
 
+/**
+ * The staff apps' colours. A shop sends one light-theme palette, so it is published here as the -l
+ * ("light") source values and globals.css reads the light or the dark theme from them. Setting
+ * --suite-* directly would defeat the dark theme: these are inline styles, which no rule can override.
+ */
+export function staffThemeStyle(theme: Pick<Theme, "primary" | "accent" | "ink" | "background" | "text">): CSSProperties {
+  return { "--suite-primary-l": theme.primary, "--suite-accent-l": theme.accent, "--suite-ink-l": theme.ink, "--suite-bg-l": theme.background, "--suite-text-l": theme.text, "--color-brand": theme.primary, "--color-brand-dark": theme.primary } as CSSProperties;
+}
+
 export interface Station {
   id: string;
   name: string;

@@ -153,6 +153,11 @@ export interface ConversationRepository {
   lastInboundAtByWaId(tenantId: string, waIds: string[]): Promise<Map<string, Date>>;
   setCustomerLanguage(customerId: string, language: string): Promise<void>;
   getOrCreateOpenConversation(tenantId: string, customerId: string, channelId: string): Promise<ConversationRecord>;
+  /**
+   * The customer's newest conversation that is not closed, without opening one. Null when every
+   * conversation of theirs is closed.
+   */
+  findOpenConversation(tenantId: string, customerId: string): Promise<ConversationRecord | null>;
   /** Changes the status; moving to "human" also stamps handedOverAt. */
   setConversationStatus(conversationId: string, status: ConversationStatus): Promise<void>;
   touchInbound(conversationId: string, at: Date): Promise<void>;

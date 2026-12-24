@@ -6,7 +6,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { useLightOnly } from "@/components/auth/light-only";
 import { logout } from "@/lib/api";
 import { customerSlug } from "@/lib/hosts";
-import { getSuite, type Branch, staffTheme, type SuiteModule, type SuiteView, type Theme, themeStyle } from "@/lib/suite";
+import { getSuite, type Branch, staffTheme, staffThemeStyle, type SuiteModule, type SuiteView, type Theme } from "@/lib/suite";
 import { Icon, type IconName } from "./icons";
 
 interface SuiteContextValue {
@@ -165,7 +165,7 @@ export function SuiteProvider({ base: serverBase, hostSlug: serverSlug, children
 
   return (
     <SuiteContext.Provider value={value}>
-      <div style={themeStyle(staffTheme(suite.theme))} className="staff-app min-h-dvh bg-sb text-st">
+      <div style={staffThemeStyle(staffTheme(suite.theme))} className="staff-app min-h-dvh bg-sb text-st">
         {children}
       </div>
     </SuiteContext.Provider>

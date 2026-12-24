@@ -127,13 +127,22 @@ export class WebChatService {
     return this.view(session, ctx);
   }
 
+  /**
+   * What the visitor sees. The thread is looked up fresh every time, not taken from the session:
+   * when a conversation is closed from the inbox the pipeline opens a new one for the customer's
+   * next message, and a session holding the old id would show a page that never changes again
+   * while the replies land somewhere the visitor cannot see. Falls back to the session's own
+   * conversation when every conversation of theirs is closed, so the history still shows.
+   */
   private async view(session: WebSessionRecord, ctx: TenantContext): Promise<WebSessionView> {
-    const conversation = await this.conversations.findConversationById(session.conversationId);
-    const messages = await this.conversations.listMessages(session.conversationId, { limit: 100 });
+    const open = await this.conversations.findOpenConversation(session.tenantId, session.customerId);
+    const conversationId = open?.id ?? session.conversationId;
+    const conversation = open ?? (await this.conversations.findConversationById(conversationId));
+    const messages = await this.conversations.listMessages(conversationId, { limit: 100 });
     return {
       sessionId: session.id,
       tenant: { name: ctx.tenant.name, slug: ctx.tenant.slug, blueprintId: ctx.tenant.blueprintId, language: ctx.tenant.defaultLanguage },
-      conversationId: session.conversationId,
+      conversationId,
       status: conversation?.status === "human" ? "human" : "bot",
       messages: messages.map((m) => {
         const q = quotedOf(m.payload);

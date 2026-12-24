@@ -264,6 +264,14 @@ export class PrismaConversationRepository implements ConversationRepository {
     return { id: row.id, tenantId: row.tenantId, customerId: row.customerId, channelId: row.channelId, status: row.status as ConversationStatus, handedOverAt: row.handedOverAt ?? undefined, lastStaffReplyAt: row.lastStaffReplyAt ?? undefined };
   }
 
+  async findOpenConversation(tenantId: string, customerId: string): Promise<ConversationRecord | null> {
+    const row = await this.prisma.conversation.findFirst({
+      where: { tenantId, customerId, status: { not: "closed" } },
+      orderBy: { createdAt: "desc" },
+    });
+    return row ? { id: row.id, tenantId: row.tenantId, customerId: row.customerId, channelId: row.channelId, status: row.status as ConversationStatus, handedOverAt: row.handedOverAt ?? undefined, lastStaffReplyAt: row.lastStaffReplyAt ?? undefined } : null;
+  }
+
   async setConversationStatus(conversationId: string, status: ConversationStatus): Promise<void> {
     if (status === "human") {
       // Stamp the handoff only on the way in, so a second "human" write does not reset how long the customer has waited.

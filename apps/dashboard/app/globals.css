@@ -63,6 +63,19 @@ body {
   --suite-text: #2b1d14;
 }
 
+/*
+ * The staff apps read their colours from the -l source values (see staffThemeStyle), never straight
+ * from the inline style, so the dark theme below can give them a second reading. The fallbacks keep
+ * the Espresso defaults working for anything rendered outside a shop wrapper.
+ */
+.staff-app {
+  --suite-primary: var(--suite-primary-l, #b4531f);
+  --suite-accent: var(--suite-accent-l, #e9b87a);
+  --suite-ink: var(--suite-ink-l, #2b1d14);
+  --suite-bg: var(--suite-bg-l, #faf6f1);
+  --suite-text: var(--suite-text-l, #2b1d14);
+}
+
 @theme inline {
   --color-sp: var(--suite-primary);
   --color-sa: var(--suite-accent);
@@ -212,6 +225,20 @@ html.dark textarea {
 }
 html.dark ::placeholder {
   color: oklch(68% 0.012 255);
+}
+
+/*
+ * The staff apps in the dark theme. Their surfaces are Tailwind's (bg-white, which the remap above
+ * turns to graphite) but their text, borders and page colour come from the shop's --suite-* tokens,
+ * and a shop only ever sends a light palette: dark cards met near-black text and the suite was
+ * unreadable. The lightness comes from the dark base so contrast holds whatever a shop picks, while
+ * a little of the shop's own colour is mixed in to keep its character. Its primary and accent are
+ * left exactly as chosen: they are used as accents on top of these surfaces and already read well.
+ */
+html.dark .staff-app {
+  --suite-ink: color-mix(in oklab, var(--suite-bg-l, #faf6f1) 10%, oklch(98% 0.002 255));
+  --suite-text: color-mix(in oklab, var(--suite-bg-l, #faf6f1) 10%, oklch(98% 0.002 255));
+  --suite-bg: color-mix(in oklab, var(--suite-ink-l, #2b1d14) 12%, oklch(14.8% 0.006 255));
 }
 
 /*
