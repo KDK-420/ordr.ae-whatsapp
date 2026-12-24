@@ -12,6 +12,7 @@
  */
 import "reflect-metadata";
 import { readFileSync } from "node:fs";
+import type { INestApplication } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import type { Category, Offering } from "@ordr/domain";
 import { InMemoryUserRepository } from "../adapters/memory";
@@ -21,7 +22,7 @@ import { AppModule } from "../app.module";
 import { hashPassword } from "../auth/password";
 import { loadConfig } from "../config";
 import { COUNTER_GROUPS } from "../counter/counter.i18n";
-import type { CounterStaffRecord, TenantRepository } from "../ports";
+import type { ConversationRepository, CounterStaffRecord, OrderRepository, TenantRepository } from "../ports";
 import { TOKENS } from "../tokens";
 
 const TENANT = "tenant_seed";
@@ -49,9 +50,24 @@ interface FixtureProduct {
   price: number | null;
   plu: string | null;
 }
+interface FixtureSettings {
+  label_prefix?: string;
+  label_plu_start?: number;
+  label_plu_len?: number;
+  label_val_start?: number;
+  label_val_len?: number;
+  label_val_kind?: string;
+  vat?: number;
+  staff_max_discount?: number;
+  title_en?: string;
+  title_ar?: string;
+}
 interface Fixture {
   people: Array<{ id?: number; name: string; owner?: string }>;
   products: FixtureProduct[];
+  settings?: FixtureSettings;
+  scale_pieces?: number[];
+  sales_before?: Array<{ id: number }>;
 }
 
 function read(path: string): Fixture {
@@ -139,6 +155,37 @@ function main(): void {
     const tenant = await tenants.findById(TENANT);
     if (!tenant) throw new Error("the seed tenant is missing");
     tenant.settings.modules = ["pos", "storefront", "whatsapp"];
+    // The shop's own label layout, discount ceiling and invoice wording, as recorded. The dev
+    // counter is this shop, so its invoices carry the shop's VAT and its registration number.
+    const f = fixture.settings ?? {};
+    tenant.settings.counter = {
+      maxDiscountPercent: f.staff_max_discount ?? 10,
+      label: {
+        prefix: f.label_prefix ?? "21",
+        pluStart: f.label_plu_start ?? 3,
+        pluLen: f.label_plu_len ?? 6,
+        valStart: f.label_val_start ?? 9,
+        valLen: f.label_val_len ?? 4,
+        valKind: f.label_val_kind === "weight" ? "weight" : "price",
+        scalePieces: fixture.scale_pieces ?? [],
+      },
+      receipt: {
+        shopEn: "Four Twenty Vegetables & Fruits",
+        shopAr: "فور توينتي للخضروات والفواكه",
+        address: "New Shahama, Building No. 91, Abu Dhabi - Mafraq Road",
+        phone: "056 777 3420",
+        trn: "100483175400003",
+        titleEn: f.title_en ?? "Invoice",
+        titleAr: f.title_ar ?? "فاتورة",
+        vatPercent: f.vat ?? 0,
+        footer: "Thank you · شكراً لكم",
+        logoUrl: "../assets/logo-v2.png",
+      },
+    };
+    // The recorded samples were taken after three sales, so the next invoice there is P-000004.
+    // Burning the same numbers here keeps a replay's invoice numbers lined up with the samples.
+    const already = fixture.sales_before?.length ?? 0;
+    if (already > 0) await burnNumbers(app, already);
 
     await app.listen(PORT);
 
@@ -148,9 +195,37 @@ function main(): void {
     console.log(`\n  ${base}?a=boot`);
     console.log(`\n  staff sign-in:  {"staff": <number>, "pin": "<pin>"}   ${[...pins].map(([n, p]) => `${n}:${p}`).join("  ")}`);
     console.log(`  owner sign-in:  {"owner": "${OWNER_EMAIL}", "password": "${OWNER_PASSWORD}"}`);
+    console.log(`  next invoice:   P-${String((fixture.sales_before?.length ?? 0) + 1).padStart(6, "0")}`);
     console.log(`\n  Wrong tries are remembered for 15 minutes, so start this fresh before a replay:`);
     console.log(`  a second run inside the window is blocked and the lockout samples will differ.\n`);
   })();
+}
+
+/**
+ * Uses up the first `count` order numbers, so the first counter sale here gets the number the
+ * recorded samples gave theirs. Nothing reads these orders; they exist to hold the numbers.
+ */
+async function burnNumbers(app: INestApplication, count: number): Promise<void> {
+  const orders = app.get<OrderRepository>(TOKENS.OrderRepository);
+  const customers = app.get<ConversationRepository>(TOKENS.ConversationRepository);
+  const customer = await customers.upsertCustomer(TENANT, "pos:walk-in", "Walk-in");
+  for (let i = 0; i < count; i += 1) {
+    await orders.create({
+      tenantId: TENANT,
+      customerId: customer.id,
+      kind: "order",
+      initialStatus: "new",
+      fulfillmentType: "pickup",
+      source: "pos",
+      items: [],
+      currency: "AED",
+      subtotalMinor: 0,
+      deliveryFeeMinor: 0,
+      vatMinor: 0,
+      totalMinor: 0,
+      paymentStatus: "unpaid",
+    });
+  }
 }
 
 main();
