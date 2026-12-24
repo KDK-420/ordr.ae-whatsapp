@@ -182,11 +182,12 @@ export class CounterService {
 
   /**
    * Every product, the ones hidden from the website included: the counter sells what is in the
-   * shop. Ordered by group and then English name, which is the order the grid draws them in.
+   * shop. Ordered by the group's own id as text and then by English name, which is the order the
+   * shop's list comes back in: alphabetical by id (fruit, juice, leaves, more, plates, veg), not
+   * the order `cats` shows the groups in. Checked against the shop's recorded catalogue.
    */
   private products(offerings: Offering[], categories: Category[], tenant: Tenant): Array<Record<string, unknown>> {
     const groupOf = new Map(categories.map((c) => [c.id, c.counterGroup ?? DEFAULT_GROUP]));
-    const order = new Map(groupNames("en").map((g, i) => [g.id, i]));
     const fallback = tenant.defaultLanguage;
     return offerings
       .map((o) => {
@@ -207,7 +208,7 @@ export class CounterService {
           en,
         };
       })
-      .sort((a, b) => (order.get(a.group) ?? 99) - (order.get(b.group) ?? 99) || a.en.localeCompare(b.en))
+      .sort((a, b) => a.group.localeCompare(b.group) || a.en.localeCompare(b.en))
       .map((x) => x.product);
   }
 

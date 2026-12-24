@@ -170,15 +170,20 @@ describe("the shop counter", () => {
       expect(res.body.max_disc).toBeNull();
     });
 
-    it("sends every product by group then English name, with both names and the counter price", async () => {
+    /**
+     * The order is the group's own id as text, then English name - so "more" comes before "veg",
+     * even though the screen shows "veg" first. The shop's recorded catalogue runs fruit, juice,
+     * leaves, more, plates, veg, which is alphabetical by id and not the order of `cats`.
+     */
+    it("sends every product by group id then English name, with both names and the counter price", async () => {
       const { cookie } = await signIn({ staff: 1, pin: PIN_ONE });
       const res = await get("boot").set("Cookie", cookie).expect(200);
       expect(res.body.products).toEqual([
         { id: "scale61", en: "Apple Box", ar: "صندوق تفاح", unit: "kg", cat: "fruit", price: 8, plu: "61", img: null },
         { id: "scale65", en: "Apple Plate", ar: "صحن تفاح", unit: "pcs", cat: "fruit", price: 13.75, plu: null, img: null },
+        { id: "o_mystery", en: "Mystery", ar: "مجهول", unit: "pcs", cat: "more", price: null, plu: null, img: null },
         { id: "o_carrot", en: "Carrots", ar: "جزر", unit: "kg", cat: "veg", price: 4, plu: null, img: null },
         { id: "o_zucchini", en: "Zucchini", ar: "كوسا", unit: "kg", cat: "veg", price: 6.5, plu: null, img: null },
-        { id: "o_mystery", en: "Mystery", ar: "مجهول", unit: "pcs", cat: "more", price: null, plu: null, img: null },
       ]);
     });
 
