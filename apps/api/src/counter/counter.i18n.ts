@@ -22,14 +22,47 @@ const TEXTS: Record<string, { ar: string; am: string }> = {
     am: "ቅጹ ጊዜው አልፎበታል። ይመለሱ፣ ገጹን እንደገና ይጫኑ እና ይሞክሩ።",
   },
   "Sign in": { ar: "تسجيل الدخول", am: "ግባ" },
+  "The basket is empty.": { ar: "السلة فارغة.", am: "ቅርጫቱ ባዶ ነው።" },
+  "Choose how the customer pays.": { ar: "اختر طريقة دفع الزبون.", am: "ደንበኛው እንዴት እንደሚከፍል ይምረጡ።" },
+  "A line in the basket is not valid. Remove it and add it again.": {
+    ar: "سطر في السلة غير صحيح. احذفه وأضفه مرة أخرى.",
+    am: "በቅርጫቱ ውስጥ ያለ መስመር ትክክል አይደለም። አስወግደው እንደገና ይጨምሩ።",
+  },
+  "A product in the basket has no price. Set its price in the admin first.": {
+    ar: "منتج في السلة بدون سعر. حدّد سعره في لوحة الإدارة أولاً.",
+    am: "በቅርጫቱ ውስጥ ያለ ምርት ዋጋ የለውም። መጀመሪያ በአስተዳደሩ ዋጋ ያስቀምጡ።",
+  },
+  "A line price does not match the product price. Scan it again.": {
+    ar: "سعر سطر لا يطابق سعر المنتج. امسحه مرة أخرى.",
+    am: "የመስመሩ ዋጋ ከምርቱ ዋጋ ጋር አይመሳሰልም። እንደገና ይቃኙ።",
+  },
+  "The cash received is less than the total.": { ar: "المبلغ المستلم أقل من الإجمالي.", am: "የተቀበሉት ገንዘብ ከጠቅላላው ያነሰ ነው።" },
+  "The discount is more than the total.": { ar: "الخصم أكبر من المجموع.", am: "ቅናሹ ከድምሩ ይበልጣል።" },
+  "Type the Talabat order number.": { ar: "اكتب رقم طلب طلبات.", am: "የታላባት ትዕዛዝ ቁጥር ይጻፉ።" },
+  "The Talabat total is too far from the basket total. Check it.": {
+    ar: "إجمالي طلبات بعيد جداً عن إجمالي السلة. تأكد منه.",
+    am: "የታላባት ድምር ከቅርጫቱ ድምር በጣም ይለያል። ያረጋግጡ።",
+  },
+  // The only one that carries a number: the limit, written without trailing zeros.
+  "Staff can give up to %s%% discount. Ask the owner.": {
+    ar: "يمكن للموظف إعطاء خصم حتى %s%%. اسأل المالك.",
+    am: "ሰራተኛ እስከ %s%% ቅናሽ መስጠት ይችላል። ባለቤቱን ጠይቅ።",
+  },
   "Not found": { ar: "غير موجود", am: "አልተገኘም" },
 };
 
-/** The English text in `en`, its translation otherwise, and the English text when there is none. */
-export function counterText(en: string, lang: CounterLang): string {
-  if (lang === "en") return en;
-  return TEXTS[en]?.[lang] ?? en;
+/**
+ * The English text in `en`, its translation otherwise, and the English text when there is none.
+ * `args` fill the %s places, as the shop's own `tr()` does; %% is a literal per cent sign.
+ */
+export function counterText(en: string, lang: CounterLang, ...args: Array<string | number>): string {
+  const template = lang === "en" ? en : (TEXTS[en]?.[lang] ?? en);
+  let i = 0;
+  return template.replace(/%%|%s/g, (m) => (m === "%%" ? "%" : String(args[i++] ?? "")));
 }
+
+/** A number as the shop prints it in a message: no trailing zeros, so 10.0 reads as "10". */
+export const plainNumber = (value: number): string => String(Number(value.toFixed(2)));
 
 /** The counter's six groups, in the order the screen shows them. */
 export const COUNTER_GROUPS = [
