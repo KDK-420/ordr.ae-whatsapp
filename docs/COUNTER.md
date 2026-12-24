@@ -53,6 +53,12 @@ by `sale.ts`, and one `OrderPayment` carrying what was handed over and the chang
   is the total and it is due fourteen days later;
 - a cancelled sale (item 5) becomes a cancelled order, never a deleted one.
 
+A counter sale is **terminal from the moment it is created** — it starts in the blueprint's own
+completed state, not its initial one. A sale at a counter is over before the order exists: the
+customer is already walking out with the goods. If it were created "placed", a shop taking a
+hundred walk-in sales a day would set off the phone app's new-order alert a hundred times and
+fill its Orders list with sales that need nothing.
+
 The invoice number is the order's own per-tenant number: `P-000004`.
 
 A weighed line keeps `quantity: 1` and carries `measure: 0.385`, `measureUnit: "kg"` and
