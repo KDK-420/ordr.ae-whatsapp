@@ -6,8 +6,12 @@ import { MODULE_LABELS, type SuiteModule } from "@/lib/suite";
 import { TenantSuiteDrawer } from "./admin-suite";
 import { HomepageEditor } from "./homepage-editor";
 
-/** Businesses that can run a store: restaurants and cafes, and events businesses that may add a shop. */
-const STORE_TYPES = new Set(["restaurant", "events"]);
+/**
+ * Businesses that can run a store: restaurants and cafes, events businesses that may add a shop, and
+ * groceries, which have an ordering page of their own. A business missing from this list cannot be
+ * given its apps at all, because this page is the only way into the suite drawer.
+ */
+const STORE_TYPES = new Set(["restaurant", "events", "grocery"]);
 
 /**
  * Store setup, for platform operators: which apps each store has, its look and logo, the example
@@ -88,7 +92,7 @@ export function AdminStores() {
             </div>
           );
         })}
-        {data && stores.length === 0 ? <p className="text-sm text-slate-400">No restaurants or events businesses yet.</p> : null}
+        {data && stores.length === 0 ? <p className="text-sm text-slate-400">No stores yet.</p> : null}
         {stores.length > 0 && !visible.length && <p role="status">No matching stores. <button className="underline" onClick={() => setSearch("")}>Clear search</button></p>}
       </div>
       {editing && <HomepageEditor id={editing} onClose={() => setEditing(null)} />}

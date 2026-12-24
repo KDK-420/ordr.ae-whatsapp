@@ -61,6 +61,14 @@ const COLOR_FIELDS = [
   ["background", "Background"],
 ] as const;
 
+/**
+ * The theme fields exactly as `save` sends them. Kept as one function so the values loaded from the
+ * server and the values about to be saved can be compared, and an untouched look is left alone.
+ */
+function themeFields(swatch: string, staffColors: "ordr" | "store", colors: Record<string, string>, tagline: string, logoUrl: string) {
+  return { swatch, staffColors, ...(swatch === "custom" ? colors : {}), tagline, logoUrl };
+}
+
 /** Change a restaurant's modules and look after it was created. */
 export function TenantSuiteDrawer({ tenant, onClose }: { tenant: { id: string; name: string; slug: string; blueprintId?: string }; onClose: () => void }) {
   const [modules, setModules] = useState<SuiteModule[] | null>(null);
@@ -74,6 +82,8 @@ export function TenantSuiteDrawer({ tenant, onClose }: { tenant: { id: string; n
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The look as it arrived, so saving only the apps does not write a look nobody chose. */
+  const [loadedTheme, setLoadedTheme] = useState<string | null>(null);
 
   useEffect(() => {
     getTenantSuite(tenant.id)
@@ -85,6 +95,17 @@ export function TenantSuiteDrawer({ tenant, onClose }: { tenant: { id: string; n
         setTagline(s.theme.tagline ?? "");
         setLogoUrl(s.theme.logoUrl ?? "");
         setListInSearch(s.listInSearch);
+        setLoadedTheme(
+          JSON.stringify(
+            themeFields(
+              s.theme.swatch,
+              s.theme.staffColors === "store" ? "store" : "ordr",
+              { primary: s.theme.primary, accent: s.theme.accent, ink: s.theme.ink, background: s.theme.background },
+              s.theme.tagline ?? "",
+              s.theme.logoUrl ?? "",
+            ),
+          ),
+        );
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Could not load"));
   }, [tenant.id]);
@@ -136,7 +157,13 @@ export function TenantSuiteDrawer({ tenant, onClose }: { tenant: { id: string; n
     setError(null);
     setSaved(false);
     try {
-      await setTenantSuite(tenant.id, { modules, listInSearch, theme: { swatch, staffColors, ...(custom ? colors : {}), tagline, logoUrl } });
+      // A shop that never chose a look still reads back as "espresso", because that is the fallback.
+      // Saving that as if it had been chosen would paint a coffee palette onto, say, a grocery, and
+      // its ordering page treats a stored swatch as the shop's own. So the look is sent only when it
+      // actually differs from what was loaded; the server leaves a theme it is not given alone.
+      const theme = themeFields(swatch, staffColors, colors, tagline, logoUrl);
+      const themeChanged = loadedTheme !== null && JSON.stringify(theme) !== loadedTheme;
+      await setTenantSuite(tenant.id, { modules, listInSearch, ...(themeChanged ? { theme } : {}) });
       setSaved(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save");
