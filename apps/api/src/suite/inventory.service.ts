@@ -42,7 +42,9 @@ export function usageOf(order: Pick<Order, "items" | "fulfillmentType">, recipes
     for (const r of recipes) {
       if (r.offeringId !== line.offeringId || !applies(r.appliesTo)) continue;
       if (r.modifierOptionId && !chosen.has(r.modifierOptionId)) continue;
-      out.set(r.stockItemId, (out.get(r.stockItemId) ?? 0) + r.quantity * line.quantity);
+      // A measured line sold an amount, not a count: 0.385 kg of apples takes 0.385 off the
+      // shelf, not one. Such a line carries quantity 1, so counting it would be silently wrong.
+      out.set(r.stockItemId, (out.get(r.stockItemId) ?? 0) + r.quantity * (line.measure ?? line.quantity));
     }
   }
   return out;
