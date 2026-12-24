@@ -49,6 +49,7 @@ const TEXTS: Record<string, { ar: string; am: string }> = {
     am: "ሰራተኛ እስከ %s%% ቅናሽ መስጠት ይችላል። ባለቤቱን ጠይቅ።",
   },
   "Not found": { ar: "غير موجود", am: "አልተገኘም" },
+  "Not found: %s": { ar: "غير موجود: %s", am: "አልተገኘም፦ %s" },
 };
 
 /**

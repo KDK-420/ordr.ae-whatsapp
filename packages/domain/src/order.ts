@@ -19,6 +19,15 @@ export interface OrderItem {
   unitPriceMinor: number;
   modifiers: CartModifier[];
   lineTotalMinor: number;
+  /**
+   * Grocery: the amount this line actually sold, when the product is measured rather than counted
+   * (0.385 kg of apples). The line keeps quantity 1; stock and the reports read this instead.
+   */
+  measure?: number;
+  /** What `measure` counts, e.g. "kg". Absent when the line is counted in whole units. */
+  measureUnit?: string;
+  /** Where the line came from: a scale label, a hand at the counter, or an online order billed. */
+  lineSource?: OrderLineSource;
   notes?: string;
   /** Kitchen: the station that prepares the line and how far it is. */
   stationId?: string;
@@ -26,6 +35,9 @@ export interface OrderItem {
   startedAt?: string;
   readyAt?: string;
 }
+
+/** Where an order line came from. */
+export type OrderLineSource = "label" | "hand" | "online";
 
 /** Where a line is in the kitchen. */
 export type KitchenStatus = "queued" | "preparing" | "ready" | "served";

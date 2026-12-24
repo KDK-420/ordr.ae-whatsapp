@@ -9,7 +9,7 @@ import { InMemoryCounterRepository } from "../src/adapters/memory-counter";
 import { AppModule } from "../src/app.module";
 import { hashPassword } from "../src/auth/password";
 import { loadConfig } from "../src/config";
-import type { CounterStaffRecord, TenantRepository, UserRepository } from "../src/ports";
+import type { CounterStaffRecord, OrderRepository, TenantRepository, UserRepository } from "../src/ports";
 import { TOKENS } from "../src/tokens";
 
 /**
@@ -365,6 +365,157 @@ describe("the shop counter", () => {
       counter.staff.find((s) => s.number === 2)!.isActive = false;
       const res = await get("boot").set("Cookie", cookie).expect(200);
       expect(res.body.staff).toBeNull();
+    });
+  });
+  describe("scanning a code (samples 08 to 15, 13, 40)", () => {
+    /** A scale label for Apple Box (number 61) printing 4.00, which at 8.00 the kilo is half a kilo. */
+    const APPLE_LABEL = "2100006104000";
+
+    it("reads a label as the product, the printed price and the weight it stands for", async () => {
+      const { cookie } = await signIn({ staff: 1, pin: PIN_ONE });
+      const res = await get(`scan&code=${APPLE_LABEL}`).set("Cookie", cookie).expect(200);
+      expect(res.body).toEqual({ id: "scale61", qty: 0.5, line: 4, how: "label" });
+    });
+
+    it("reads a typed scale number as the product itself, with no amount", async () => {
+      const { cookie } = await signIn({ staff: 1, pin: PIN_ONE });
+      const res = await get("scan&code=61").set("Cookie", cookie).expect(200);
+      expect(res.body).toEqual({ id: "scale61", qty: null, line: null, how: "plu" });
+    });
+
+    it("names the code it could not read, and does it in Arabic too (samples 13, 40)", async () => {
+      const { cookie } = await signIn({ staff: 1, pin: PIN_ONE });
+      const en = await get("scan&code=999999").set("Cookie", cookie).expect(404);
+      expect(en.body).toEqual({ error: "Not found: 999999" });
+      const ar = await get("scan&code=999999").set("Cookie", `${cookie}; veg420lang=ar`).expect(404);
+      expect(ar.body).toEqual({ error: "غير موجود: 999999" });
+    });
+
+    it("is behind the sign-in, like every other action (sample 04)", async () => {
+      const res = await get(`scan&code=${APPLE_LABEL}`).expect(401);
+      expect(res.body).toEqual({ error: "Sign in" });
+    });
+  });
+
+  describe("taking a sale (samples 16 to 26, 42, 49)", () => {
+    /** The basket, the method and the money, as the screen posts them. */
+    const sell = (signedIn: { cookie: string; csrf: string }, body: Record<string, unknown>, lang?: string) =>
+      post("sale")
+        .set("Cookie", lang ? `${signedIn.cookie}; veg420lang=${lang}` : signedIn.cookie)
+        .set("X-CSRF", signedIn.csrf)
+        .send(body);
+
+    it("answers with the sale, the invoice and its text, in the recorded shape", async () => {
+      const session = await signIn({ staff: 1, pin: PIN_ONE });
+      const res = await sell(session, {
+        lines: [{ id: "o_carrot", qty: 2, line: null, source: "tap" }],
+        method: "cash",
+        paid: 10,
+        customer: "0500000000",
+      }).expect(200);
+
+      expect(Object.keys(res.body)).toEqual(["sale", "html", "text"]);
+      expect(res.body.sale).toEqual({ id: 1, no: "P-000001", total: 8, change: 2, customer: "0500000000" });
+      expect(res.body.html).toContain('<div class="receipt" dir="ltr">');
+      expect(res.body.text).toContain("Total / الإجمالي: 8.00 AED");
+    });
+
+    it("prices a weighed line from the catalogue, not from what the screen says it costs", async () => {
+      const session = await signIn({ staff: 1, pin: PIN_ONE });
+      const res = await sell(session, {
+        lines: [{ id: "scale61", qty: 0.5, line: 4, source: "scan" }],
+        method: "cash",
+        paid: 5,
+        customer: "",
+      }).expect(200);
+      expect(res.body.sale.total).toBe(4);
+      expect(res.body.sale.customer).toBeNull();
+      expect(res.body.text).toContain("Apple Box صندوق تفاح: 0.5 × 8.00 = 4.00");
+    });
+
+    it("refuses a label price the catalogue does not agree with (sample 19)", async () => {
+      const session = await signIn({ staff: 1, pin: PIN_ONE });
+      const res = await sell(session, {
+        lines: [{ id: "scale61", qty: 0.5, line: 40, source: "scan" }],
+        method: "cash",
+        paid: 50,
+        customer: "",
+      }).expect(400);
+      expect(res.body).toEqual({ error: "A line price does not match the product price. Scan it again." });
+    });
+
+    it("asks for a payment method, and says so in Arabic (samples 17, 42)", async () => {
+      const session = await signIn({ staff: 1, pin: PIN_ONE });
+      const en = await sell(session, { lines: [], method: "", paid: 0, customer: "" }).expect(400);
+      expect(en.body).toEqual({ error: "Choose how the customer pays." });
+      const ar = await sell(session, { lines: [], method: "cash", paid: 0, customer: "" }, "ar").expect(400);
+      expect(ar.body).toEqual({ error: "السلة فارغة." });
+    });
+
+    it("holds a staff member to the discount ceiling, and lets the owner past it (samples 20, 49)", async () => {
+      const basket = { lines: [{ id: "o_carrot", qty: 2 }], method: "cash", paid: 10, customer: "", discount: { type: "percent", value: 20 } };
+      const staff = await signIn({ staff: 1, pin: PIN_ONE });
+      const refused = await sell(staff, basket).expect(400);
+      expect(refused.body).toEqual({ error: "Staff can give up to 10% discount. Ask the owner." });
+
+      const owner = await signIn({ owner: OWNER_EMAIL, password: OWNER_PASSWORD });
+      const taken = await sell(owner, basket).expect(200);
+      expect(taken.body.sale.total).toBe(6.4);
+    });
+
+    it("refuses a product with no price at all", async () => {
+      const session = await signIn({ staff: 1, pin: PIN_ONE });
+      const res = await sell(session, { lines: [{ id: "o_mystery", qty: 1 }], method: "cash", paid: 50, customer: "" }).expect(400);
+      expect(res.body).toEqual({ error: "A product in the basket has no price. Set its price in the admin first." });
+    });
+
+    it("needs the csrf the screen was given, like every other post (sample 02)", async () => {
+      const session = await signIn({ staff: 1, pin: PIN_ONE });
+      const res = await post("sale").set("Cookie", session.cookie).send({ lines: [], method: "cash" }).expect(403);
+      expect(res.body).toEqual({ error: "This form expired. Go back, reload the page and try again." });
+    });
+
+    it("writes the sale as an order of this tenant, paid, with the weight on the line", async () => {
+      const session = await signIn({ staff: 1, pin: PIN_ONE });
+      await sell(session, { lines: [{ id: "scale61", qty: 0.5, line: 4, source: "scan" }], method: "cash", paid: 5, customer: "" }).expect(200);
+
+      const orders = app.get<OrderRepository>(TOKENS.OrderRepository);
+      const recent = await orders.listRecent(TENANT, { limit: 5 });
+      const order = recent.find((o) => o.number === 1);
+      expect(order, "the sale must exist as an order").toBeTruthy();
+      expect(order!.source).toBe("pos");
+      expect(order!.paymentStatus).toBe("paid");
+      expect(order!.paymentMethod).toBe("cash");
+      expect(order!.totalMinor).toBe(400);
+      expect(order!.items[0]).toMatchObject({ quantity: 1, measure: 0.5, measureUnit: "kg", unitPriceMinor: 800, lineTotalMinor: 400, lineSource: "label" });
+    });
+
+    it("leaves a Talabat sale unpaid, because Talabat has not paid yet (sample 26)", async () => {
+      const session = await signIn({ staff: 1, pin: PIN_ONE });
+      const res = await sell(session, {
+        lines: [{ id: "o_carrot", qty: 2 }],
+        method: "talabat",
+        paid: 0,
+        customer: "",
+        order_ref: "T-12345",
+        talabat_total: 9,
+      }).expect(200);
+      expect(res.body.sale).toEqual({ id: 1, no: "P-000001", total: 9, change: 0, customer: null });
+      expect(res.body.text).toContain("Talabat order / طلب طلبات: T-12345");
+
+      const orders = app.get<OrderRepository>(TOKENS.OrderRepository);
+      const order = (await orders.listRecent(TENANT, { limit: 5 })).find((o) => o.number === 1);
+      expect(order!.paymentStatus).toBe("unpaid");
+      expect(order!.paymentMethod).toBe("talabat");
+    });
+
+    it("titles the invoice Invoice, not Tax Invoice, for a tenant that charges no VAT", async () => {
+      const session = await signIn({ staff: 1, pin: PIN_ONE });
+      const res = await sell(session, { lines: [{ id: "o_carrot", qty: 2 }], method: "cash", paid: 10, customer: "" }).expect(200);
+      expect(res.body.text).toContain("Invoice / فاتورة P-000001");
+      expect(res.body.text).not.toContain("Tax Invoice");
+      expect(res.body.text).toContain("Price is final. No VAT is charged.");
+      expect(res.body.text).not.toContain("TRN");
     });
   });
 });

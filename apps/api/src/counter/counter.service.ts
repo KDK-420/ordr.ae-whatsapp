@@ -7,6 +7,8 @@ import type { CatalogRepository, CounterRepository, CounterSessionRecord, Counte
 import { tenantModules } from "../suite/types";
 import { TOKENS } from "../tokens";
 import { counterText, counterUnit, DEFAULT_GROUP, groupNames, unitNames, type CounterLang } from "./counter.i18n";
+import { CounterCatalogue, labelSettings } from "./counter.catalogue";
+import { readCode, type ScanResult } from "./label";
 
 /** How long a till stays signed in, and how long it may sit unused before it locks itself. */
 const SESSION_DAYS = 30;
@@ -163,6 +165,27 @@ export class CounterService {
       cats: groupNames(lang),
       units: unitNames(lang),
     };
+  }
+
+  /**
+   * The tenant's whole catalogue, shaped for the label reader and the sale. The counter sells what
+   * is in the shop, so nothing is filtered: a product hidden from the website is still on the shelf.
+   */
+  async catalogue(tenant: Tenant): Promise<CounterCatalogue> {
+    const offerings = await this.catalog.listAllOfferings(tenant.id);
+    return new CounterCatalogue(offerings, tenant);
+  }
+
+  /**
+   * A scanned or typed code. The answer is the shop's own: the product with the amount the label
+   * stands for, a price with no product when the label carries only a price, and a 404 naming the
+   * code when nothing matches, so the screen can show what was read.
+   */
+  async scan(tenant: Tenant, raw: string, catalogue: CounterCatalogue, lang: CounterLang): Promise<ScanResult> {
+    const result = readCode(raw, labelSettings(tenant), catalogue.labels);
+    // The shop shows the code as it was read, cut to forty characters, not as the reader tidied it.
+    if (!result) throw new CounterError(404, counterText("Not found: %s", lang, raw.slice(0, 40)));
+    return result;
   }
 
   /** Who the "Who is working?" screen offers: the owners first, then the active staff by name. */

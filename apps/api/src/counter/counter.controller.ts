@@ -1,6 +1,7 @@
 import { Controller, Get, HttpCode, Inject, Post, Req, Res } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { CounterError, CounterService, signedIn, type CounterSession } from "./counter.service";
+import { CounterSaleService } from "./counter-sale.service";
 import { counterText, isCounterLang, type CounterLang } from "./counter.i18n";
 
 /** The cookies the shop's screen already sets and reads. */
@@ -18,7 +19,10 @@ const SESSION_DAYS = 30;
  */
 @Controller("pos")
 export class CounterController {
-  constructor(@Inject(CounterService) private readonly counter: CounterService) {}
+  constructor(
+    @Inject(CounterService) private readonly counter: CounterService,
+    @Inject(CounterSaleService) private readonly sales: CounterSaleService,
+  ) {}
 
   @Get("api.php")
   async read(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<unknown> {
@@ -66,8 +70,18 @@ export class CounterController {
         return { ok: true };
       }
 
-      // scan, sale, day, online, status and invoice are not built yet; they answer as unknown
-      // actions until they are, rather than pretending to work.
+      if (action === "scan" && method === "GET") {
+        const code = typeof req.query.code === "string" ? req.query.code : "";
+        return await this.counter.scan(tenant, code, await this.counter.catalogue(tenant), lang);
+      }
+
+      if (action === "sale" && method === "POST") {
+        const body = (req.body ?? {}) as Record<string, unknown>;
+        return await this.sales.sell(tenant, session, await this.counter.catalogue(tenant), body, lang);
+      }
+
+      // day, online, status and invoice are not built yet; they answer as unknown actions until
+      // they are, rather than pretending to work.
       throw new CounterError(404, counterText("Not found", lang));
     } catch (err) {
       if (err instanceof CounterError) {

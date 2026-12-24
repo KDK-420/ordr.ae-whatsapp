@@ -52,6 +52,7 @@ import { AvailabilityService } from "./site/availability.service";
 import { CounterController } from "./counter/counter.controller";
 import { WebChatController } from "./webchat/webchat.controller";
 import { CounterService } from "./counter/counter.service";
+import { CounterSaleService } from "./counter/counter-sale.service";
 import { WebChatService } from "./webchat/webchat.service";
 import { AnthropicListReader, type ListReader, PlainListReader } from "./shop/list-reader";
 import { ShopController } from "./shop/shop.controller";
@@ -305,6 +306,7 @@ export class AppModule {
       MemoryService,
       WebChatService,
       CounterService,
+      CounterSaleService,
       ShopService,
       SiteService,
       AvailabilityService,
