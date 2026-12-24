@@ -57,6 +57,9 @@ const OFFERINGS = [
   product({ id: "o_zucchini", categoryId: "c_veg", name: { en: "Zucchini", ar: "كوسا" }, priceMinor: 650, unit: "kg", soldBy: "weight" }),
   product({ id: "o_apple_box", categoryId: "c_fruit", name: { en: "Apple Box", ar: "صندوق تفاح" }, priceMinor: 800, unit: "kg", plu: "61", code: "scale61" }),
   product({ id: "o_carrot", categoryId: "c_veg", name: { en: "Carrots", ar: "جزر" }, priceMinor: 400, unit: "kg" }),
+  // Lower case on purpose: the shop's database ignores case, so this sorts before "Carrots",
+  // not after "Zucchini" as a plain character comparison would put it.
+  product({ id: "o_spinach", categoryId: "c_veg", name: { en: "baby spinach", ar: "سبانخ" }, priceMinor: 300, unit: "kg" }),
   // The counter's own price wins over the website one.
   product({ id: "o_apple_plate", categoryId: "c_fruit", name: { en: "Apple Plate", ar: "صحن تفاح" }, priceMinor: 999, shopPriceMinor: 1375, unit: "pcs", code: "scale65" }),
   // No price at all: the tile shows "no price" and the product cannot be sold.
@@ -173,7 +176,8 @@ describe("the shop counter", () => {
     /**
      * The order is the group's own id as text, then English name - so "more" comes before "veg",
      * even though the screen shows "veg" first. The shop's recorded catalogue runs fruit, juice,
-     * leaves, more, plates, veg, which is alphabetical by id and not the order of `cats`.
+     * leaves, more, plates, veg, which is alphabetical by id and not the order of `cats`. Names
+     * are compared ignoring case, as the shop's database does, so "baby spinach" sorts with the b's.
      */
     it("sends every product by group id then English name, with both names and the counter price", async () => {
       const { cookie } = await signIn({ staff: 1, pin: PIN_ONE });
@@ -182,6 +186,7 @@ describe("the shop counter", () => {
         { id: "scale61", en: "Apple Box", ar: "صندوق تفاح", unit: "kg", cat: "fruit", price: 8, plu: "61", img: null },
         { id: "scale65", en: "Apple Plate", ar: "صحن تفاح", unit: "pcs", cat: "fruit", price: 13.75, plu: null, img: null },
         { id: "o_mystery", en: "Mystery", ar: "مجهول", unit: "pcs", cat: "more", price: null, plu: null, img: null },
+        { id: "o_spinach", en: "baby spinach", ar: "سبانخ", unit: "kg", cat: "veg", price: 3, plu: null, img: null },
         { id: "o_carrot", en: "Carrots", ar: "جزر", unit: "kg", cat: "veg", price: 4, plu: null, img: null },
         { id: "o_zucchini", en: "Zucchini", ar: "كوسا", unit: "kg", cat: "veg", price: 6.5, plu: null, img: null },
       ]);

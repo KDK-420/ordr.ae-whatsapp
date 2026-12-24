@@ -182,9 +182,9 @@ export class CounterService {
 
   /**
    * Every product, the ones hidden from the website included: the counter sells what is in the
-   * shop. Ordered by the group's own id as text and then by English name, which is the order the
-   * shop's list comes back in: alphabetical by id (fruit, juice, leaves, more, plates, veg), not
-   * the order `cats` shows the groups in. Checked against the shop's recorded catalogue.
+   * shop. The shop's query is `ORDER BY category, name_en` with a case-insensitive collation, so
+   * the groups come back alphabetically by id (fruit, juice, leaves, more, plates, veg) and not in
+   * the order `cats` shows them in. Checked against the shop's recorded catalogue.
    */
   private products(offerings: Offering[], categories: Category[], tenant: Tenant): Array<Record<string, unknown>> {
     const groupOf = new Map(categories.map((c) => [c.id, c.counterGroup ?? DEFAULT_GROUP]));
@@ -208,7 +208,7 @@ export class CounterService {
           en,
         };
       })
-      .sort((a, b) => a.group.localeCompare(b.group) || a.en.localeCompare(b.en))
+      .sort((a, b) => caseInsensitive(a.group, b.group) || caseInsensitive(a.en, b.en))
       .map((x) => x.product);
   }
 
@@ -296,6 +296,14 @@ export class CounterService {
       throw new CounterError(403, counterText("This form expired. Go back, reload the page and try again.", lang));
     }
   }
+}
+
+/**
+ * Compares the way the shop's database does: case-insensitively, so "apple" and "Apple" sort
+ * together, with a case-sensitive tiebreak only so equal names keep a stable order here.
+ */
+export function caseInsensitive(a: string, b: string): number {
+  return a.localeCompare(b, "en", { sensitivity: "accent" }) || a.localeCompare(b, "en");
 }
 
 const SUBDOMAIN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;

@@ -14,6 +14,7 @@ import "reflect-metadata";
 import { readFileSync } from "node:fs";
 import { NestFactory } from "@nestjs/core";
 import type { Category, Offering } from "@ordr/domain";
+import { InMemoryUserRepository } from "../adapters/memory";
 import { InMemoryCounterRepository } from "../adapters/memory-counter";
 import { InMemoryCatalogRepository } from "../adapters/memory-catalog";
 import { AppModule } from "../app.module";
@@ -26,7 +27,13 @@ import { TOKENS } from "../tokens";
 const TENANT = "tenant_seed";
 const SLUG = process.env.COUNTER_SLUG ?? "corner";
 const PORT = Number(process.env.PORT ?? 3000);
-const OWNER_EMAIL = process.env.COUNTER_OWNER_EMAIL ?? "owner@corner.test";
+/**
+  * The owner's ordr user name. The recorded samples sign in as "tester", and the replay checker
+  * posts that literally, so the dev counter uses it as given rather than a real email. A real shop
+  * has a proper email here; nothing outside this script depends on the shape.
+  */
+const OWNER_EMAIL = process.env.COUNTER_OWNER_EMAIL ?? "tester";
+const OWNER_NAME = process.env.COUNTER_OWNER_NAME ?? "Tester";
 const OWNER_PASSWORD = process.env.COUNTER_OWNER_PASSWORD ?? "owner-password-1";
 /** "1:1234,2:4321" — the PIN each staff number signs in with. */
 const PINS = process.env.COUNTER_PINS ?? "1:1234,2:4321";
@@ -106,6 +113,9 @@ function main(): void {
       sortOrder: p.id,
     }));
 
+  // The one owner, so boot's `people` lists exactly the owner and the staff the samples expect.
+  const users = new InMemoryUserRepository([{ tenantId: TENANT, email: OWNER_EMAIL, name: OWNER_NAME, role: "owner", passwordHash: hashPassword(OWNER_PASSWORD) }]);
+
   const counter = new InMemoryCounterRepository(staff);
   counter.version = String(Math.floor(Date.now() / 1000));
 
@@ -117,14 +127,12 @@ function main(): void {
     SEED_BLUEPRINT_ID: "grocery",
     SEED_TENANT_NAME: "Counter Dev Shop",
     SEED_TENANT_SLUG: SLUG,
-    SEED_ADMIN_EMAIL: OWNER_EMAIL,
-    SEED_ADMIN_PASSWORD: OWNER_PASSWORD,
     // The shop is the subdomain, so <slug>.localhost reaches it the way <slug>.ordr.ae will.
     SITE_BASE_DOMAIN: "localhost",
   });
 
   void (async () => {
-    const app = await NestFactory.create(AppModule.register({ config, overrides: { counter, catalog: new InMemoryCatalogRepository(categories, offerings) } }), { logger: ["error", "warn"] });
+    const app = await NestFactory.create(AppModule.register({ config, overrides: { counter, catalog: new InMemoryCatalogRepository(categories, offerings), users } }), { logger: ["error", "warn"] });
     await app.init();
 
     const tenants = app.get<TenantRepository>(TOKENS.TenantRepository);
@@ -140,8 +148,8 @@ function main(): void {
     console.log(`\n  ${base}?a=boot`);
     console.log(`\n  staff sign-in:  {"staff": <number>, "pin": "<pin>"}   ${[...pins].map(([n, p]) => `${n}:${p}`).join("  ")}`);
     console.log(`  owner sign-in:  {"owner": "${OWNER_EMAIL}", "password": "${OWNER_PASSWORD}"}`);
-    console.log(`\n  The owner's name is their ordr email here, not the shop's "tester": take the`);
-    console.log(`  value to post back from people[].owner in boot, not from the recorded sample.\n`);
+    console.log(`\n  Wrong tries are remembered for 15 minutes, so start this fresh before a replay:`);
+    console.log(`  a second run inside the window is blocked and the lockout samples will differ.\n`);
   })();
 }
 
