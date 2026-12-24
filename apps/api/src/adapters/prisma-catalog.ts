@@ -97,10 +97,11 @@ export class PrismaResourceRepository implements ResourceRepository {
 
 const OFFERING_INCLUDE = { modifierGroups: { include: { options: true } }, variants: true } as const;
 
-const toCategory = (r: { id: string; tenantId: string; name: Prisma.JsonValue; sortOrder: number; isActive: boolean }): Category => ({
+const toCategory = (r: { id: string; tenantId: string; name: Prisma.JsonValue; counterGroup: string | null; sortOrder: number; isActive: boolean }): Category => ({
   id: r.id,
   tenantId: r.tenantId,
   name: asText(r.name) ?? {},
+  counterGroup: r.counterGroup ?? undefined,
   sortOrder: r.sortOrder,
   isActive: r.isActive,
 });
@@ -161,6 +162,10 @@ function toOffering(row: OfferingRow, includeInactiveOptions = false): Offering 
     unit: row.unit ?? undefined,
     code: row.code ?? undefined,
     minPriceMinor: row.minPriceMinor ?? undefined,
+    plu: row.plu ?? undefined,
+    sku: row.sku ?? undefined,
+    soldBy: row.soldBy ?? undefined,
+    shopPriceMinor: row.shopPriceMinor ?? undefined,
     sortOrder: row.sortOrder,
     isActive: row.isActive,
     modifierGroups: groups,

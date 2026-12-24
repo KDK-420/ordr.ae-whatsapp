@@ -12,6 +12,8 @@ export interface Category {
   id: string;
   tenantId: TenantId;
   name: LocalizedText;
+  /** Counter screen: one of its six fixed groups. Undefined shows under "more". */
+  counterGroup?: string;
   sortOrder: number;
   isActive: boolean;
 }
@@ -75,6 +77,13 @@ export interface Offering {
   unit?: string;
   code?: string;
   minPriceMinor?: number;
+  /** Groceries: the scale number on a printed label, and the barcode. Compared without leading zeros. */
+  plu?: string;
+  sku?: string;
+  /** Groceries: "weight" when the scale decides the amount, "piece" when it is counted. */
+  soldBy?: string;
+  /** The price at the counter. When set and above 0 it wins over priceMinor. */
+  shopPriceMinor?: number;
   sortOrder: number;
   isActive: boolean;
   modifierGroups: ModifierGroup[];

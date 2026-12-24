@@ -774,3 +774,49 @@ export interface OutboxStore {
   schedule(events: DomainEvent[], at: Date): Promise<void>;
   counts(): Promise<Record<string, number>>;
 }
+
+/** A person who signs in at the counter with a PIN. Owners are not here: they use their ordr account. */
+export interface CounterStaffRecord {
+  id: string;
+  tenantId: string;
+  /** What the screen sends back as "staff". 0 is reserved for an owner. */
+  number: number;
+  name: string;
+  pinHash: string;
+  isActive: boolean;
+  sortOrder: number;
+}
+
+/** A till that is signed in. `csrf` survives sign-in, as the screen keeps the value boot gave it. */
+export interface CounterSessionRecord {
+  id: string;
+  tenantId: string;
+  /** Set when a staff member signed in with a PIN. */
+  staffId?: string;
+  /** Set when an owner signed in with their ordr account. */
+  userId?: string;
+  csrf: string;
+  createdAt: string;
+  lastSeenAt: string;
+}
+
+export interface CounterRepository {
+  listStaff(tenantId: string): Promise<CounterStaffRecord[]>;
+  findStaffByNumber(tenantId: string, number: number): Promise<CounterStaffRecord | null>;
+  findStaffById(id: string): Promise<CounterStaffRecord | null>;
+  createSession(input: { tenantId: string; staffId?: string; userId?: string; tokenHash: string; csrf: string }): Promise<CounterSessionRecord>;
+  findSessionByTokenHash(tokenHash: string): Promise<CounterSessionRecord | null>;
+  touchSession(id: string, at: Date): Promise<void>;
+  deleteSession(id: string): Promise<void>;
+  /** One wrong PIN or password. `who` is a staff id, "owner:<name>" or "*" when the name was unknown. */
+  recordFailure(input: { tenantId: string; who: string; ip: string; at: Date }): Promise<void>;
+  /** Wrong tries since `since`. With `who`, only that person's; without, every name from this address. */
+  countFailures(tenantId: string, ip: string, since: Date, who?: string): Promise<number>;
+  /** Called on a correct sign-in: clears that person's list for that address. */
+  clearFailures(tenantId: string, ip: string, who: string): Promise<void>;
+  /**
+   * The newest change time across the tenant's products and categories, in unix seconds as text.
+   * The screen reloads itself when this differs from the one its page was built with.
+   */
+  catalogVersion(tenantId: string): Promise<string>;
+}

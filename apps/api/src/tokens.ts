@@ -26,6 +26,7 @@ export const TOKENS = {
   WebhookReceiptRepository: Symbol("WebhookReceiptRepository"),
   BookingHoldRepository: Symbol("BookingHoldRepository"),
   WebSessionRepository: Symbol("WebSessionRepository"),
+  CounterRepository: Symbol("CounterRepository"),
   MemoryRepository: Symbol("MemoryRepository"),
   AgentRunRepository: Symbol("AgentRunRepository"),
   PaymentProvider: Symbol("PaymentProvider"),

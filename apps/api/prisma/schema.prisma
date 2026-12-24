@@ -191,6 +191,8 @@ model Category {
   tenantId  String
   /// Localized name, e.g. { "en": "Burgers", "ar": "برجر" }
   name      Json
+  /// Counter screen: one of fruit, veg, leaves, plates, juice, more. Null shows under "more".
+  counterGroup String?
   sortOrder Int      @default(0)
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
@@ -228,6 +230,8 @@ model Offering {
   code            String?
   /// Sales price lists: the lowest price (fils) a quotation may offer without a manager
   minPriceMinor   Int?
+  /// The price at the counter (fils). When set and above 0 it wins over priceMinor; null uses priceMinor.
+  shopPriceMinor  Int?
   sortOrder       Int      @default(0)
   isActive        Boolean  @default(true)
   createdAt       DateTime @default(now())
@@ -504,6 +508,56 @@ model BookingHold {
 }
 
 /// Anonymous web chat session: a bearer token (hashed) bound to one customer and conversation.
+/// A person who signs in at a shop's counter with a PIN. Owners are not here: they sign in with
+/// their ordr account, so a shop never keeps a second copy of an owner's credentials.
+model CounterStaff {
+  id        String   @id @default(cuid())
+  tenantId  String
+  /// What the counter screen sends back as "staff". Whole number, per tenant; 0 is the owner.
+  number    Int
+  name      String
+  /// scrypt, same format as a user password. A PIN is 4 to 6 digits.
+  pinHash   String
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, number])
+  @@index([tenantId, isActive])
+}
+
+/// A till that is signed in. The counter stays signed in for 30 days and locks itself after a day
+/// unused, so the cookie alone is never enough: `lastSeenAt` decides.
+model CounterSession {
+  id         String   @id @default(cuid())
+  tenantId   String
+  /// Set when a staff member signed in with a PIN.
+  staffId    String?
+  /// Set when an owner signed in with their ordr account.
+  userId     String?
+  tokenHash  String   @unique
+  /// Survives sign-in, as the screen keeps the value it was given at boot.
+  csrf       String
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  @@index([tenantId])
+}
+
+/// One wrong PIN or password, kept so the counter can lock out guessing. Rows older than the
+/// window are no longer counted and are cleared as they are read.
+model CounterSignInAttempt {
+  id       String   @id @default(cuid())
+  tenantId String
+  /// The staff id tried, or "owner:<email>", or "*" when the name itself was unknown.
+  who      String
+  ip       String
+  at       DateTime @default(now())
+
+  @@index([tenantId, ip, at])
+}
+
 model WebSession {
   id             String   @id @default(cuid())
   tenantId       String
