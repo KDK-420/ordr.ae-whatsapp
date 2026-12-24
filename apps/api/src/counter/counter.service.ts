@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import { localized, type Category, type Offering, type Tenant } from "@ordr/domain";
 import { verifyPassword } from "../auth/password";
+import type { AppConfig } from "../config";
 import type { CatalogRepository, CounterRepository, CounterSessionRecord, CounterStaffRecord, TenantRepository, UserRepository } from "../ports";
 import { tenantModules } from "../suite/types";
 import { TOKENS } from "../tokens";
@@ -79,11 +80,16 @@ export class CounterService {
     @Inject(TOKENS.TenantRepository) private readonly tenants: TenantRepository,
     @Inject(TOKENS.CatalogRepository) private readonly catalog: CatalogRepository,
     @Inject(TOKENS.UserRepository) private readonly users: UserRepository,
+    @Inject(TOKENS.Config) private readonly config: AppConfig,
   ) {}
 
-  /** The tenant behind a slug when it runs a counter. */
-  async counterTenant(slug: string, lang: CounterLang): Promise<Tenant> {
-    const tenant = /^[a-z0-9-]{1,80}$/.test(slug) ? await this.tenants.findBySlug(slug) : null;
+  /**
+   * The shop whose counter this is. The screen lives at `<slug>.<base domain>/pos/`, so the shop
+   * is the subdomain: a host that is not under our base domain names no shop at all.
+   */
+  async counterTenant(host: string | undefined, lang: CounterLang): Promise<Tenant> {
+    const slug = slugFromHost(host, this.config.SITE_BASE_DOMAIN);
+    const tenant = slug ? await this.tenants.findBySlug(slug) : null;
     if (!tenant || !tenantModules(tenant.settings).includes("pos")) throw new CounterError(404, counterText("Not found", lang));
     return tenant;
   }
@@ -289,6 +295,20 @@ export class CounterService {
       throw new CounterError(403, counterText("This form expired. Go back, reload the page and try again.", lang));
     }
   }
+}
+
+const SUBDOMAIN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+
+/**
+ * The shop slug in a Host header, or null. Only a single label directly under the base domain
+ * counts, so `app.ordr.ae`, `ordr.ae` and any host elsewhere name no shop.
+ */
+export function slugFromHost(host: string | undefined, baseDomain: string): string | null {
+  const name = (host ?? "").trim().toLowerCase().split(":")[0] ?? "";
+  const suffix = `.${baseDomain.trim().toLowerCase()}`;
+  if (!name.endsWith(suffix)) return null;
+  const slug = name.slice(0, -suffix.length);
+  return SUBDOMAIN.test(slug) ? slug : null;
 }
 
 /**

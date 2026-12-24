@@ -1,4 +1,4 @@
-import { Controller, Get, Inject, Post, Req, Res } from "@nestjs/common";
+import { Controller, Get, HttpCode, Inject, Post, Req, Res } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { CounterError, CounterService, signedIn, type CounterSession } from "./counter.service";
 import { counterText, isCounterLang, type CounterLang } from "./counter.i18n";
@@ -16,7 +16,7 @@ const SESSION_DAYS = 30;
  * The order of the checks is the shop's too: session, then `X-CSRF` on a POST, then boot and
  * login, which need no sign-in, then everything else behind a 401, then 404.
  */
-@Controller(":slug/pos")
+@Controller("pos")
 export class CounterController {
   constructor(@Inject(CounterService) private readonly counter: CounterService) {}
 
@@ -26,6 +26,8 @@ export class CounterController {
   }
 
   @Post("api.php")
+  // The counter answers a post with 200, not Nest's 201: the screen checks the status.
+  @HttpCode(200)
   async write(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<unknown> {
     return this.handle(req, res, "POST");
   }
@@ -34,7 +36,8 @@ export class CounterController {
     const lang = language(req);
     try {
       const action = typeof req.query.a === "string" ? req.query.a : "";
-      const tenant = await this.counter.counterTenant(String(req.params.slug ?? ""), lang);
+      // Behind Caddy the browser's host survives in X-Forwarded-Host; the socket host is ours.
+      const tenant = await this.counter.counterTenant(header(req, "x-forwarded-host") ?? req.headers.host, lang);
 
       // A till with no session yet still gets one, because the screen needs a csrf before it posts.
       let session = await this.counter.authenticate(tenant.id, cookie(req, SESSION_COOKIE));
@@ -109,7 +112,7 @@ function addressOf(req: Request): string {
   return first || req.socket.remoteAddress || "unknown";
 }
 
-function cookieOptions(req?: Request) {
+function cookieOptions() {
   return {
     httpOnly: true,
     sameSite: "strict" as const,

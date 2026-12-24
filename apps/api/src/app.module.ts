@@ -25,6 +25,7 @@ import {
   InMemoryWebhookReceiptRepository,
   InMemoryWebSessionRepository,
 } from "./adapters/memory-commerce";
+import { InMemoryCounterRepository } from "./adapters/memory-counter";
 import {
   PrismaAgentRunRepository,
   PrismaBookingHoldRepository,
@@ -35,6 +36,7 @@ import {
   PrismaWebhookReceiptRepository,
   PrismaWebSessionRepository,
 } from "./adapters/prisma-commerce";
+import { PrismaCounterRepository } from "./adapters/prisma-counter";
 import { CommerceService } from "./commerce/commerce.service";
 import { MaintenanceService } from "./maintenance.service";
 import { MediaController } from "./media/media.controller";
@@ -47,7 +49,9 @@ import { VapidWebPushSender, type WebPushSender } from "./push/web-push";
 import { SiteController } from "./site/site.controller";
 import { SiteService } from "./site/site.service";
 import { AvailabilityService } from "./site/availability.service";
+import { CounterController } from "./counter/counter.controller";
 import { WebChatController } from "./webchat/webchat.controller";
+import { CounterService } from "./counter/counter.service";
 import { WebChatService } from "./webchat/webchat.service";
 import { AnthropicListReader, type ListReader, PlainListReader } from "./shop/list-reader";
 import { ShopController } from "./shop/shop.controller";
@@ -147,6 +151,7 @@ import { TemplateService } from "./templates/template.service";
 import type {
   BlueprintRegistry,
   CatalogRepository,
+  CounterRepository,
   ConversationRepository,
   DedupeStore,
   EventBus,
@@ -188,6 +193,7 @@ export interface AppOptions {
     actions: ActionRegistry;
     blueprints: BlueprintRegistry;
     catalog: CatalogRepository;
+    counter: CounterRepository;
     orders: OrderRepository;
     eventBus: EventBus;
     users: UserRepository;
@@ -298,6 +304,7 @@ export class AppModule {
       CommerceService,
       MemoryService,
       WebChatService,
+      CounterService,
       ShopService,
       SiteService,
       AvailabilityService,
@@ -422,6 +429,7 @@ export class AppModule {
         { provide: TOKENS.WebhookReceiptRepository, useValue: new InMemoryWebhookReceiptRepository() },
         { provide: TOKENS.PushSubscriptionRepository, useValue: new InMemoryPushSubscriptionRepository() },
         { provide: TOKENS.WebSessionRepository, useValue: new InMemoryWebSessionRepository() },
+        { provide: TOKENS.CounterRepository, useValue: overrides.counter ?? new InMemoryCounterRepository() },
         { provide: TOKENS.MemoryRepository, useValue: new InMemoryMemoryRepository() },
         { provide: TOKENS.AgentRunRepository, useValue: new InMemoryAgentRunRepository() },
         { provide: TOKENS.ResourceRepository, useValue: overrides.resources ?? new InMemoryResourceRepository(demo.resources) },
@@ -507,6 +515,7 @@ export class AppModule {
         { provide: TOKENS.WebhookReceiptRepository, useFactory: (p: PrismaService) => new PrismaWebhookReceiptRepository(p), inject: [PrismaService] },
         { provide: TOKENS.PushSubscriptionRepository, useFactory: (p: PrismaService) => new PrismaPushSubscriptionRepository(p), inject: [PrismaService] },
         { provide: TOKENS.WebSessionRepository, useFactory: (p: PrismaService) => new PrismaWebSessionRepository(p), inject: [PrismaService] },
+        { provide: TOKENS.CounterRepository, useFactory: (p: PrismaService) => new PrismaCounterRepository(p), inject: [PrismaService] },
         { provide: TOKENS.MemoryRepository, useFactory: (p: PrismaService) => new PrismaMemoryRepository(p), inject: [PrismaService] },
         { provide: TOKENS.AgentRunRepository, useFactory: (p: PrismaService) => new PrismaAgentRunRepository(p), inject: [PrismaService] },
       );
@@ -556,6 +565,7 @@ export class AppModule {
               MerchantCatalogController,
               MerchantUsersController,
               WebChatController,
+              CounterController,
               SiteController,
               PaymentsController,
               MerchantPushController,

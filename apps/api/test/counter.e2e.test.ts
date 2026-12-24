@@ -1,0 +1,360 @@
+import "reflect-metadata";
+import type { INestApplication } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
+import type { Category, Offering } from "@ordr/domain";
+import request from "supertest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { InMemoryCatalogRepository } from "../src/adapters/memory-catalog";
+import { InMemoryCounterRepository } from "../src/adapters/memory-counter";
+import { AppModule } from "../src/app.module";
+import { hashPassword } from "../src/auth/password";
+import { loadConfig } from "../src/config";
+import type { CounterStaffRecord, TenantRepository, UserRepository } from "../src/ports";
+import { TOKENS } from "../src/tokens";
+
+/**
+ * The shop counter, against the answers recorded from the shop's own server
+ * (~/420Vegetables/docs/counter-api/samples). The point of these tests is that the screen the
+ * staff use every day does not change: every shape, status and word here is the shop's, not ours.
+ */
+
+const SLUG = "corner";
+const HOST = `${SLUG}.ordr.ae`;
+const OWNER_EMAIL = "tester@corner.test";
+/** The name the seed gives its owner; the screen shows this and sends OWNER_EMAIL back. */
+const OWNER_NAME = "Owner";
+const OWNER_PASSWORD = "owner-password-1";
+const PIN_ONE = "1234";
+const PIN_TWO = "4321";
+
+const TENANT = "tenant_seed";
+
+const category = (id: string, en: string, counterGroup?: string): Category => ({
+  id,
+  tenantId: TENANT,
+  name: { en },
+  counterGroup,
+  sortOrder: 0,
+  isActive: true,
+});
+
+const product = (o: Partial<Offering> & { id: string; name: Offering["name"] }): Offering => ({
+  tenantId: TENANT,
+  type: "product",
+  priceMinor: 0,
+  currency: "AED",
+  sortOrder: 0,
+  isActive: true,
+  modifierGroups: [],
+  ...o,
+});
+
+/** Two groups and one uncategorised product, so order and the "more" fallback both show. */
+const CATEGORIES = [category("c_fruit", "Fruit", "fruit"), category("c_veg", "Veg", "veg"), category("c_none", "Uncategorised")];
+
+const OFFERINGS = [
+  // Deliberately out of order: the answer must come back by group, then English name.
+  product({ id: "o_zucchini", categoryId: "c_veg", name: { en: "Zucchini", ar: "كوسا" }, priceMinor: 650, unit: "kg", soldBy: "weight" }),
+  product({ id: "o_apple_box", categoryId: "c_fruit", name: { en: "Apple Box", ar: "صندوق تفاح" }, priceMinor: 800, unit: "kg", plu: "61", code: "scale61" }),
+  product({ id: "o_carrot", categoryId: "c_veg", name: { en: "Carrots", ar: "جزر" }, priceMinor: 400, unit: "kg" }),
+  // The counter's own price wins over the website one.
+  product({ id: "o_apple_plate", categoryId: "c_fruit", name: { en: "Apple Plate", ar: "صحن تفاح" }, priceMinor: 999, shopPriceMinor: 1375, unit: "pcs", code: "scale65" }),
+  // No price at all: the tile shows "no price" and the product cannot be sold.
+  product({ id: "o_mystery", categoryId: "c_none", name: { en: "Mystery", ar: "مجهول" }, priceMinor: 0 }),
+];
+
+function staffRecord(number: number, name: string, pin: string, isActive = true): CounterStaffRecord {
+  return { id: `staff_${number}`, tenantId: TENANT, number, name, pinHash: hashPassword(pin), isActive, sortOrder: 0 };
+}
+
+describe("the shop counter", () => {
+  let app: INestApplication;
+  let counter: InMemoryCounterRepository;
+
+  const server = () => app.getHttpServer();
+  /** The screen calls api.php next to its own page, so every call carries the shop's host. */
+  const get = (action: string, lang?: string) => {
+    const r = request(server()).get(`/pos/api.php?a=${action}`).set("Host", HOST);
+    return lang ? r.set("Cookie", `veg420lang=${lang}`) : r;
+  };
+  const post = (action: string) => request(server()).post(`/pos/api.php?a=${action}`).set("Host", HOST);
+
+  beforeEach(async () => {
+    const config = loadConfig({
+      META_APP_SECRET: "s",
+      META_VERIFY_TOKEN: "v",
+      STORAGE: "memory",
+      WHATSAPP_SENDER: "log",
+      SEED_BLUEPRINT_ID: "grocery",
+      SEED_TENANT_NAME: "Corner Grocery",
+      SEED_TENANT_SLUG: SLUG,
+      SEED_ADMIN_EMAIL: OWNER_EMAIL,
+      SEED_ADMIN_PASSWORD: OWNER_PASSWORD,
+    });
+    counter = new InMemoryCounterRepository([
+      // Entered out of alphabetical order on purpose: `people` must come back sorted by name.
+      staffRecord(2, "Shape Tester", PIN_TWO),
+      staffRecord(1, "Counter Tester", PIN_ONE),
+      staffRecord(3, "Gone Tester", "9999", false),
+    ]);
+    counter.version = "1798102466";
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule.register({ config, overrides: { counter, catalog: new InMemoryCatalogRepository(CATEGORIES, OFFERINGS) } })],
+    }).compile();
+    app = moduleRef.createNestApplication({ rawBody: true, logger: false });
+    await app.init();
+    const tenants = app.get<TenantRepository>(TOKENS.TenantRepository);
+    const tenant = await tenants.findById(TENANT);
+    tenant!.settings.modules = ["pos", "whatsapp"];
+    // The seed owner is the one the "Who is working?" screen offers a password box for.
+    const users = app.get<UserRepository>(TOKENS.UserRepository);
+    const owner = await users.findByEmail(OWNER_EMAIL);
+    expect(owner, "the seed owner must exist for the owner sign-in tests").toBeTruthy();
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  /** Signs in and returns the cookie and csrf the screen would then be holding. */
+  async function signIn(body: Record<string, unknown>): Promise<{ cookie: string; csrf: string }> {
+    const first = await get("boot").expect(200);
+    const res = await post("login").set("Cookie", cookieOf(first)).set("X-CSRF", first.body.csrf).send(body).expect(200);
+    return { cookie: cookieOf(res), csrf: res.body.csrf };
+  }
+
+  const cookieOf = (res: request.Response): string => {
+    const raw = res.headers["set-cookie"];
+    const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
+    const session = list.find((c) => c.startsWith("veg420pos="));
+    return session ? (session.split(";")[0] ?? "") : "";
+  };
+
+  describe("boot, signed out (samples 01, 45)", () => {
+    it("lists the owners first, then the active staff by name, and no product keys", async () => {
+      const res = await get("boot").expect(200);
+      expect(Object.keys(res.body)).toEqual(["csrf", "staff", "v", "people"]);
+      expect(res.body.staff).toBeNull();
+      expect(res.body.v).toBe("1798102466");
+      expect(res.body.csrf).toMatch(/^[0-9a-f]{32}$/);
+      expect(res.body.people).toEqual([
+        { owner: OWNER_EMAIL, name: OWNER_NAME },
+        { id: 1, name: "Counter Tester" },
+        { id: 2, name: "Shape Tester" },
+      ]);
+      // A switched-off staff member is not offered.
+      expect(JSON.stringify(res.body.people)).not.toContain("Gone Tester");
+    });
+
+    it("has no products, max_disc, cats or units at all", async () => {
+      const res = await get("boot").expect(200);
+      for (const key of ["products", "max_disc", "cats", "units"]) expect(res.body).not.toHaveProperty(key);
+    });
+  });
+
+  describe("boot, signed in (samples 07, 41, 48)", () => {
+    it("gives the keys in the recorded order, with the staff member and their discount ceiling", async () => {
+      const { cookie } = await signIn({ staff: 2, pin: PIN_TWO });
+      const res = await get("boot").set("Cookie", cookie).expect(200);
+      expect(Object.keys(res.body)).toEqual(["csrf", "staff", "v", "products", "max_disc", "cats", "units"]);
+      expect(res.body.staff).toEqual({ id: 2, name: "Shape Tester" });
+      expect(res.body.staff).not.toHaveProperty("owner");
+      expect(res.body.max_disc).toBe(10);
+      expect(res.body).not.toHaveProperty("people");
+    });
+
+    it("marks an owner with id 0 and no ceiling on the discount (sample 48)", async () => {
+      const { cookie } = await signIn({ owner: OWNER_EMAIL, password: OWNER_PASSWORD });
+      const res = await get("boot").set("Cookie", cookie).expect(200);
+      expect(res.body.staff).toEqual({ id: 0, name: OWNER_NAME, owner: true });
+      expect(res.body.max_disc).toBeNull();
+    });
+
+    it("sends every product by group then English name, with both names and the counter price", async () => {
+      const { cookie } = await signIn({ staff: 1, pin: PIN_ONE });
+      const res = await get("boot").set("Cookie", cookie).expect(200);
+      expect(res.body.products).toEqual([
+        { id: "scale61", en: "Apple Box", ar: "صندوق تفاح", unit: "kg", cat: "fruit", price: 8, plu: "61", img: null },
+        { id: "scale65", en: "Apple Plate", ar: "صحن تفاح", unit: "pcs", cat: "fruit", price: 13.75, plu: null, img: null },
+        { id: "o_carrot", en: "Carrots", ar: "جزر", unit: "kg", cat: "veg", price: 4, plu: null, img: null },
+        { id: "o_zucchini", en: "Zucchini", ar: "كوسا", unit: "kg", cat: "veg", price: 6.5, plu: null, img: null },
+        { id: "o_mystery", en: "Mystery", ar: "مجهول", unit: "pcs", cat: "more", price: null, plu: null, img: null },
+      ]);
+    });
+
+    it("names the groups and units in the screen's language, and leaves the product names alone (sample 41)", async () => {
+      const { cookie } = await signIn({ staff: 1, pin: PIN_ONE });
+      const res = await request(server()).get("/pos/api.php?a=boot").set("Host", HOST).set("Cookie", [cookie, "veg420lang=ar"].join("; ")).expect(200);
+      expect(res.body.cats).toEqual([
+        { id: "fruit", name: "فواكه" },
+        { id: "veg", name: "خضروات" },
+        { id: "leaves", name: "ورقيات" },
+        { id: "plates", name: "أطباق وسلال ومقطّعات" },
+        { id: "juice", name: "عصائر" },
+        { id: "more", name: "أخرى" },
+      ]);
+      expect(res.body.units).toEqual({ kg: "كغ", pcs: "حبة", box: "صندوق", plate: "صحن", bag: "كيس" });
+      // The product list carries both languages whatever the screen is set to.
+      expect(res.body.products[0]).toMatchObject({ en: "Apple Box", ar: "صندوق تفاح" });
+    });
+  });
+
+  describe("login (samples 02, 03, 06, 46, 47)", () => {
+    it("answers ok and the same csrf the screen already holds (sample 06)", async () => {
+      const first = await get("boot").expect(200);
+      const res = await post("login").set("Cookie", cookieOf(first)).set("X-CSRF", first.body.csrf).send({ staff: 2, pin: PIN_TWO }).expect(200);
+      expect(res.body).toEqual({ ok: true, csrf: first.body.csrf });
+    });
+
+    it("refuses a post with no X-CSRF, before it ever looks at the PIN (sample 02)", async () => {
+      const first = await get("boot").expect(200);
+      const res = await post("login").set("Cookie", cookieOf(first)).send({ staff: 2, pin: "000000" }).expect(403);
+      expect(res.body).toEqual({ error: "This form expired. Go back, reload the page and try again." });
+    });
+
+    it("says only 'Wrong PIN.' for a wrong PIN and for a staff number that does not exist (samples 03, 05)", async () => {
+      const first = await get("boot").expect(200);
+      const wrong = await post("login").set("Cookie", cookieOf(first)).set("X-CSRF", first.body.csrf).send({ staff: 2, pin: "000000" }).expect(403);
+      expect(wrong.body).toEqual({ error: "Wrong PIN." });
+
+      const unknown = await post("login").set("Cookie", cookieOf(first)).set("X-CSRF", first.body.csrf).send({ staff: 999, pin: "1111" }).expect(403);
+      expect(unknown.body).toEqual({ error: "Wrong PIN." });
+    });
+
+    it("refuses a staff member who has been switched off, as a wrong PIN", async () => {
+      const first = await get("boot").expect(200);
+      const res = await post("login").set("Cookie", cookieOf(first)).set("X-CSRF", first.body.csrf).send({ staff: 3, pin: "9999" }).expect(403);
+      expect(res.body).toEqual({ error: "Wrong PIN." });
+    });
+
+    it("says 'Wrong password.' for an owner, and signs a right one in (samples 46, 47)", async () => {
+      const first = await get("boot").expect(200);
+      const bad = await post("login").set("Cookie", cookieOf(first)).set("X-CSRF", first.body.csrf).send({ owner: OWNER_EMAIL, password: "wrong-password-for-the-capture" }).expect(403);
+      expect(bad.body).toEqual({ error: "Wrong password." });
+
+      const good = await post("login").set("Cookie", cookieOf(first)).set("X-CSRF", first.body.csrf).send({ owner: OWNER_EMAIL, password: OWNER_PASSWORD }).expect(200);
+      expect(good.body).toEqual({ ok: true, csrf: first.body.csrf });
+    });
+
+    it("translates the refusal into the screen's language", async () => {
+      const first = await get("boot").expect(200);
+      const res = await post("login")
+        .set("Cookie", [cookieOf(first), "veg420lang=ar"].join("; "))
+        .set("X-CSRF", first.body.csrf)
+        .send({ staff: 2, pin: "000000" })
+        .expect(403);
+      expect(res.body).toEqual({ error: "رقم سري خاطئ." });
+    });
+  });
+
+  describe("too many wrong tries (samples 05)", () => {
+    it("blocks the sixth try, and keeps blocking even when the PIN is right", async () => {
+      const first = await get("boot").expect(200);
+      const cookie = cookieOf(first);
+      const tryPin = (pin: string) => post("login").set("Cookie", cookie).set("X-CSRF", first.body.csrf).send({ staff: 2, pin });
+
+      for (let i = 1; i <= 5; i++) {
+        const res = await tryPin("000000").expect(403);
+        expect(res.body, `try ${i} is still a plain wrong PIN`).toEqual({ error: "Wrong PIN." });
+      }
+      const blocked = await tryPin("000000").expect(403);
+      expect(blocked.body).toEqual({ error: "Too many wrong tries. Wait 15 minutes and try again." });
+
+      // The whole point of the rule: the right PIN must not tell a guesser they have found it.
+      const right = await tryPin(PIN_TWO).expect(403);
+      expect(right.body).toEqual({ error: "Too many wrong tries. Wait 15 minutes and try again." });
+    });
+
+    it("blocks one person without blocking the other", async () => {
+      const first = await get("boot").expect(200);
+      const cookie = cookieOf(first);
+      for (let i = 0; i < 5; i++) {
+        await post("login").set("Cookie", cookie).set("X-CSRF", first.body.csrf).send({ staff: 2, pin: "000000" }).expect(403);
+      }
+      const other = await post("login").set("Cookie", cookie).set("X-CSRF", first.body.csrf).send({ staff: 1, pin: PIN_ONE }).expect(200);
+      expect(other.body.ok).toBe(true);
+    });
+
+    it("forgets a person's wrong tries once they sign in", async () => {
+      const first = await get("boot").expect(200);
+      const cookie = cookieOf(first);
+      for (let i = 0; i < 4; i++) {
+        await post("login").set("Cookie", cookie).set("X-CSRF", first.body.csrf).send({ staff: 2, pin: "000000" }).expect(403);
+      }
+      await post("login").set("Cookie", cookie).set("X-CSRF", first.body.csrf).send({ staff: 2, pin: PIN_TWO }).expect(200);
+      expect(await counter.countFailures(TENANT, "::ffff:127.0.0.1", new Date(0), "staff:2")).toBe(0);
+    });
+  });
+
+  describe("logout (samples 43, 44, 50)", () => {
+    it("answers ok and leaves the next boot signed out (samples 43, 45)", async () => {
+      const { cookie, csrf } = await signIn({ staff: 2, pin: PIN_TWO });
+      const out = await post("logout").set("Cookie", cookie).set("X-CSRF", csrf).send({}).expect(200);
+      expect(out.body).toEqual({ ok: true });
+
+      const after = await get("boot").set("Cookie", cookie).expect(200);
+      expect(after.body.staff).toBeNull();
+      expect(after.body).toHaveProperty("people");
+      expect(after.body.csrf).not.toBe(csrf);
+    });
+
+    it("signs an owner out too (sample 50)", async () => {
+      const { cookie, csrf } = await signIn({ owner: OWNER_EMAIL, password: OWNER_PASSWORD });
+      const res = await post("logout").set("Cookie", cookie).set("X-CSRF", csrf).send({}).expect(200);
+      expect(res.body).toEqual({ ok: true });
+    });
+  });
+
+  describe("the other actions", () => {
+    it("asks a signed-out till to sign in, on anything but boot and login (samples 04, 44)", async () => {
+      const res = await get("day").expect(401);
+      expect(res.body).toEqual({ error: "Sign in" });
+    });
+
+    it("answers an unknown action with Not found (sample 39)", async () => {
+      const { cookie } = await signIn({ staff: 2, pin: PIN_TWO });
+      const res = await get("bogus").set("Cookie", cookie).expect(404);
+      expect(res.body).toEqual({ error: "Not found" });
+    });
+
+    it("is not there at all for a host that is not a shop of ours", async () => {
+      await request(server()).get("/pos/api.php?a=boot").set("Host", "app.ordr.ae").expect(404);
+      await request(server()).get("/pos/api.php?a=boot").set("Host", "corner.example.com").expect(404);
+    });
+
+    it("is not there for a shop that does not run a counter", async () => {
+      const tenants = app.get<TenantRepository>(TOKENS.TenantRepository);
+      (await tenants.findById(TENANT))!.settings.modules = ["whatsapp"];
+      const res = await get("boot").expect(404);
+      expect(res.body).toEqual({ error: "Not found" });
+    });
+  });
+
+  describe("the till's own session", () => {
+    it("sets a cookie the browser keeps to itself, under the counter's own path", async () => {
+      const res = await get("boot").expect(200);
+      const raw = res.headers["set-cookie"];
+      const cookie = (Array.isArray(raw) ? raw : [raw]).find((c) => String(c).startsWith("veg420pos="))!;
+      expect(cookie).toContain("HttpOnly");
+      expect(cookie).toContain("SameSite=Strict");
+      expect(cookie).toContain("Path=/pos/");
+    });
+
+    it("locks itself after a day untouched, and asks who is working again", async () => {
+      const { cookie } = await signIn({ staff: 2, pin: PIN_TWO });
+      const session = counter.sessions.at(-1)!;
+      session.lastSeenAt = new Date(Date.now() - 25 * 3_600_000).toISOString();
+
+      const res = await get("boot").set("Cookie", cookie).expect(200);
+      expect(res.body.staff).toBeNull();
+      expect(res.body).toHaveProperty("people");
+    });
+
+    it("drops the till when the staff member at it is switched off", async () => {
+      const { cookie } = await signIn({ staff: 2, pin: PIN_TWO });
+      counter.staff.find((s) => s.number === 2)!.isActive = false;
+      const res = await get("boot").set("Cookie", cookie).expect(200);
+      expect(res.body.staff).toBeNull();
+    });
+  });
+});

@@ -1,5 +1,6 @@
 # Caddy terminates TLS and routes:
 #   /health, /webhooks/*, /merchant/*, /v1/*  -> the API
+#   /pos/api.php                              -> the API (a shop counter; see apps/api/src/counter)
 #   everything else                           -> the dashboard (landing page, web chat, checkout, login, orders board)
 # api.ordr.ae is the developer host for mobile apps: everything goes to the API.
 #
@@ -18,7 +19,9 @@
 (routes) {
 	encode gzip
 
-	@api path /health /webhooks/* /merchant/* /v1/*
+	# /pos/api.php only, not all of /pos/*: the counter's own pages are not served from here yet.
+	# This is <slug>.ordr.ae/pos/, the shop's counter, and has nothing to do with pos.ordr.ae below.
+	@api path /health /webhooks/* /merchant/* /v1/* /pos/api.php
 	handle @api {
 		reverse_proxy api:3000
 	}
