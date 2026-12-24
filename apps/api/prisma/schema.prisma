@@ -226,6 +226,13 @@ model Offering {
   unit            String?
   /// Sales price lists: the product code
   code            String?
+  /// Grocery: the scale number (PLU) a scale label carries. One per product within a shop.
+  plu             String?
+  /// Grocery: the shop's own barcode. One per product within a shop.
+  sku             String?
+  /// Grocery: "weight" when the product is sold by measure and `priceMinor` is the price per `unit`;
+  /// null or "unit" when it is sold in whole units.
+  soldBy          String?
   /// Sales price lists: the lowest price (fils) a quotation may offer without a manager
   minPriceMinor   Int?
   sortOrder       Int      @default(0)
@@ -239,6 +246,8 @@ model Offering {
   variants       ProductVariant[]
   orderItems     OrderItem[]
 
+  @@unique([tenantId, plu])
+  @@unique([tenantId, sku])
   @@index([tenantId, categoryId, sortOrder])
   @@index([tenantId, propertyId])
 }
@@ -580,6 +589,13 @@ model OrderItem {
   unitPriceMinor Int
   modifiers      Json      @default("[]")
   lineTotalMinor Int
+  /// Grocery: the amount actually sold when the line is measured rather than counted (0.385 kg).
+  /// The line keeps quantity 1; stock and the reports read this.
+  measure        Float?
+  /// What `measure` counts, e.g. "kg". Null when the line is counted in whole units.
+  measureUnit    String?
+  /// Where the line came from: "label" (a scale label), "hand" (tapped or typed), "online" (billed from an order).
+  lineSource     String?
   notes          String?
   /// Kitchen: which station prepares the line and how far it is (queued | preparing | ready | served)
   stationId      String?
