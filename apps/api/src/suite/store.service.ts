@@ -8,7 +8,7 @@ import { siteSettings } from "../site/site.service";
 import { businessProfile, type BusinessProfile } from "../tenant-profile";
 import { TOKENS } from "../tokens";
 import { SuiteService } from "./suite.service";
-import { listedInSearch, type TenantTheme, tenantModules, tenantTheme } from "./types";
+import { demoSettings, listedInSearch, servesPublicPages, type TenantTheme, tenantModules, tenantTheme } from "./types";
 
 export interface StoreOption {
   id: string;
@@ -76,6 +76,8 @@ export interface PublicStore {
   theme: TenantTheme;
   /** False for demo and unfinished shops: pages carry "noindex" and the host publishes no sitemap. */
   indexable: boolean;
+  /** True for a store we built to show an owner what theirs could be: the page says so. */
+  demo: boolean;
   headline?: string;
   about?: string;
   heroImageUrl?: string;
@@ -136,10 +138,15 @@ export class StoreService {
     @Inject(OrderService) private readonly orderService: OrderService,
   ) {}
 
-  /** The tenant behind a slug when it has the Storefront module. */
-  async storeTenant(slug: string): Promise<Tenant> {
+  /**
+   * The tenant behind a slug when it has the Storefront module. A retired demo serves nothing,
+   * but the operator can still open it in the editor, so a demo can be fixed before it is brought
+   * back rather than having to be rebuilt.
+   */
+  async storeTenant(slug: string, editing = false): Promise<Tenant> {
     const tenant = SUBDOMAIN.test(slug) ? await this.tenants.findBySlug(slug) : null;
     if (!tenant || !tenantModules(tenant.settings).includes("storefront")) throw new NotFoundException("no such store");
+    if (!editing && !servesPublicPages(tenant.settings)) throw new NotFoundException("no such store");
     return tenant;
   }
 
@@ -166,7 +173,7 @@ export class StoreService {
   }
 
   async store(slug: string, requestedLanguage?: string, editing = false): Promise<PublicStore> {
-    const tenant = await this.storeTenant(slug);
+    const tenant = await this.storeTenant(slug, editing);
     const language = requestedLanguage && LANGUAGES.includes(requestedLanguage) ? requestedLanguage : tenant.defaultLanguage;
     // The vertical decides what kinds of fulfilment exist at all; the store offers the ones a website can take.
     const [view, categories, offerings, blueprint] = await Promise.all([this.suite.view(tenant.id), this.catalog.listCategories(tenant.id), this.catalog.listAllOfferings(tenant.id), this.orderService.blueprintFor(tenant.id)]);
@@ -202,6 +209,7 @@ export class StoreService {
       languages: LANGUAGES,
       theme: view.theme,
       indexable: listedInSearch(tenant.settings),
+      demo: demoSettings(tenant.settings).isDemo,
       headline: site.headline,
       about: site.about,
       heroImageUrl: editing ? site.heroImageUrl : site.heroImageUrl ?? view.theme.coverImageUrl,

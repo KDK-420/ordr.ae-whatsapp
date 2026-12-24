@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Icon } from "@/components/suite/icons";
 import { Logo } from "@/components/suite/shell";
 import { type PublicStore, type StoreItem, themeStyle } from "@/lib/suite";
+import { DemoBanner, DemoFooterLine } from "@/components/demo/notice";
 import { StoreProvider, useStore } from "./cart";
 
 /** Every page of the ordering site: the restaurant's colours, header, cart and footer around the content. */
@@ -16,9 +17,12 @@ export function StoreFrame({ store, base, children, plain = false, preview = fal
   return (
     <StoreProvider store={store} base={base} preview={preview}>
       <div style={themeStyle(theme)} className="store-modern flex min-h-dvh flex-col bg-sb text-st">
+        {/* Above the header, so it is the first thing read, on every page of the store. */}
+        {store.demo ? <DemoBanner language={store.language} /> : null}
         <Header />
         <div className="flex-1">{children}</div>
         {plain ? null : <Footer />}
+        {store.demo ? <DemoFooterLine language={store.language} /> : null}
         <CartDrawer />
         {/* Checkout and order tracking carry their own summary; a floating cart there would sit on top of "Place order". */}
         {plain ? null : <CartBar />}

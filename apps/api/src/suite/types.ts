@@ -320,3 +320,40 @@ export function tenantModules(settings: Record<string, unknown>): SuiteModule[] 
 export function listedInSearch(settings: Record<string, unknown>): boolean {
   return settings.listInSearch === true;
 }
+
+/**
+ * A demo shop: one we built ourselves to show a business owner what their shop could look like.
+ * It is never their real site, so it says so on every page a visitor can reach, and it can be
+ * taken down in one move when the conversation ends.
+ *
+ * Retiring is not deleting: the shop stops being served everywhere, and flipping `retired` back
+ * brings it and all its work straight back. Deleting a tenant's data for good is a separate,
+ * slower job.
+ */
+export interface DemoSettings {
+  /** A demo, so every public page carries the notice saying so. */
+  isDemo: boolean;
+  /** Retired: nothing public is served for this tenant at all. */
+  retired: boolean;
+}
+
+/**
+ * The tenant's demo state. A shop with nothing saved is an ordinary shop, not a demo and not
+ * retired, so no existing tenant changes behaviour by this flag existing.
+ */
+export function demoSettings(settings: Record<string, unknown>): DemoSettings {
+  const raw = settings.demo;
+  if (!raw || typeof raw !== "object") return { isDemo: false, retired: false };
+  const s = raw as Record<string, unknown>;
+  return { isDemo: s.isDemo === true, retired: s.retired === true };
+}
+
+/**
+ * Whether anything public may be served for this tenant. A retired demo serves nothing: no shop,
+ * no storefront, no one-page site and no web chat. Checked at every public entry point, because
+ * the four of them have no gate in common — a grocery shop and the web chat have no other gate
+ * at all, so leaving one out would quietly keep a retired demo on the web.
+ */
+export function servesPublicPages(settings: Record<string, unknown>): boolean {
+  return !demoSettings(settings).retired;
+}

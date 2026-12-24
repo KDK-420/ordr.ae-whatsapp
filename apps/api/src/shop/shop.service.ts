@@ -7,7 +7,7 @@ import { OrderService } from "../orders/order.service";
 import type { CartRecord, CatalogRepository, ConversationRepository, OrderRepository, TenantRepository, WebSessionRecord, WebSessionRepository } from "../ports";
 import { toTracked, type TrackedOrder } from "../suite/store.service";
 import { phoneDigits } from "../suite/suite-order.service";
-import { listedInSearch, tenantTheme } from "../suite/types";
+import { demoSettings, listedInSearch, servesPublicPages, tenantTheme } from "../suite/types";
 import { businessProfile, type BusinessProfile } from "../tenant-profile";
 import { TOKENS } from "../tokens";
 import { hashToken, WebChatService } from "../webchat/webchat.service";
@@ -32,6 +32,8 @@ export interface PublicShop {
   currency: string;
   /** False for demo and unfinished shops: pages carry "noindex". */
   indexable: boolean;
+  /** True for a shop we built to show an owner what theirs could be: the page says so. */
+  demo: boolean;
   theme: { primary: string; logoUrl?: string; tagline?: string };
   /** The shop's WhatsApp number in digits, for "Continue on WhatsApp". */
   whatsapp?: string;
@@ -116,6 +118,9 @@ export class ShopService {
   async shopTenant(slug: string): Promise<Tenant> {
     const tenant = SUBDOMAIN.test(slug) ? await this.tenants.findBySlug(slug) : null;
     if (!tenant || tenant.blueprintId !== "grocery") throw new NotFoundException("no such shop");
+    // A grocery shop has no other gate: it is public from the moment the tenant exists. So this
+    // is the only thing standing between a retired demo and the open web.
+    if (!servesPublicPages(tenant.settings)) throw new NotFoundException("no such shop");
     return tenant;
   }
 
@@ -142,6 +147,7 @@ export class ShopService {
       languages: LANGUAGES,
       currency: settings.currency,
       indexable: listedInSearch(tenant.settings),
+      demo: demoSettings(tenant.settings).isDemo,
       theme: { primary: own ? theme.primary : DEFAULT_PRIMARY, logoUrl: theme.logoUrl, tagline: theme.tagline },
       // Demo numbers start with 000 and open nothing in WhatsApp.
       whatsapp: digits.length >= 8 && !digits.startsWith("000") ? digits : undefined,

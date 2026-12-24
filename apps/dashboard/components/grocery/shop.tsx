@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
+import { DemoBanner, DemoFooterLine } from "@/components/demo/notice";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { amount, type PublicShop, type ShopCategory, type ShopProduct } from "@/lib/shop";
 import { BasketDrawer, useWhatsAppLink } from "./basket";
@@ -14,7 +15,10 @@ import { ShopProvider, shopStyle, useShop } from "./state";
 export function ShopFrame({ shop, fonts, children }: { shop: PublicShop; fonts: string; children: ReactNode }) {
   return (
     <div style={shopStyle(shop)} dir={shop.language === "ar" ? "rtl" : "ltr"} lang={shop.language} className={`grocery ${fonts} flex min-h-dvh flex-col bg-[#F4F6F1] text-[#0F1F17]`}>
+      {/* First thing on the page, on every page of the shop. */}
+      {shop.demo ? <DemoBanner language={shop.language} /> : null}
       {children}
+      {shop.demo ? <DemoFooterLine language={shop.language} /> : null}
     </div>
   );
 }

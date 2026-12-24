@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { DemoBanner, DemoFooterLine } from "@/components/demo/notice";
 import { AvailabilitySection } from "./availability";
 
 export interface SiteItem {
@@ -25,6 +26,8 @@ export interface PublicSite {
   profile: { address?: string; mapsUrl?: string; phone?: string; hours?: string };
   facts: string[];
   whatsapp?: string;
+  /** True for a page KDK420 built to show an owner what theirs could be: the page says so. */
+  demo: boolean;
   categories: Array<{ id: string; name: string; items: SiteItem[] }>;
   properties: Array<{ id: string; name: string; description?: string; address?: string; mapsUrl?: string; phone?: string; checkInTime: string; checkOutTime: string; amenities: string[]; imageUrls: string[] }>;
 }
@@ -123,6 +126,8 @@ export function SitePage({ site }: { site: PublicSite }) {
 
   return (
     <div dir={ar ? "rtl" : "ltr"} lang={site.language} style={theme} className="min-h-screen bg-white text-slate-900">
+      {/* Above the sticky header, so it is read before anything else on the page. */}
+      {site.demo ? <DemoBanner language={site.language} /> : null}
       <header className="sticky top-0 z-20 border-b border-slate-100 bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
           <span className="truncate text-base font-semibold tracking-tight">{site.name}</span>
@@ -252,6 +257,7 @@ export function SitePage({ site }: { site: PublicSite }) {
             ordr.ae
           </a>
         </p>
+        {site.demo ? <DemoFooterLine language={site.language} /> : null}
       </footer>
 
       {/* Phones: the booking button stays within thumb reach while reading. */}

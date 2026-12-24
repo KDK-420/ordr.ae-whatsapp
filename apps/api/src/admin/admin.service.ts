@@ -15,7 +15,7 @@ import { temporaryPassword } from "../merchant/users.controller";
 import { MoneyService } from "../money/money.service";
 import { OrderService } from "../orders/order.service";
 import type { BlueprintRegistry, CatalogRepository, MessageTemplateRecord, ChannelInput, ConversationRepository, NumberPoolRepository, PooledNumber, PropertyRepository, ResourceRepository, TenantRepository, UserRecord, UserRepository } from "../ports";
-import { type InventoryRepository, SUITE_MODULES, type SuiteModule, type SuiteRepository, type SwatchId } from "../suite/types";
+import { type DemoSettings, demoSettings, type InventoryRepository, SUITE_MODULES, type SuiteModule, type SuiteRepository, type SwatchId } from "../suite/types";
 import { EventService } from "../staffing/event.service";
 import { StaffingService } from "../staffing/staffing.service";
 import type { StaffingRepository } from "../staffing/types";
@@ -73,6 +73,11 @@ export interface CreateTenantRequest {
   demoSet?: DemoSet;
   /** Academy and events demos: also load made-up customers with their class places or event requests, so the staff screens are not empty. */
   sampleBookings?: boolean;
+  /**
+   * A shop KDK420 built to show a business owner what theirs could look like. Marked from the
+   * moment it is created, so it is never public without the notice saying what it is.
+   */
+  isDemo?: boolean;
 }
 
 export interface CreateTenantResult {
@@ -147,10 +152,12 @@ export class AdminService {
 
     const slug = await this.uniqueSlug(req.name);
     let tenant = await this.tenants.create({ name: req.name.trim(), slug, blueprintId: req.blueprintId, defaultLanguage: req.defaultLanguage, timezone: req.timezone });
-    if (req.modules || req.swatch) {
+    if (req.modules || req.swatch || req.isDemo) {
       const settings: Record<string, unknown> = {};
       if (req.modules) settings.modules = SUITE_MODULES.filter((m) => req.modules!.includes(m));
       if (req.swatch) settings.theme = { swatch: req.swatch };
+      // Marked from the first moment it exists, so a demo is never public without its notice.
+      if (req.isDemo) settings.demo = { isDemo: true, retired: false } satisfies DemoSettings;
       tenant = (await this.tenants.updateSettings(tenant.id, settings)) ?? tenant;
     }
     const password = temporaryPassword();
@@ -241,6 +248,21 @@ export class AdminService {
    * exists, such as an events business that now also sells coffee. Refused when it already has
    * products, so nothing the business added is ever doubled up or overwritten.
    */
+  /**
+   * Marks a shop as a demo, retires it or brings it back. Only the keys given change, so retiring
+   * a demo does not forget that it is one, and a demo can be marked without being retired.
+   */
+  async setDemo(tenantId: string, change: { isDemo?: boolean; retired?: boolean }): Promise<DemoSettings> {
+    const tenant = await this.tenants.findById(tenantId);
+    if (!tenant) throw new AdminError("not_found", "merchant not found");
+    const now = demoSettings(tenant.settings);
+    const demo: DemoSettings = { isDemo: change.isDemo ?? now.isDemo, retired: change.retired ?? now.retired };
+    const saved = await this.tenants.updateSettings(tenantId, { demo });
+    if (!saved) throw new AdminError("not_found", "merchant not found");
+    this.logger.log(`tenant ${tenantId} demo: ${demo.isDemo ? "yes" : "no"}, ${demo.retired ? "retired" : "serving"}`);
+    return demo;
+  }
+
   async addShop(tenantId: string, modules?: SuiteModule[]): Promise<Tenant> {
     const tenant = await this.tenants.findById(tenantId);
     if (!tenant) throw new AdminError("not_found", "merchant not found");
