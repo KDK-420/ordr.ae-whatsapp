@@ -87,7 +87,10 @@ export class CounterSaleService {
             tenantId: tenant.id,
             customerId: customer.id,
             kind: "order",
-            initialStatus: machineFor(blueprint, "order").initial,
+            // A sale at a counter is over the moment it is rung up: the customer is already
+            // walking out with the goods. It is never "placed", or a till would set off the
+            // new-order alert on the phone app and sit in the Orders list all day.
+            initialStatus: finishedStatus(machineFor(blueprint, "order")),
             // Nothing is delivered or prepared: the customer is at the counter with the goods.
             fulfillmentType: "pickup",
             source: "pos",
@@ -107,6 +110,7 @@ export class CounterSaleService {
             notes: sale.orderRef ? `Talabat ${sale.orderRef}` : undefined,
             publicToken: randomBytes(16).toString("base64url"),
             firedAt: now,
+            completedAt: now,
           },
           outbox,
         ),
@@ -148,6 +152,17 @@ export class CounterSaleService {
       orderRef: sale.orderRef,
     };
   }
+}
+
+/**
+ * The state a finished sale starts in. A counter sale has nothing left to do, so it begins in the
+ * machine's own completed state rather than its initial one. "completed" when the machine has it;
+ * otherwise the first terminal state that is not a cancellation; and if a machine names no such
+ * state, its initial one, because inventing a state the machine does not know would be worse.
+ */
+export function finishedStatus(machine: { initial: string; terminal: string[] }): string {
+  const done = machine.terminal.filter((s) => s !== "cancelled" && s !== "rejected" && s !== "void");
+  return done.includes("completed") ? "completed" : (done[0] ?? machine.initial);
 }
 
 /** One priced counter line as an order line. */

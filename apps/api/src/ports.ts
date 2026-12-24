@@ -532,6 +532,11 @@ export interface CreateOrderInput {
   clientRef?: string;
   publicToken?: string;
   firedAt?: Date;
+  /**
+   * For an order that is finished the moment it is created, such as a sale at a counter: the
+   * customer is already walking out with the goods, so there is nothing to accept or prepare.
+   */
+  completedAt?: Date;
 }
 
 /** Fields of an order the suite changes after it was created. Null clears a value. */
@@ -590,8 +595,12 @@ export interface OrderRepository {
   latestForCustomer(tenantId: string, customerId: string): Promise<Order | null>;
   updateStatus(tenantId: string, orderId: string, status: string, event: { type: string; payload?: unknown }, outbox?: OutboxFactory): Promise<Order>;
   listByStatus(tenantId: string, statuses: string[], limit?: number): Promise<Order[]>;
-  /** Newest first, optionally restricted to one customer or branch, to statuses, to orders updated after `since` or created after `createdSince`. */
-  listRecent(tenantId: string, opts?: { customerId?: string; branchId?: string; statuses?: string[]; kinds?: string[]; since?: Date; createdSince?: Date; limit?: number }): Promise<Order[]>;
+  /**
+   * Newest first, optionally restricted to one customer or branch, to statuses, to orders updated
+   * after `since`, or to orders created in [`createdSince`, `createdUntil`) — which is how a till
+   * or a phone app asks for one day's takings, whatever became of each order.
+   */
+  listRecent(tenantId: string, opts?: { customerId?: string; branchId?: string; statuses?: string[]; kinds?: string[]; since?: Date; createdSince?: Date; createdUntil?: Date; limit?: number }): Promise<Order[]>;
   /** Every order and booking placed in [from, to), oldest first, whatever became of it: the financial report reads these. */
   listCreated(tenantId: string, opts: { from: Date; to: Date; branchId?: string }): Promise<Order[]>;
   /** Changes order fields and line kitchen fields in one write; no status change, no event. */

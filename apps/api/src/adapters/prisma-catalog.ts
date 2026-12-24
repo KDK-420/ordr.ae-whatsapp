@@ -485,6 +485,7 @@ export class PrismaOrderRepository implements OrderRepository {
           clientRef: input.clientRef,
           publicToken: input.publicToken,
           firedAt: input.firedAt,
+          completedAt: input.completedAt,
           items: { create: orderItemsCreate(input.items) },
           events: { create: { tenantId: input.tenantId, type: "order.placed", payload: {} } },
         },
@@ -685,13 +686,15 @@ export class PrismaOrderRepository implements OrderRepository {
     return rows.map(toOrder);
   }
 
-  async listRecent(tenantId: string, opts: { customerId?: string; branchId?: string; statuses?: string[]; kinds?: string[]; since?: Date; createdSince?: Date; limit?: number } = {}): Promise<Order[]> {
+  async listRecent(tenantId: string, opts: { customerId?: string; branchId?: string; statuses?: string[]; kinds?: string[]; since?: Date; createdSince?: Date; createdUntil?: Date; limit?: number } = {}): Promise<Order[]> {
     const rows = await this.prisma.order.findMany({
       where: {
         tenantId,
         ...(opts.customerId ? { customerId: opts.customerId } : {}),
         ...(opts.branchId ? { branchId: opts.branchId } : {}),
-        ...(opts.createdSince ? { createdAt: { gte: opts.createdSince } } : {}),
+        ...(opts.createdSince || opts.createdUntil
+          ? { createdAt: { ...(opts.createdSince ? { gte: opts.createdSince } : {}), ...(opts.createdUntil ? { lt: opts.createdUntil } : {}) } }
+          : {}),
         ...(opts.statuses ? { status: { in: opts.statuses } } : {}),
         ...(opts.kinds ? { kind: { in: opts.kinds } } : {}),
         ...(opts.since ? { updatedAt: { gte: opts.since } } : {}),

@@ -179,6 +179,24 @@ describe("taking a sale", () => {
     expect([sale.subtotal, sale.discount, sale.total]).toEqual([25, 0, 25]);
   });
 
+  // The discount is dropped INSIDE the rescaling and nowhere else, so a Talabat sale that is not
+  // rescaled keeps it, and one that would have been rescaled is still refused for it first.
+  it("keeps a Talabat discount when there is no Talabat total to rescale to", () => {
+    const sale = accepted(body({ method: "talabat", paid: 0, orderRef: "T-9", discount: { type: "amount", value: 5 } }), owner);
+    expect([sale.subtotal, sale.discount, sale.total]).toEqual([20, 5, 15]);
+  });
+
+  it("keeps a Talabat discount when Talabat's total is the basket's own", () => {
+    const sale = accepted(body({ method: "talabat", paid: 0, orderRef: "T-9", talabatTotal: 20, discount: { type: "amount", value: 5 } }), owner);
+    expect([sale.subtotal, sale.discount, sale.total]).toEqual([20, 5, 15]);
+  });
+
+  it("still refuses a staff discount over the ceiling on a Talabat sale a rescale would have dropped", () => {
+    expect(refusal(body({ method: "talabat", paid: 0, orderRef: "T-9", talabatTotal: 25, discount: { type: "percent", value: 20 } }))).toBe(
+      "Staff can give up to 10% discount. Ask the owner.",
+    );
+  });
+
   it("leaves the basket alone when Talabat's total is the basket's own", () => {
     const sale = accepted(body({ method: "talabat", paid: 0, orderRef: "T-9", talabatTotal: 20 }));
     expect(sale.rows[0]?.price).toBe(20);

@@ -1,6 +1,6 @@
 import { Inject, Injectable, Optional } from "@nestjs/common";
 import { machineFor } from "@ordr/flow-schema";
-import { type Customer, isTerminal, type Order, type Resource, type StateMachine } from "@ordr/domain";
+import { type Customer, isTerminal, localDateKey, type Order, type Resource, type StateMachine, zonedToUtc } from "@ordr/domain";
 import { OrderService } from "../orders/order.service";
 import type { BlueprintRegistry, ConversationRepository, OrderRepository, PropertyRepository, ResourceRepository } from "../ports";
 import { localized } from "@ordr/domain";
@@ -36,6 +36,9 @@ export interface BookingListResult {
 /** How long finished orders stay on the board. */
 const DONE_WINDOW_MS = 24 * 60 * 60 * 1000;
 
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_MS = 24 * 60 * 60_000;
+
 @Injectable()
 export class MerchantOrdersService {
   constructor(
@@ -47,6 +50,21 @@ export class MerchantOrdersService {
     @Inject(OrderService) private readonly orderService: OrderService,
     @Optional() @Inject(EventService) private readonly events?: EventService,
   ) {}
+
+  /**
+   * The instants a dated request means, read in the shop's own timezone: `day` for one local day,
+   * or `from` and `to` for a range of them, `to` being the last day asked for and included. Returns
+   * null when nothing dated was asked for, so the caller falls back to the ordinary scopes.
+   */
+  async dayRange(tenantId: string, q: { day?: string; from?: string; to?: string }): Promise<{ from: Date; to: Date } | null> {
+    const first = DATE_ONLY.test(q.day ?? "") ? q.day! : DATE_ONLY.test(q.from ?? "") ? q.from! : null;
+    if (!first) return null;
+    const { tenant } = await this.orderService.settingsFor(tenantId);
+    const tz = tenant.timezone || "Asia/Dubai";
+    const last = q.day ? first : DATE_ONLY.test(q.to ?? "") ? q.to! : localDateKey(new Date(), tz);
+    if (last < first) return null;
+    return { from: zonedToUtc(first, "00:00", tz), to: new Date(zonedToUtc(last, "00:00", tz).getTime() + DAY_MS) };
+  }
 
   /** Every booking scheduled in [from, to), any status, plus the resources to lay them out by. */
   async bookings(tenantId: string, from: Date, to: Date): Promise<BookingListResult> {
@@ -62,13 +80,17 @@ export class MerchantOrdersService {
    * events (`events`) and its shop orders (`shop`), each with its own status flow. Anyone else
    * has one flow and one list.
    */
-  async list(tenantId: string, scope: OrderScope = "board", limit = 100, which?: "events" | "shop"): Promise<OrderListResult> {
+  async list(tenantId: string, scope: OrderScope = "board", limit = 100, which?: "events" | "shop", day?: { from: Date; to: Date }): Promise<OrderListResult> {
     const blueprint = await this.blueprintOf(tenantId);
     const kinds = which === "shop" ? ["order"] : which === "events" ? ["booking", "appointment", "stay"] : undefined;
     const states = which === "shop" ? machineFor(blueprint, "order") : blueprint.orderStates;
     const active = states.states.filter((s) => !isTerminal(states, s));
     let rows: Order[];
-    if (scope === "all") {
+    // A dated range answers "what did we take that day", whatever became of each order, so it
+    // ignores the board's open-and-recently-done split and the scope with it.
+    if (day) {
+      rows = await this.orders.listRecent(tenantId, { kinds, limit, createdSince: day.from, createdUntil: day.to });
+    } else if (scope === "all") {
       rows = await this.orders.listRecent(tenantId, { kinds, limit });
     } else if (scope === "active") {
       rows = await this.orders.listRecent(tenantId, { statuses: active, kinds, limit });

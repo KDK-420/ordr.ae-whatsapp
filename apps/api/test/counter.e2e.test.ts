@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { InMemoryCatalogRepository } from "../src/adapters/memory-catalog";
 import { InMemoryCounterRepository } from "../src/adapters/memory-counter";
 import { AppModule } from "../src/app.module";
+import { MerchantOrdersService } from "../src/merchant/merchant-orders.service";
 import { hashPassword } from "../src/auth/password";
 import { loadConfig } from "../src/config";
 import type { CounterStaffRecord, OrderRepository, TenantRepository, UserRepository } from "../src/ports";
@@ -484,6 +485,10 @@ describe("the shop counter", () => {
       const order = recent.find((o) => o.number === 1);
       expect(order, "the sale must exist as an order").toBeTruthy();
       expect(order!.source).toBe("pos");
+      // Never "placed": a till must not set off the phone app's new-order alert, nor sit in its
+      // Orders list. The sale was over before the order existed.
+      expect(order!.status).toBe("completed");
+      expect(order!.completedAt).toBeTruthy();
       expect(order!.paymentStatus).toBe("paid");
       expect(order!.paymentMethod).toBe("cash");
       expect(order!.totalMinor).toBe(400);
@@ -507,6 +512,25 @@ describe("the shop counter", () => {
       const order = (await orders.listRecent(TENANT, { limit: 5 })).find((o) => o.number === 1);
       expect(order!.paymentStatus).toBe("unpaid");
       expect(order!.paymentMethod).toBe("talabat");
+    });
+
+    it("comes back in the day's list, which is how the phone app reaches older sales", async () => {
+      const session = await signIn({ staff: 1, pin: PIN_ONE });
+      await sell(session, { lines: [{ id: "o_carrot", qty: 2 }], method: "cash", paid: 10, customer: "" }).expect(200);
+
+      // The shop's own day, not the server's: a sale at 1 a.m. in Dubai belongs to that date.
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai" }).format(new Date());
+      const merchant = app.get<MerchantOrdersService>(MerchantOrdersService);
+      const range = await merchant.dayRange(TENANT, { day: today });
+      expect(range, "a YYYY-MM-DD day must resolve to a range").toBeTruthy();
+
+      const listed = await merchant.list(TENANT, "all", 500, undefined, range!);
+      expect(listed.orders.map((o) => o.number)).toContain(1);
+
+      // A day the shop was shut has none of it.
+      const other = await merchant.dayRange(TENANT, { day: "2020-01-01" });
+      const empty = await merchant.list(TENANT, "all", 500, undefined, other!);
+      expect(empty.orders).toEqual([]);
     });
 
     it("titles the invoice Invoice, not Tax Invoice, for a tenant that charges no VAT", async () => {

@@ -242,11 +242,11 @@ export class InMemoryOrderRepository implements OrderRepository {
     const number = (this.sequences.get(input.tenantId) ?? 0) + 1;
     this.sequences.set(input.tenantId, number);
     const now = new Date().toISOString();
-    const { initialStatus, scheduledAt, checkOutAt, firedAt, ...rest } = input;
+    const { initialStatus, scheduledAt, checkOutAt, firedAt, completedAt, ...rest } = input;
     const id = `ord_${input.tenantId}_${number}`;
     // Lines get ids here as they do in Postgres, so the kitchen can address one line.
     const items = rest.items.map((item, index) => ({ ...item, id: item.id ?? `${id}_i${index + 1}` }));
-    const order: Order = { id, number, status: initialStatus, ...rest, items, scheduledAt: scheduledAt?.toISOString(), checkOutAt: checkOutAt?.toISOString(), firedAt: firedAt?.toISOString(), createdAt: now, updatedAt: now };
+    const order: Order = { id, number, status: initialStatus, ...rest, items, scheduledAt: scheduledAt?.toISOString(), checkOutAt: checkOutAt?.toISOString(), firedAt: firedAt?.toISOString(), completedAt: completedAt?.toISOString(), createdAt: now, updatedAt: now };
     this.orders.push(order);
     this.history.push({ orderId: order.id, type: "order.placed" });
     if (outbox) this.outbox.push(outbox(structuredClone(order)));
@@ -378,12 +378,13 @@ export class InMemoryOrderRepository implements OrderRepository {
       .map((x) => structuredClone(x));
   }
 
-  async listRecent(tenantId: string, opts: { customerId?: string; branchId?: string; statuses?: string[]; kinds?: string[]; since?: Date; createdSince?: Date; limit?: number } = {}): Promise<Order[]> {
+  async listRecent(tenantId: string, opts: { customerId?: string; branchId?: string; statuses?: string[]; kinds?: string[]; since?: Date; createdSince?: Date; createdUntil?: Date; limit?: number } = {}): Promise<Order[]> {
     const limit = opts.limit ?? 100;
     return this.orders
       .filter((x) => x.tenantId === tenantId)
       .filter((x) => !opts.branchId || x.branchId === opts.branchId)
       .filter((x) => !opts.createdSince || new Date(x.createdAt) >= opts.createdSince)
+      .filter((x) => !opts.createdUntil || new Date(x.createdAt) < opts.createdUntil)
       .filter((x) => !opts.customerId || x.customerId === opts.customerId)
       .filter((x) => !opts.statuses || opts.statuses.includes(x.status))
       .filter((x) => !opts.kinds || opts.kinds.includes(x.kind))
