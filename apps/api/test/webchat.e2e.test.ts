@@ -87,6 +87,42 @@ describe("web chat", () => {
     expect(agent.calls[1]!.history.map((h) => h.text)).toEqual(["hi", "Hi! How can I help?", "haircut tomorrow"]);
   });
 
+  it("keeps answering the visitor after their conversation is closed from the inbox", async () => {
+    const start = await http().post("/v1/chat/sessions").send({ slug: "seed" }).expect(201);
+    const { sessionId, token } = start.body as { sessionId: string; token: string };
+    const chat = (text: string) => http().post(`/v1/chat/sessions/${sessionId}/messages`).set("authorization", `Bearer ${token}`).send({ text }).expect(200);
+
+    const first = await chat("hi");
+    const firstConversation = first.body.conversationId as string;
+    expect(first.body.messages).toHaveLength(2);
+
+    // Someone finishes with the visitor in the inbox. The next message opens a new conversation,
+    // and the visitor must see it: before this was fixed the page froze on the closed thread while
+    // the replies went somewhere they could not be read.
+    await conversations.setConversationStatus(firstConversation, "closed");
+
+    agent.next = { text: "Welcome back.", handoff: false, trace: { model: "test", tools: [], memoryIds: [], inputTokens: 1, outputTokens: 1, durationMs: 1 } };
+    const again = await chat("are you there?");
+    expect(again.body.conversationId).not.toBe(firstConversation);
+    expect(again.body.messages.map((m: { role: string; text: string }) => `${m.role}:${m.text}`)).toEqual(["customer:are you there?", "assistant:Welcome back."]);
+
+    // Reading the thread again shows the same live conversation, not the closed one.
+    const thread = await http().get(`/v1/chat/sessions/${sessionId}`).set("authorization", `Bearer ${token}`).expect(200);
+    expect(thread.body.conversationId).toBe(again.body.conversationId);
+    expect(thread.body.messages).toHaveLength(2);
+  });
+
+  it("still shows the history when every conversation of the visitor is closed", async () => {
+    const start = await http().post("/v1/chat/sessions").send({ slug: "seed" }).expect(201);
+    const { sessionId, token } = start.body as { sessionId: string; token: string };
+    await http().post(`/v1/chat/sessions/${sessionId}/messages`).set("authorization", `Bearer ${token}`).send({ text: "hi" }).expect(200);
+    await conversations.setConversationStatus(start.body.conversationId as string, "closed");
+
+    const thread = await http().get(`/v1/chat/sessions/${sessionId}`).set("authorization", `Bearer ${token}`).expect(200);
+    expect(thread.body.conversationId).toBe(start.body.conversationId);
+    expect(thread.body.messages).toHaveLength(2);
+  });
+
   it("rejects missing, wrong and cross-session tokens, and unknown businesses", async () => {
     await http().post("/v1/chat/sessions").send({ slug: "nope" }).expect(404);
     const a = (await http().post("/v1/chat/sessions").send({ slug: "seed" }).expect(201)).body as { sessionId: string; token: string };

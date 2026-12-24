@@ -242,6 +242,15 @@ export class InMemoryConversationRepository implements ConversationRepository {
     return created;
   }
 
+  async findOpenConversation(tenantId: string, customerId: string): Promise<ConversationRecord | null> {
+    let newest: (ConversationRecord & { updatedAt?: Date }) | null = null;
+    for (const c of this.conversations.values()) {
+      if (c.tenantId !== tenantId || c.customerId !== customerId || c.status === "closed") continue;
+      newest = c;
+    }
+    return newest;
+  }
+
   async setConversationStatus(conversationId: string, status: ConversationStatus): Promise<void> {
     const c = this.conversations.get(conversationId);
     if (c) {
