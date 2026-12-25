@@ -5,7 +5,7 @@ import type { AppConfig } from "../config";
 import type { ConversationRepository, EventBus, OrderRepository, TenantContext, TenantRepository } from "../ports";
 import { NEW_CHAT_ALERT_PURPOSE, NEW_ORDER_ALERT_PURPOSE, TemplateService } from "../templates/template.service";
 import { TOKENS } from "../tokens";
-import { clipPreview, customerLabel, handoffNumbers } from "./handoff-notifier";
+import { alertPlace, clipPreview, customerLabel, handoffNumbers } from "./handoff-notifier";
 
 /** Meta allows free-form messages only within 24 hours of the recipient's last message. */
 const SERVICE_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -60,6 +60,7 @@ const WORDS: Record<Lang, Record<string, string>> = {
     newChat: "New WhatsApp chat",
     wrote: "wrote",
     openChat: "Open the chat",
+    openIn: "Open",
   },
   ar: {
     newOrder: "طلب جديد",
@@ -79,6 +80,7 @@ const WORDS: Record<Lang, Record<string, string>> = {
     newChat: "محادثة واتساب جديدة",
     wrote: "كتب",
     openChat: "افتح المحادثة",
+    openIn: "افتح",
   },
 };
 
@@ -100,7 +102,7 @@ function mapLink(order: Order): string | null {
 }
 
 /** The free text a staff member reads inside the 24 hour window: everything needed to pack and send the order. */
-export function orderAlertText(order: Order, who: string, url: string, lang: Lang): string {
+export function orderAlertText(order: Order, who: string, url: string, lang: Lang, place: string | null = null): string {
   const w = WORDS[lang];
   const via = order.source === "web" ? w.viaWeb : w.viaWhatsapp;
   const lines = order.items.map((i) => `• ${i.quantity} × ${i.title}${i.variantTitle ? ` (${i.variantTitle})` : ""} = ${formatMoney(i.lineTotalMinor, order.currency)}`);
@@ -115,7 +117,7 @@ export function orderAlertText(order: Order, who: string, url: string, lang: Lan
     `${w.total}: ${formatMoney(order.totalMinor, order.currency)} · ${paymentWords(order, w)}`,
     ...where,
     order.notes?.trim() ? `${w.notes}: ${order.notes.trim()}` : null,
-    `${w.open}: ${url}`,
+    place ? `${w.openIn} ${place}` : `${w.open}: ${url}`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -172,8 +174,9 @@ export class StaffAlertNotifier implements OnModuleInit {
     if (numbers.includes(payload.waId)) return;
     const lang: Lang = ctx.tenant.defaultLanguage === "ar" ? "ar" : "en";
     const w = WORDS[lang];
-    const values = { customer: customerLabel(payload.customerName, payload.waId), preview: clipPreview(payload.preview), url: `${this.base()}/inbox` };
-    const body = `💬 ${w.newChat}: ${values.customer} ${w.wrote}: "${values.preview}"\n${w.openChat}: ${values.url}`;
+    const place = alertPlace(ctx.tenant.settings, "chats");
+    const values = { customer: customerLabel(payload.customerName, payload.waId), preview: clipPreview(payload.preview), url: place ?? `${this.base()}/inbox` };
+    const body = `💬 ${w.newChat}: ${values.customer} ${w.wrote}: "${values.preview}"\n${place ? `${w.openIn} ${place}` : `${w.openChat}: ${values.url}`}`;
     await this.alert(ctx, numbers, `chat ${payload.conversationId}`, body, NEW_CHAT_ALERT_PURPOSE, values, lang);
   }
 
@@ -189,9 +192,10 @@ export class StaffAlertNotifier implements OnModuleInit {
     const phone = order.contactPhone?.replace(/\D/g, "") || customer?.waId || "";
     const who = phone ? customerLabel(order.contactName ?? customer?.name, phone) : (order.contactName ?? customer?.name ?? "-");
     const lang: Lang = ctx.tenant.defaultLanguage === "ar" ? "ar" : "en";
+    const place = alertPlace(ctx.tenant.settings, "orders");
     const url = `${this.base()}/orders`;
-    const values = { number: order.number, customer: oneLine(who), items: oneLine(itemsLine(order)), total: formatMoney(order.totalMinor, order.currency), fulfilment: oneLine(fulfilmentLine(order, lang)), url };
-    await this.alert(ctx, handoffNumbers(ctx.tenant.settings), `order #${order.number}`, orderAlertText(order, who, url, lang), NEW_ORDER_ALERT_PURPOSE, values, lang);
+    const values = { number: order.number, customer: oneLine(who), items: oneLine(itemsLine(order)), total: formatMoney(order.totalMinor, order.currency), fulfilment: oneLine(fulfilmentLine(order, lang)), url: place ?? url };
+    await this.alert(ctx, handoffNumbers(ctx.tenant.settings), `order #${order.number}`, orderAlertText(order, who, url, lang, place), NEW_ORDER_ALERT_PURPOSE, values, lang);
   }
 
   private async alert(ctx: TenantContext, numbers: string[], what: string, body: string, purpose: string, values: Record<string, string | number>, lang: Lang): Promise<void> {

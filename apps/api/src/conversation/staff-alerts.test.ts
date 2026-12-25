@@ -167,4 +167,20 @@ describe("staff alerts", () => {
     await h.chatStarted(STAFF_COLD);
     expect(h.sender.sent).toHaveLength(0);
   });
+  it("names the shop's own app instead of dashboard links when the shop set one", async () => {
+    const h = await setup();
+    h.seed.tenant.defaultLanguage = "ar";
+    h.seed.tenant.settings.alertOpenIn = { chats: "تطبيق 420 للخضار والفواكه ← واتساب", orders: "تطبيق 420 للخضار والفواكه ← الطلبات" };
+    h.templateApi.statusForNew = "APPROVED";
+    await h.templates.submitDefaults(h.seed.tenant.id, ["en", "ar"]);
+    await h.place();
+    await h.chatStarted();
+    const [order, orderCold, chat, chatCold] = h.sender.sent;
+    expect(bodyOf(order!).split("\n").at(-1)).toBe("افتح تطبيق 420 للخضار والفواكه ← الطلبات");
+    expect(bodyOf(order!)).not.toContain("app.ordr.ae");
+    expect(orderCold?.message).toMatchObject({ template: { name: "ordr_new_order_alert", language: { code: "ar" } } });
+    expect(JSON.stringify(orderCold?.message)).not.toContain("app.ordr.ae");
+    expect(bodyOf(chat!).split("\n").at(-1)).toBe("افتح تطبيق 420 للخضار والفواكه ← واتساب");
+    expect(JSON.stringify(chatCold?.message)).toContain("تطبيق 420 للخضار والفواكه ← واتساب");
+  });
 });

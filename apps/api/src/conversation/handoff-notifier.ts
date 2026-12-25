@@ -32,6 +32,14 @@ export function customerLabel(name: string | undefined, waId: string): string {
   return who ? `${who} (+${waId})` : `+${waId}`;
 }
 
+/** Where a shop's team works, when it is not this dashboard: "the 420 Vegetables app → WhatsApp". */
+export const MAX_ALERT_PLACE = 80;
+export function alertPlace(settings: Record<string, unknown>, kind: "chats" | "orders"): string | null {
+  const raw = settings.alertOpenIn && typeof settings.alertOpenIn === "object" ? (settings.alertOpenIn as Record<string, unknown>)[kind] : undefined;
+  const place = typeof raw === "string" ? raw.replace(/\s+/g, " ").trim().slice(0, MAX_ALERT_PLACE) : "";
+  return place || null;
+}
+
 export function clipPreview(preview: string): string {
   const one = preview.replace(/\s+/g, " ").trim();
   return one.length > PREVIEW_MAX ? `${one.slice(0, PREVIEW_MAX - 1)}…` : one;
@@ -75,9 +83,11 @@ export class HandoffNotifier implements OnModuleInit {
       return;
     }
 
-    const values = { customer: customerLabel(payload.customerName, payload.waId), preview: clipPreview(payload.preview), url: `${this.config.PUBLIC_BASE_URL.replace(/\/$/, "")}/inbox` };
+    // A shop whose team works in its own app names that app instead of a dashboard link.
+    const place = alertPlace(ctx.tenant.settings, "chats");
+    const values = { customer: customerLabel(payload.customerName, payload.waId), preview: clipPreview(payload.preview), url: place ?? `${this.config.PUBLIC_BASE_URL.replace(/\/$/, "")}/inbox` };
     const reason = payload.reason?.trim();
-    const body = [`${values.customer} needs a person: "${values.preview}".`, reason ? `Reason: ${reason}` : null, `Reply in the inbox: ${values.url}`].filter(Boolean).join("\n");
+    const body = [`${values.customer} needs a person: "${values.preview}".`, reason ? `Reason: ${reason}` : null, place ? `Open ${place} to reply.` : `Reply in the inbox: ${values.url}`].filter(Boolean).join("\n");
     const lastInbound = await this.lastInboundFrom(ctx, numbers);
 
     let failure: unknown;

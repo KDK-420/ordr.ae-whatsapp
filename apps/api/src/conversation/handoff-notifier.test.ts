@@ -96,4 +96,16 @@ describe("HandoffNotifier", () => {
     expect(handoffNumbers({ handoffNumbers: ["+971 50 111 1111", "971501111111", 42, "12", "971502222222", "1", "2", "3", "4", "5", "6"] })).toEqual(["971501111111", "971502222222"]);
     expect(handoffNumbers({})).toEqual([]);
   });
+  it("names the shop's own app instead of the dashboard link when the shop set one, in the text and the template", async () => {
+    const h = await setup();
+    h.seed.tenant.settings.alertOpenIn = { chats: "the 420 Vegetables app → WhatsApp", orders: "" };
+    h.templateApi.statusForNew = "APPROVED";
+    await h.templates.submitDefaults(h.seed.tenant.id, ["en", "ar"]);
+    await h.handedOver();
+    const [warm, cold] = h.sender.sent;
+    const body = warm?.message.type === "text" ? warm.message.text.body : "";
+    expect(body.split("\n").at(-1)).toBe("Open the 420 Vegetables app → WhatsApp to reply.");
+    expect(body).not.toContain("https://");
+    expect(cold?.message).toMatchObject({ template: { name: "ordr_handoff_alert", components: [{ parameters: [{}, {}, { text: "the 420 Vegetables app → WhatsApp" }] }] } });
+  });
 });
