@@ -85,8 +85,9 @@ export const DEFAULT_TEMPLATES: Array<{ purpose: string; name: string; category:
     category: "UTILITY",
     parameters: ["number", "customer", "items", "total", "fulfilment", "url"],
     bodies: {
-      en: "New order #{{1}} from {{2}}: {{3}}. Total {{4}}. {{5}}. Open {{6}} to see the order.",
-      ar: "طلب جديد رقم {{1}} من {{2}}: {{3}}. الإجمالي {{4}}. {{5}}. افتح {{6}} لعرض الطلب.",
+      // Meta refuses a body with too few words for its six values ("Params Words Ratio Exceeds Limit"), so it is written out in full.
+      en: "A new order has just come in for the shop. Order number {{1}} was placed by {{2}} with these items: {{3}}. The order total is {{4}}. How it reaches the customer and how it is paid: {{5}}. Please open {{6}} to see the full order and get it ready.",
+      ar: "وصل طلب جديد إلى المحل الآن. تم تقديم الطلب رقم {{1}} من العميل {{2}} ويحتوي على المنتجات التالية: {{3}}. إجمالي قيمة الطلب هو {{4}}. طريقة الاستلام أو التوصيل وطريقة الدفع: {{5}}. يرجى فتح {{6}} لعرض تفاصيل الطلب كاملة والبدء في تجهيزه.",
     } as Record<string, string>,
     examples: ["42", "Sara (+971500000000)", "2 × Banana 1 kg, 1 × Mango box", "AED 104.00", "Delivery to Villa 12, Al Shahama, cash on delivery", "https://app.ordr.ae/orders"],
   },
