@@ -189,6 +189,27 @@ describe("ConversationService", () => {
     expect(conv.status).toBe("bot");
   });
 
+  it("tells the team once when a customer opens a chat, again only after a day's silence, and never when it is off", async () => {
+    const STAFF = "971509999999";
+    const staffMsgs = () => h.sender.to(STAFF).map(bodyOf).filter((b) => b.includes("New WhatsApp chat"));
+    // The team member has written to the shop, so the alert can be a plain text.
+    await send(fixtures.textMessageWebhook("hello", { ...h.base, from: STAFF, profileName: "Staff" }));
+    // Off by default: a customer writes and nobody is told.
+    await send(fixtures.textMessageWebhook("hi", { ...h.base, from: "971500000002", profileName: "Omar" }));
+    expect(staffMsgs()).toHaveLength(0);
+    await h.tenants.updateSettings("tenant_seed", { handoffNumbers: [STAFF], staffAlerts: { newOrders: false, newChats: true } });
+    await send(fixtures.textMessageWebhook("do you deliver?", h.base));
+    expect(staffMsgs()).toEqual(['💬 New WhatsApp chat: Sara (+971500000001) wrote: "do you deliver?"\nOpen the chat: http://localhost:3001/inbox']);
+    // The same chat going on is not new.
+    await send(fixtures.textMessageWebhook("menu", h.base));
+    expect(staffMsgs()).toHaveLength(1);
+    // The team member writing again is never a new chat, even after a day.
+    await send(fixtures.textMessageWebhook("test", { ...h.base, from: STAFF, profileName: "Staff", timestamp: Math.floor(Date.now() / 1000) + 25 * 3600 }));
+    // A day and an hour later the customer comes back: a new chat.
+    await send(fixtures.textMessageWebhook("hello again", { ...h.base, timestamp: Math.floor(Date.now() / 1000) + 25 * 3600 }));
+    expect(staffMsgs()).toHaveLength(2);
+  });
+
   it("takes a quiet chat back from the team after the shop's minutes, and never before or without the setting", async () => {
     const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000);
     await send(fixtures.textMessageWebhook("hi", h.base));

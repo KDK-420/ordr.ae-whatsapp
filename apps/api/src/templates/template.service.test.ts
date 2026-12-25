@@ -28,15 +28,19 @@ describe("TemplateService", () => {
       "ordr_booking_reminder/ar:pending",
       "ordr_handoff_alert/en:pending",
       "ordr_handoff_alert/ar:pending",
+      "ordr_new_chat_alert/en:pending",
+      "ordr_new_chat_alert/ar:pending",
+      "ordr_new_order_alert/en:pending",
+      "ordr_new_order_alert/ar:pending",
       "ordr_daily_summary/en:pending",
       "ordr_daily_summary/ar:pending",
     ]);
-    expect(api.created.map((c) => c.wabaId)).toEqual([wabaId, wabaId, wabaId, wabaId, wabaId, wabaId, wabaId, wabaId]);
+    expect(api.created.map((c) => c.wabaId)).toEqual(Array(12).fill(wabaId));
     expect(api.created[0]!.definition.body).toContain("{{1}}");
 
     // Submitting again does not resubmit templates already under review.
     await service.submitDefaults(tenantId, ["en", "ar"]);
-    expect(api.created).toHaveLength(8);
+    expect(api.created).toHaveLength(12);
   });
 
   it("syncs review statuses from Meta and then serves approved templates with fallbacks", async () => {
@@ -84,7 +88,7 @@ describe("TemplateService", () => {
     const sent = await service.submitDefaults(tenantId, ["en"]);
     expect(api.created.filter((c) => c.definition.name === "ordr_order_status")).toHaveLength(1);
     expect(sent.find((t) => t.name === "ordr_order_status")).toMatchObject({ status: "approved", metaId: "fake_1" });
-    expect(api.created).toHaveLength(4);
+    expect(api.created).toHaveLength(6);
   });
 
   it("gives the team invitation Yes and No buttons, and a tap carries the answer", async () => {
@@ -152,7 +156,7 @@ describe("TemplateService", () => {
     await repo.setStatus(repo.rows[0]!.id, "approved", { rejectedReason: "NONE" });
     await service.ensure(tenantId);
     expect(repo.rows[0]).toMatchObject({ status: "approved", rejectedReason: undefined });
-    expect(api.created).toHaveLength(4);
+    expect(api.created).toHaveLength(6);
   });
 
   it("says so when the business has no WhatsApp number", async () => {

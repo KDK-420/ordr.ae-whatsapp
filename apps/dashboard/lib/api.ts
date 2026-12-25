@@ -348,9 +348,15 @@ export interface ConversationSettings {
   siteUrl: string;
   /** Staff WhatsApp numbers (digits only) alerted when the bot hands a thread over; at most 5. */
   handoffNumbers: string[];
+  /** Also alert those numbers about new orders and new chats. */
+  staffAlerts: StaffAlerts;
   /** The day's sales sent to the owner on WhatsApp: on or off, the local time "HH:MM", and up to 3 numbers. */
   dailySummary: DailySummarySettings;
   assistantAvailable: boolean;
+}
+export interface StaffAlerts {
+  newOrders: boolean;
+  newChats: boolean;
 }
 export interface DailySummarySettings {
   enabled: boolean;
@@ -358,7 +364,7 @@ export interface DailySummarySettings {
   numbers: string[];
 }
 export const getConversationSettings = () => call<ConversationSettings>("/merchant/settings");
-export const updateConversationSettings = (patch: { conversationStyle?: "guided" | "natural"; facts?: string[]; profile?: BusinessProfile; handoffNumbers?: string[]; site?: SiteSettings; dailySummary?: DailySummarySettings; branding?: Partial<BrandingSettings> & Pick<BrandingSettings, "mode"> }) =>
+export const updateConversationSettings = (patch: { conversationStyle?: "guided" | "natural"; facts?: string[]; profile?: BusinessProfile; handoffNumbers?: string[]; staffAlerts?: StaffAlerts; site?: SiteSettings; dailySummary?: DailySummarySettings; branding?: Partial<BrandingSettings> & Pick<BrandingSettings, "mode"> }) =>
   call<ConversationSettings>("/merchant/settings", { method: "PATCH", body: JSON.stringify(patch) });
 
 export interface PooledNumber {

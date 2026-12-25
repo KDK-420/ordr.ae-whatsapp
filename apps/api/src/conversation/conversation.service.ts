@@ -15,6 +15,7 @@ import { TOKENS } from "../tokens";
 import { InboundMediaService } from "./inbound-media.service";
 import { textOf } from "./inbound-text";
 import { previewOf } from "./preview";
+import { type ChatStartedPayload, startsChat, staffAlerts } from "./staff-alerts";
 
 /** A flow result plus why the agent handed over, when it said. */
 type TurnResult = RunResult & { handoffReason?: string };
@@ -130,6 +131,8 @@ export class ConversationService {
     const desk = this.salesInbound ? (this.sales?.scopeOf(tenant) ?? null) : null;
     // Media is fetched and transcribed before anything is stored, so the thread shows what arrived.
     const received = event.content.kind === "media" ? await this.media.receive(ctx, event.content, { attachImages: desk ? this.salesInbound!.readsImages : natural, language: customer.language ?? tenant.defaultLanguage }) : null;
+    // Read before this message is stored: whether it opens a chat the team asked to hear about.
+    const opensChat = !desk && channel.provider === "meta_cloud" && staffAlerts(tenant.settings).newChats && startsChat((await this.conversations.lastInboundAtByWaId(tenant.id, [event.from])).get(event.from), receivedAt);
     // Independent writes and the session read run together: one round trip instead of three before the bot can think.
     const [, , session] = await Promise.all([
       this.conversations.recordMessage({
@@ -144,6 +147,7 @@ export class ConversationService {
       this.conversations.touchInbound(conversation.id, receivedAt),
       this.sessions.get(tenant.id, event.from),
     ]);
+    if (opensChat) await this.publishChatStarted({ conversationId: conversation.id, customerName: customer.name, waId: event.from, channelId: channel.id, preview: previewOf(received?.payload ?? event.content) }, tenant.id);
 
     // A Sales Desk number is the team's own: the back office answers its members and nobody else. No customer flow runs on it.
     if (desk) {
@@ -350,6 +354,23 @@ export class ConversationService {
       await this.bus.publish(event);
     } catch (err) {
       this.logger.error(`conversation.handed_over for ${payload.conversationId} failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  /** Tells the outbox a customer opened a chat; the team's alert must never fail the customer's turn. */
+  private async publishChatStarted(payload: ChatStartedPayload, tenantId: string): Promise<void> {
+    const event: DomainEvent<"conversation.started", ChatStartedPayload> = {
+      id: randomUUID(),
+      type: "conversation.started",
+      tenantId,
+      occurredAt: new Date().toISOString(),
+      subject: { kind: "conversation", id: payload.conversationId },
+      payload,
+    };
+    try {
+      await this.bus.publish(event);
+    } catch (err) {
+      this.logger.error(`conversation.started for ${payload.conversationId} failed: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 

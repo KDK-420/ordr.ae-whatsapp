@@ -5,6 +5,7 @@ import { AssistantService } from "../ai/assistant.service";
 import { AuthGuard, CurrentUser } from "../auth/auth.guard";
 import type { AuthUser } from "../auth/auth.service";
 import { handoffNumbers, MAX_HANDOFF_NUMBERS } from "../conversation/handoff-notifier";
+import { staffAlerts } from "../conversation/staff-alerts";
 import { dailySummarySettings, MAX_SUMMARY_NUMBERS } from "../reports/daily-summary.service";
 import type { AppConfig } from "../config";
 import type { BlueprintRegistry, TenantRepository } from "../ports";
@@ -48,6 +49,8 @@ const PatchSchema = z.object({
     .optional(),
   /** Staff WhatsApp numbers (E.164 digits, "+" and spaces tolerated) alerted when the bot hands a thread over. An empty list clears them. */
   handoffNumbers: z.array(phoneInput("must be a phone number in international format")).max(MAX_HANDOFF_NUMBERS).optional(),
+  /** Also tell those numbers about every new order from the online shop or WhatsApp, and every new chat. */
+  staffAlerts: z.object({ newOrders: z.boolean(), newChats: z.boolean() }).optional(),
   /** The day's sales, sent to these WhatsApp numbers once a day at this local time. */
   dailySummary: z
     .object({
@@ -85,6 +88,7 @@ export class MerchantSettingsController {
     if (parsed.data.profile) patch.profile = businessProfile({ profile: parsed.data.profile });
     if (parsed.data.site) patch.site = siteSettings({ site: parsed.data.site });
     if (parsed.data.handoffNumbers) patch.handoffNumbers = handoffNumbers({ handoffNumbers: parsed.data.handoffNumbers });
+    if (parsed.data.staffAlerts) patch.staffAlerts = parsed.data.staffAlerts;
     if (parsed.data.branding) {
       const current = await this.tenants.findById(user.tenantId);
       if (!current) throw new NotFoundException("tenant not found");
@@ -116,6 +120,7 @@ export class MerchantSettingsController {
       site: siteSettings(tenant.settings),
       siteUrl: `https://${tenant.slug}.${this.config.SITE_BASE_DOMAIN}`,
       handoffNumbers: handoffNumbers(tenant.settings),
+      staffAlerts: staffAlerts(tenant.settings),
       branding: brandingSettings(tenant.settings),
       dailySummary: (({ enabled, time, numbers }) => ({ enabled, time, numbers }))(dailySummarySettings(tenant.settings)),
       /** Natural style needs the model; without the key it silently runs guided. */

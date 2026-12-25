@@ -76,6 +76,7 @@ import { hashPassword } from "./auth/password";
 import type { AppConfig } from "./config";
 import { ConversationService } from "./conversation/conversation.service";
 import { HandoffNotifier } from "./conversation/handoff-notifier";
+import { StaffAlertNotifier } from "./conversation/staff-alerts";
 import { InboundMediaService } from "./conversation/inbound-media.service";
 import { InboundQueue } from "./conversation/inbound-queue";
 import { OutboxRelay } from "./events/outbox-relay";
@@ -378,6 +379,7 @@ export class AppModule {
       BookingReminderNotifier,
       ClassNotifier,
       HandoffNotifier,
+      StaffAlertNotifier,
       HandoffPushNotifier,
       {
         provide: TOKENS.WebPushSender,

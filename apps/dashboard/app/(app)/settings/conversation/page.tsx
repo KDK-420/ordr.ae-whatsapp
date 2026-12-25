@@ -11,6 +11,7 @@ export default function ConversationSettingsPage() {
   const [facts, setFacts] = useState("");
   const [profile, setProfile] = useState<BusinessProfile>({});
   const [handoffNumbers, setHandoffNumbers] = useState("");
+  const [alerts, setAlerts] = useState({ newOrders: false, newChats: false });
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,6 +24,7 @@ export default function ConversationSettingsPage() {
       setFacts(s.facts.join("\n"));
       setProfile(s.profile ?? {});
       setHandoffNumbers((s.handoffNumbers ?? []).map((n) => `+${n}`).join("\n"));
+      setAlerts(s.staffAlerts ?? { newOrders: false, newChats: false });
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("Could not load settings"));
@@ -44,6 +46,7 @@ export default function ConversationSettingsPage() {
         facts: facts.split("\n").map((f) => f.trim()).filter(Boolean),
         profile: { address: profile.address ?? "", mapsUrl: profile.mapsUrl ?? "", phone: profile.phone ?? "", hours: profile.hours ?? "" },
         handoffNumbers: handoffNumbers.split("\n").map((n) => n.trim()).filter(Boolean),
+        staffAlerts: alerts,
       });
       setSettings(s);
       setSaved(true);
@@ -114,6 +117,19 @@ export default function ConversationSettingsPage() {
           <textarea value={handoffNumbers} onChange={(e) => setHandoffNumbers(e.target.value)} rows={3} placeholder={t("One number per line, e.g.\n+971 50 123 4567")} inputMode="tel" className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand" />
           <span className="mt-1 block text-xs font-normal text-slate-500">{t("Up to 5 staff numbers in international format. Each gets a WhatsApp message from your business number with the customer's last message and a link to the inbox, and again if the customer chases (at most every 10 minutes). The bot keeps answering everything else while the question waits; replying from the inbox resolves it. Outside the 24-hour window this uses the \"ordr_handoff_alert\" template, which must be approved under WhatsApp templates.")}</span>
         </label>
+
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">{t("Also alert these numbers about")}</legend>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" checked={alerts.newOrders} onChange={(e) => setAlerts({ ...alerts, newOrders: e.target.checked })} className="mt-0.5" />
+            <span>{t("Every new order from the online shop or WhatsApp")}</span>
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" checked={alerts.newChats} onChange={(e) => setAlerts({ ...alerts, newChats: e.target.checked })} className="mt-0.5" />
+            <span>{t("Every new WhatsApp chat (a customer's first message, or the first after a day)")}</span>
+          </label>
+          <span className="block text-xs text-slate-500">{t("Till sales are not sent. Outside the 24-hour window these use the \"ordr_new_order_alert\" and \"ordr_new_chat_alert\" templates, which must be approved under WhatsApp templates.")}</span>
+        </fieldset>
 
         {error ? <p className="text-sm text-red-600">{error}</p> : null}
         {saved ? <p className="text-sm text-green-700">{t("Saved. Applies to the next message.")}</p> : null}

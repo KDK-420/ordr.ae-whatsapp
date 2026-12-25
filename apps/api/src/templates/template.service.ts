@@ -7,6 +7,10 @@ import { TOKENS } from "../tokens";
 export const ORDER_STATUS_PURPOSE = "order_status";
 export const BOOKING_REMINDER_PURPOSE = "booking_reminder";
 export const HANDOFF_ALERT_PURPOSE = "handoff_alert";
+/** The team hears of a new WhatsApp chat: a first message, or the first in a day. */
+export const NEW_CHAT_ALERT_PURPOSE = "new_chat_alert";
+/** The team hears of a new order from the online shop or the WhatsApp assistant. */
+export const NEW_ORDER_ALERT_PURPOSE = "new_order_alert";
 /** A change to a class place the customer did not ask for: moved up from the waiting list, or the session was called off. */
 export const CLASS_UPDATE_PURPOSE = "class_update";
 
@@ -63,6 +67,28 @@ export const DEFAULT_TEMPLATES: Array<{ purpose: string; name: string; category:
       ar: "محادثة بانتظار الفريق. {{1}} يحتاج إلى شخص: \"{{2}}\". افتح {{3}} للرد.",
     } as Record<string, string>,
     examples: ["Sara (+971500000000)", "I want to speak to someone", "https://app.ordr.ae/inbox"],
+  },
+  {
+    purpose: NEW_CHAT_ALERT_PURPOSE,
+    name: "ordr_new_chat_alert",
+    category: "UTILITY",
+    parameters: ["customer", "preview", "url"],
+    bodies: {
+      en: "New WhatsApp chat. {{1}} wrote: \"{{2}}\". Open {{3}} to see the chat.",
+      ar: "محادثة واتساب جديدة. {{1}} كتب: \"{{2}}\". افتح {{3}} لعرض المحادثة.",
+    } as Record<string, string>,
+    examples: ["Sara (+971500000000)", "Do you have mangoes today?", "https://app.ordr.ae/inbox"],
+  },
+  {
+    purpose: NEW_ORDER_ALERT_PURPOSE,
+    name: "ordr_new_order_alert",
+    category: "UTILITY",
+    parameters: ["number", "customer", "items", "total", "fulfilment", "url"],
+    bodies: {
+      en: "New order #{{1}} from {{2}}: {{3}}. Total {{4}}. {{5}}. Open {{6}} to see the order.",
+      ar: "طلب جديد رقم {{1}} من {{2}}: {{3}}. الإجمالي {{4}}. {{5}}. افتح {{6}} لعرض الطلب.",
+    } as Record<string, string>,
+    examples: ["42", "Sara (+971500000000)", "2 × Banana 1 kg, 1 × Mango box", "AED 104.00", "Delivery to Villa 12, Al Shahama, cash on delivery", "https://app.ordr.ae/orders"],
   },
   {
     purpose: CLASS_UPDATE_PURPOSE,
