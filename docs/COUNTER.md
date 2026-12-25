@@ -18,7 +18,7 @@ recorded answers from the shop's own server are the authority
 | 2 | `boot`, `login`, `logout` | done |
 | 3 | `scan` and `sale`, with the printed invoice | done |
 | 4 | Talabat | the sale's own rescaling is in; the rest open |
-| 5 | `day` and cancel | open |
+| 5 | `day` and cancel | `day` done; cancel open |
 | 6 | Online orders, "Bill it", `invoice_pdf` | open |
 | 7 | The admin pages | open |
 | 8 | Parity sweep | open |
@@ -37,7 +37,10 @@ recorded answers from the shop's own server are the authority
 - `sale.ts` — the sale's arithmetic, pure: the order of the checks, the label-price tolerance, the
   discount and its ceiling, Talabat's rescaling, the change.
 - `receipt.ts` — the invoice, pure: the 80 mm slip and the same thing as WhatsApp text.
-- `counter-sale.service.ts` — writes the sale down and answers with the invoice.
+- `counter-sale.service.ts` — writes the sale down and answers with the invoice, and answers
+  `day` from the orders it wrote.
+- `day.ts` — the day's takings, pure: what counts, what a cancelled sale does to the figures, and
+  what happens to money the till cannot file under one of its four methods.
 
 Nothing in `label.ts`, `sale.ts` or `receipt.ts` touches the database or the clock, so every rule
 can be replayed against the recordings without a server.
@@ -88,9 +91,13 @@ Then, from `~/420Vegetables/docs/counter-api`:
 
 ```
 COUNTER_REPLAY_PIN=4321 COUNTER_REPLAY_OWNER_PASSWORD=owner-password-1 \
-  python3 replay.py --base http://corner.localhost:3000/pos/ --only 01-26
+  python3 replay.py --base http://corner.localhost:3000/pos/ --only 01-27,43-50
 ```
 
-Last run: 01-26 is **31 of 31 identical**; adding 43-50 gives **38 of 39**, the one difference
+One replay per fresh counter: each run rings up real sales, so a second run against the same
+process doubles the day and the invoice numbers move on. Both environment variables are needed —
+without `COUNTER_REPLAY_OWNER_PASSWORD` the tool stops at sample 47 and prints no tally at all.
+
+Last run: 01-27 is **32 of 32 identical**; adding 43-50 gives **39 of 40**, the one difference
 being sample 49's invoice number, which is 7 here and 8 in the recording because sample 33
 ("Bill it") is not built yet and so takes no number.

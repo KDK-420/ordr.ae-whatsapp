@@ -80,7 +80,11 @@ export class CounterController {
         return await this.sales.sell(tenant, session, await this.counter.catalogue(tenant), body, lang);
       }
 
-      // day, online, status and invoice are not built yet; they answer as unknown actions until
+      if (action === "day" && method === "GET") {
+        return await this.sales.day(tenant);
+      }
+
+      // online, status and invoice are not built yet; they answer as unknown actions until
       // they are, rather than pretending to work.
       throw new CounterError(404, counterText("Not found", lang));
     } catch (err) {

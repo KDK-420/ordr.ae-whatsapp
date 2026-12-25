@@ -67,7 +67,7 @@ interface Fixture {
   products: FixtureProduct[];
   settings?: FixtureSettings;
   scale_pieces?: number[];
-  sales_before?: Array<{ id: number }>;
+  sales_before?: Array<{ id: number; no?: string; day?: string; staff?: string; method?: string; total?: number; status?: string }>;
 }
 
 function read(path: string): Fixture {
@@ -185,7 +185,7 @@ function main(): void {
     // The recorded samples were taken after three sales, so the next invoice there is P-000004.
     // Burning the same numbers here keeps a replay's invoice numbers lined up with the samples.
     const already = fixture.sales_before?.length ?? 0;
-    if (already > 0) await burnNumbers(app, already);
+    if (already > 0) await seedEarlierSales(app, fixture.sales_before ?? []);
 
     await app.listen(PORT);
 
@@ -202,28 +202,36 @@ function main(): void {
 }
 
 /**
- * Uses up the first `count` order numbers, so the first counter sale here gets the number the
- * recorded samples gave theirs. Nothing reads these orders; they exist to hold the numbers.
+ * The sales the shop had already rung up that day before the recording began. They are seeded as
+ * they are recorded — method, total and whether one was voided — and not as empty placeholders,
+ * for two reasons. They hold the first order numbers, so the first sale here gets the number its
+ * recorded sample gave it. And they are most of the day report: the recorded day is five sales of
+ * AED 98.68, of which two came before the recording and one more was voided and must not count.
+ * Seeding blanks would make `day` answer a number that is right about nothing.
  */
-async function burnNumbers(app: INestApplication, count: number): Promise<void> {
+async function seedEarlierSales(app: INestApplication, sales: Array<{ method?: string; total?: number; status?: string }>): Promise<void> {
   const orders = app.get<OrderRepository>(TOKENS.OrderRepository);
   const customers = app.get<ConversationRepository>(TOKENS.ConversationRepository);
   const customer = await customers.upsertCustomer(TENANT, "pos:walk-in", "Walk-in");
-  for (let i = 0; i < count; i += 1) {
+  for (const sale of sales) {
+    const voided = sale.status === "void" || sale.status === "cancelled";
+    const totalMinor = Math.round((sale.total ?? 0) * 100);
     await orders.create({
       tenantId: TENANT,
       customerId: customer.id,
       kind: "order",
-      initialStatus: "new",
+      initialStatus: voided ? "cancelled" : "completed",
       fulfillmentType: "pickup",
       source: "pos",
       items: [],
       currency: "AED",
-      subtotalMinor: 0,
+      subtotalMinor: totalMinor,
       deliveryFeeMinor: 0,
       vatMinor: 0,
-      totalMinor: 0,
-      paymentStatus: "unpaid",
+      totalMinor,
+      paymentStatus: voided ? "unpaid" : "paid",
+      paymentMethod: sale.method,
+      completedAt: voided ? undefined : new Date(),
     });
   }
 }

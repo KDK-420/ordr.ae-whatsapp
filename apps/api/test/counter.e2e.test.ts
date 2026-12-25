@@ -341,6 +341,60 @@ describe("the shop counter", () => {
     });
   });
 
+  describe("the day's takings (sample 27)", () => {
+    const sell = (signedIn: { cookie: string; csrf: string }, body: Record<string, unknown>) =>
+      post("sale").set("Cookie", signedIn.cookie).set("X-CSRF", signedIn.csrf).send(body);
+
+    it("answers with the shape the till reads, and every method named even at zero", async () => {
+      const session = await signIn({ staff: 1, pin: PIN_ONE });
+      const res = await get("day").set("Cookie", session.cookie).expect(200);
+      expect(Object.keys(res.body).sort()).toEqual(["talabat", "transfer", "card", "cash", "count", "day", "total"].sort());
+      expect(res.body).toMatchObject({ count: 0, total: 0, cash: 0, card: 0, transfer: 0, talabat: 0 });
+      expect(res.body.day).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+
+    it("adds up the sales this till rang up, by the method each was taken with", async () => {
+      const session = await signIn({ staff: 1, pin: PIN_ONE });
+      await sell(session, { lines: [{ id: "o_carrot", qty: 2 }], method: "cash", paid: 10, customer: "" }).expect(200);
+      await sell(session, { lines: [{ id: "o_carrot", qty: 1 }], method: "card", paid: 4, customer: "" }).expect(200);
+      // Talabat takes no money at the counter, and still belongs to the day: the shop is owed it.
+      await sell(session, { lines: [{ id: "o_carrot", qty: 1 }], method: "talabat", paid: 0, customer: "", order_ref: "T-9", talabat_total: 4 }).expect(200);
+
+      const res = await get("day").set("Cookie", session.cookie).expect(200);
+      expect(res.body).toMatchObject({ count: 3, total: 16, cash: 8, card: 4, transfer: 0, talabat: 4 });
+      expect(res.body.cash + res.body.card + res.body.transfer + res.body.talabat).toBe(res.body.total);
+    });
+
+    it("counts only what came across this counter, not an order placed on the website", async () => {
+      const session = await signIn({ staff: 1, pin: PIN_ONE });
+      await sell(session, { lines: [{ id: "o_carrot", qty: 2 }], method: "cash", paid: 10, customer: "" }).expect(200);
+
+      // The same shop, an order from somewhere else entirely. The old application's till never
+      // saw one of these, and the day report is what the drawer is counted against.
+      const orders = app.get<OrderRepository>(TOKENS.OrderRepository);
+      await orders.create({
+        tenantId: TENANT,
+        customerId: "cust_web",
+        kind: "order",
+        initialStatus: "placed",
+        fulfillmentType: "delivery",
+        source: "web",
+        items: [],
+        currency: "AED",
+        subtotalMinor: 5000,
+        deliveryFeeMinor: 0,
+        vatMinor: 0,
+        totalMinor: 5000,
+        paymentStatus: "paid",
+        paymentMethod: "card",
+        publicToken: "tok_web_order",
+      });
+
+      const res = await get("day").set("Cookie", session.cookie).expect(200);
+      expect(res.body).toMatchObject({ count: 1, total: 8, cash: 8, card: 0 });
+    });
+  });
+
   describe("the till's own session", () => {
     it("sets a cookie the browser keeps to itself, under the counter's own path", async () => {
       const res = await get("boot").expect(200);

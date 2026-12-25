@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { machineFor } from "@ordr/flow-schema";
-import type { Order, OrderItem, Tenant } from "@ordr/domain";
+import { addDays, localDateKey, zonedToUtc, type Order, type OrderItem, type Tenant } from "@ordr/domain";
 import { OrderService } from "../orders/order.service";
 import type { ConversationRepository, OrderRepository } from "../ports";
 import { SuiteService } from "../suite/suite.service";
@@ -13,12 +13,16 @@ import { receiptSettings } from "./counter.catalogue";
 import type { CounterCatalogue } from "./counter.catalogue";
 import { invoiceNo, receiptHtml, receiptText, type ReceiptItem, type ReceiptSale } from "./receipt";
 import { buildSale, type ComputedSale, type SaleInput, type SaleRow } from "./sale";
+import { daySummary, type DaySummary } from "./day";
 
 /** A counter customer who gave no number. One per tenant, as the suite's own till uses. */
 const WALK_IN_WA_ID = "pos:walk-in";
 
 /** AED to fils. Every figure the counter computes is money to two decimals. */
 const minor = (aed: number): number => Math.round(aed * 100);
+
+/** A sale that ended in one of these is not part of what the shop took today. */
+const CANCELLED = new Set(["cancelled", "rejected", "void", "refunded"]);
 
 /** A weighed line keeps quantity 1 and carries the amount; a counted one carries whole units. */
 const WEIGHED_UNITS = new Set(["kg", "g", "l", "ml"]);
@@ -69,6 +73,28 @@ export class CounterSaleService {
       html: receiptHtml(slip, receiptSettings(tenant)),
       text: receiptText(slip, receiptSettings(tenant)),
     };
+  }
+
+  /**
+   * The `day` action: how the shop's own day has gone, as the till asks for it. Only this till's
+   * sales (`source: "pos"`) — an order a customer placed on the website is not money that came
+   * across this counter, and the old application's till never saw one.
+   *
+   * The day is the shop's local day, not UTC: a sale rung up at 01:00 in Abu Dhabi belongs to
+   * that date, and reading it in UTC would file it under the day before.
+   */
+  async day(tenant: Tenant, at = new Date()): Promise<DaySummary> {
+    const tz = tenant.timezone || "Asia/Dubai";
+    const key = localDateKey(at, tz);
+    const from = zonedToUtc(key, "00:00", tz);
+    const to = zonedToUtc(addDays(key, 1), "00:00", tz);
+    const orders = await this.orders.listCreated(tenant.id, { from, to });
+    return daySummary(
+      key,
+      orders
+        .filter((o) => o.source === "pos")
+        .map((o) => ({ totalMinor: o.totalMinor, method: o.paymentMethod ?? null, cancelled: CANCELLED.has(o.status) })),
+    );
   }
 
   /** Writes the sale as an order, and the money taken against it. */
