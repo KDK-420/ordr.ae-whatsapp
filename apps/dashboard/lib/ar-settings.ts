@@ -66,6 +66,8 @@ export const AR_SETTINGS: Record<string, string> = {
   "Parking, policies, anything else customers ask. The bot never invents facts that are not here, in the details above, or in your catalog.": "المواقف والسياسات وأي أمر آخر يسأل عنه العملاء. لا يختلق الروبوت معلومات غير موجودة هنا أو في البيانات أعلاه أو في الكتالوج.",
   "Who to alert on WhatsApp when the bot hands over": "من يُنبَّه على واتساب عند تحويل الروبوت المحادثة",
   "Also alert these numbers about": "نبّه هذه الأرقام أيضاً عند",
+  "Answer in any language the customer writes": "الرد بأي لغة يكتب بها العميل",
+  "Amharic, Urdu, Hindi, Tagalog and others, not only Arabic and English. Product names and fixed messages stay as they are. Needs the natural style.": "الأمهرية والأردية والهندية والتاغالوغية وغيرها، وليس العربية والإنجليزية فقط. أسماء المنتجات والرسائل الثابتة تبقى كما هي. يحتاج إلى الأسلوب الطبيعي.",
   "Every new order from the online shop or WhatsApp": "كل طلب جديد من المتجر الإلكتروني أو واتساب",
   "Every new WhatsApp chat (a customer's first message, or the first after a day)": "كل محادثة واتساب جديدة (أول رسالة من العميل، أو أول رسالة بعد يوم)",
   "Till sales are not sent. Outside the 24-hour window these use the \"ordr_new_order_alert\" and \"ordr_new_chat_alert\" templates, which must be approved under WhatsApp templates.": "مبيعات الكاشير لا تُرسَل. خارج نافذة الـ 24 ساعة تُستخدم القوالب \"ordr_new_order_alert\" و\"ordr_new_chat_alert\"، ويجب أن تكون معتمدة في قوالب واتساب.",

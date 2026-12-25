@@ -274,6 +274,23 @@ describe("AnthropicAgent", () => {
     expect(await h.commerce.cart(h.tenantId, "c5")).toBeNull();
   });
 
+  it("answers in Arabic or English unless the shop lets it answer in any language the customer writes", async () => {
+    const h = setupGrocery();
+    const ask = async () => {
+      const api = fakeApi([{ text: "ok" }]);
+      await new AnthropicAgent(h.deps, { apiKey: "k", model: "claude-opus-5-5", fetch: api.fetchImpl }).reply({ ...h.input, text: "ሙዝ አላችሁ?", history: [] });
+      return JSON.stringify(api.requests[0]!.system);
+    };
+    const usual = await ask();
+    expect(usual).toContain("Always answer in the language of their latest message (Arabic or English).");
+    expect(usual).not.toContain("Amharic");
+    h.input.tenant.settings = { ...h.input.tenant.settings, replyInAnyLanguage: true };
+    const any = await ask();
+    expect(any).toContain("Always answer in the language of their latest message, whatever it is (Amharic,");
+    expect(any).toContain("Search the catalog with English or Arabic words");
+    expect(any).not.toContain("(Arabic or English).");
+  });
+
   it("below the shop's minimum basket offers pickup instead of delivery, and place_order refuses delivery", async () => {
     const h = setupGrocery();
     h.input.tenant.settings = { ...h.input.tenant.settings, deliveryMinOrderMinor: 10000 };

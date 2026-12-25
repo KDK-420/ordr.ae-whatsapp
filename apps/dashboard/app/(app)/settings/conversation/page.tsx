@@ -12,6 +12,7 @@ export default function ConversationSettingsPage() {
   const [profile, setProfile] = useState<BusinessProfile>({});
   const [handoffNumbers, setHandoffNumbers] = useState("");
   const [alerts, setAlerts] = useState({ newOrders: false, newChats: false });
+  const [anyLanguage, setAnyLanguage] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -25,6 +26,7 @@ export default function ConversationSettingsPage() {
       setProfile(s.profile ?? {});
       setHandoffNumbers((s.handoffNumbers ?? []).map((n) => `+${n}`).join("\n"));
       setAlerts(s.staffAlerts ?? { newOrders: false, newChats: false });
+      setAnyLanguage(s.replyInAnyLanguage ?? false);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("Could not load settings"));
@@ -47,6 +49,7 @@ export default function ConversationSettingsPage() {
         profile: { address: profile.address ?? "", mapsUrl: profile.mapsUrl ?? "", phone: profile.phone ?? "", hours: profile.hours ?? "" },
         handoffNumbers: handoffNumbers.split("\n").map((n) => n.trim()).filter(Boolean),
         staffAlerts: alerts,
+        replyInAnyLanguage: anyLanguage,
       });
       setSettings(s);
       setSaved(true);
@@ -105,6 +108,14 @@ export default function ConversationSettingsPage() {
             </label>
           </div>
         </fieldset>
+
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" checked={anyLanguage} onChange={(e) => setAnyLanguage(e.target.checked)} className="mt-0.5" />
+          <span>
+            <span className="font-medium">{t("Answer in any language the customer writes")}</span>
+            <span className="block text-xs text-slate-500">{t("Amharic, Urdu, Hindi, Tagalog and others, not only Arabic and English. Product names and fixed messages stay as they are. Needs the natural style.")}</span>
+          </span>
+        </label>
 
         <label className="block text-sm font-medium">
           {t("Facts the bot may share")}

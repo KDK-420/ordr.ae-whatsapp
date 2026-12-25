@@ -52,6 +52,11 @@ const hasClasses = (input: AgentInput) => input.blueprint.dashboardModules.inclu
 const hasEvents = (input: AgentInput) => input.blueprint.dashboardModules.includes("staffing");
 
 const LANGUAGE_NAMES: Record<string, string> = { en: "English", ar: "Arabic" };
+
+/** A shop can let the assistant answer in whatever language the customer writes, not only its own languages. Off unless set. */
+export function anyLanguage(settings: Record<string, unknown>): boolean {
+  return settings.replyInAnyLanguage === true;
+}
 const MAX_ITERATIONS = 10;
 const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("YYYY-MM-DD in the business timezone");
 const TIME = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).describe("HH:MM local time");
@@ -945,7 +950,9 @@ function systemPrompt(input: AgentInput, tz: string, now: Date, memoryOn: boolea
   const lines = [
     `You are the ${web ? "website chat" : "WhatsApp"} assistant of ${k.tenantName}, a ${staying ? "resort group (one or more properties booked through this same number)" : court ? "sports venue with bookable courts" : eventsOn ? "business that serves events at the customer's own venue" : `${k.blueprintId} business`} (timezone ${tz}). You chat with customers exactly like a friendly, efficient member of ${staying ? "the reservations team" : "staff"} would.`,
     `Now: ${formatWhen(now, tz, "en")}. Dates for the coming days: ${calendar.join("; ")}.`,
-    `The customer is ${input.customer.name || "a customer"} and seems to write in ${LANGUAGE_NAMES[input.language] ?? input.language}. Always answer in the language of their latest message (Arabic or English).`,
+    anyLanguage(input.tenant.settings)
+      ? `The customer is ${input.customer.name || "a customer"}. Always answer in the language of their latest message, whatever it is (Amharic, Urdu, Hindi, Bengali, Tagalog, Malayalam, Persian, French and so on, not only Arabic or English), in that language's own script, the way a native speaker writes it. Keep product names exactly as the tools give them, with their prices. Search the catalog with English or Arabic words even when the customer writes another language. Only when you cannot tell their language, answer in ${LANGUAGE_NAMES[input.language] ?? input.language}.`
+      : `The customer is ${input.customer.name || "a customer"} and seems to write in ${LANGUAGE_NAMES[input.language] ?? input.language}. Always answer in the language of their latest message (Arabic or English).`,
     "",
     "How to talk:",
     `- ${web ? "Chat" : "WhatsApp"} style: one to three short sentences per reply, at most one emoji and only when it fits.`,
