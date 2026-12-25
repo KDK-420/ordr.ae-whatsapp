@@ -124,7 +124,7 @@ import { SalesService } from "./sales/sales.service";
 import type { SalesRepository } from "./sales/types";
 import { InMemoryLoyaltyRepository } from "./adapters/memory-loyalty";
 import { PrismaLoyaltyRepository } from "./adapters/prisma-loyalty";
-import { LoyaltyController } from "./loyalty/loyalty.controller";
+import { CustomerLoyaltyController, LoyaltyController } from "./loyalty/loyalty.controller";
 import { LoyaltyService } from "./loyalty/loyalty.service";
 import type { LoyaltyRepository } from "./loyalty/types";
 import { BookingReminderNotifier } from "./orders/booking-reminder";
@@ -581,6 +581,7 @@ export class AppModule {
               SalesController,
               SalesFileLinkController,
               LoyaltyController,
+              CustomerLoyaltyController,
               StoreController,
               ShopController,
               StoreEventsController,

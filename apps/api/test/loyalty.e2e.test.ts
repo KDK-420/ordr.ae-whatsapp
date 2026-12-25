@@ -8,6 +8,7 @@ import { AppModule } from "../src/app.module";
 import { loadConfig } from "../src/config";
 import { LoyaltyService } from "../src/loyalty/loyalty.service";
 import type { LoyaltyRepository } from "../src/loyalty/types";
+import type { ConversationRepository, OrderRepository, TenantRepository } from "../src/ports";
 import { TOKENS } from "../src/tokens";
 
 const EMAIL = "owner@shop.test";
@@ -164,6 +165,63 @@ describe("the stamp card", () => {
       for (let i = 0; i < 6; i += 1) await loyalty.stamp(TENANT, card.id, { userId: "u", name: "Salem" }, null, new Date(Date.UTC(2026, 11, 1 + i)));
       await request(server()).put("/merchant/loyalty/settings").set(owner).send({ stampsNeeded: 5 }).expect(200);
       expect((await request(server()).get(`/merchant/loyalty/customers/${card.id}`).set(staff)).body).toMatchObject({ stamps: 6, stampsNeeded: 5, rewardReady: true });
+    });
+  });
+
+  describe("the customer's own card, in their app", () => {
+    /** An order of this shop with a tracking token, as checkout makes one. */
+    async function order(opts: { phone?: string; waId?: string; tenantId?: string; token: string }) {
+      const customers = app.get<ConversationRepository>(TOKENS.ConversationRepository);
+      const customer = await customers.upsertCustomer(opts.tenantId ?? TENANT, opts.waId ?? "web:visitor");
+      await app.get<OrderRepository>(TOKENS.OrderRepository).create({
+        tenantId: opts.tenantId ?? TENANT, customerId: customer.id, kind: "order", initialStatus: "placed", fulfillmentType: "delivery", source: "web",
+        items: [], currency: "AED", subtotalMinor: 4000, deliveryFeeMinor: 0, vatMinor: 0, totalMinor: 4000, paymentStatus: "unpaid",
+        contactPhone: opts.phone, publicToken: opts.token,
+      });
+    }
+    const slug = async () => (await app.get<TenantRepository>(TOKENS.TenantRepository).findById(TENANT))!.slug;
+    const TOKEN = "tok_customer_card_0001";
+
+    it("shows the progress and the reward to whoever holds one of their order tokens", async () => {
+      await switchOn();
+      const card = (await addCard({ name: "Fatima", phone: "0501234567" }).expect(201)).body;
+      await request(server()).post(`/merchant/loyalty/customers/${card.id}/stamps`).set(staff).send({}).expect(200);
+      await order({ phone: "+971 50 123 4567", token: TOKEN });
+      const res = await request(server()).get(`/v1/shop/${await slug()}/loyalty/me`).query({ token: TOKEN }).expect(200);
+      expect(res.body).toEqual({ number: "1001", stamps: 1, stampsNeeded: 10, rewardReady: false, reward: { en: "1 kg of fruit of your choice", ar: "1 كغ فاكهة من اختيارك" } });
+    });
+
+    it("finds the card through the customer's WhatsApp number when the order carries no phone", async () => {
+      await switchOn();
+      await addCard({ name: "Ahmed", phone: "0559876543" }).expect(201);
+      await order({ waId: "971559876543", token: TOKEN });
+      expect((await request(server()).get(`/v1/shop/${await slug()}/loyalty/me`).query({ token: TOKEN }).expect(200)).body.number).toBe("1001");
+    });
+
+    it("answers the same not-found for every way of not finding it, so it gives nothing away", async () => {
+      await addCard({ name: "Fatima", phone: "0501234567" }).expect(201);
+      await order({ phone: "0501234567", token: TOKEN });
+      const s = await slug();
+      const ask = (q: Record<string, string>, shop = s) => request(server()).get(`/v1/shop/${shop}/loyalty/me`).query(q);
+      // Switched off.
+      const off = await ask({ token: TOKEN }).expect(404);
+      await switchOn();
+      // A phone instead of a token, a short token, a token that is no order, another shop's name.
+      const answers = [await ask({ token: "0501234567" }), await ask({ token: "short" }), await ask({ token: "tok_no_such_order_00000" }), await ask({}), await ask({ token: TOKEN }, "no-such-shop")];
+      for (const a of [off, ...answers]) {
+        expect(a.status).toBe(404);
+        expect(a.body.message).toBe("no stamp card");
+      }
+      // An order with a phone that has no card.
+      await order({ phone: "0507777777", token: "tok_customer_no_card_01" });
+      expect((await ask({ token: "tok_customer_no_card_01" })).status).toBe(404);
+    });
+
+    it("never reads another shop's order", async () => {
+      await switchOn();
+      await addCard({ name: "Fatima", phone: "0501234567" }).expect(201);
+      await order({ phone: "0501234567", token: TOKEN, tenantId: "tenant_other" });
+      expect((await request(server()).get(`/v1/shop/${await slug()}/loyalty/me`).query({ token: TOKEN })).status).toBe(404);
     });
   });
 

@@ -98,3 +98,17 @@ export class LoyaltyController {
     return { events: await this.loyalty.history(user.tenantId, id).catch(rethrow) };
   }
 }
+
+/**
+ * The customer's side of the card, for the shop's own app: no sign-in, proven by an order's
+ * tracking token instead (see LoyaltyService.customerCard).
+ */
+@Controller("v1/shop")
+export class CustomerLoyaltyController {
+  constructor(@Inject(LoyaltyService) private readonly loyalty: LoyaltyService) {}
+
+  @Get(":slug/loyalty/me")
+  me(@Param("slug") slug: string, @Query("token") token: string | undefined) {
+    return this.loyalty.customerCard(slug, typeof token === "string" ? token : "").catch(rethrow);
+  }
+}

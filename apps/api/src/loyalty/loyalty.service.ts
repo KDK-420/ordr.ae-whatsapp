@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { TenantRepository } from "../ports";
+import type { ConversationRepository, OrderRepository, TenantRepository } from "../ports";
 import { TOKENS } from "../tokens";
 import { cardPhone, DuplicateLoyaltyPhoneError, type LoyaltyCard, type LoyaltyEvent, type LoyaltyRepository, type LoyaltySettings, loyaltySettings, readSearch } from "./types";
 
@@ -45,6 +45,15 @@ export interface EventView {
   createdAt: string;
 }
 
+/** What the customer's own app may see of their card: the progress and the reward, nothing else. */
+export interface CustomerCardView {
+  number: string;
+  stamps: number;
+  stampsNeeded: number;
+  rewardReady: boolean;
+  reward: { en: string; ar: string };
+}
+
 /** Who is at the counter, as the sign-in knows them. */
 export interface LoyaltyWho {
   userId: string;
@@ -58,7 +67,33 @@ export class LoyaltyService {
   constructor(
     @Inject(TOKENS.LoyaltyRepository) private readonly cards: LoyaltyRepository,
     @Inject(TOKENS.TenantRepository) private readonly tenants: TenantRepository,
+    @Inject(TOKENS.OrderRepository) private readonly orders: OrderRepository,
+    @Inject(TOKENS.ConversationRepository) private readonly customers: ConversationRepository,
   ) {}
+
+  /**
+   * The customer's own card, as their app shows it ("3 of 10"). Proven by the tracking token of an
+   * order they placed at this shop — a long random token only they hold — and never by a phone
+   * number alone, which anyone could type to read a stranger's card.
+   *
+   * Every way of not finding it (no such shop, a token from elsewhere, no phone on the order, no
+   * card, the card switched off) answers the same, so the answer says nothing about whether a
+   * given phone has a card.
+   */
+  async customerCard(slug: string, token: string): Promise<CustomerCardView> {
+    const missing = new LoyaltyError("not_found", "no stamp card");
+    const tenant = await this.tenants.findBySlug(slug.toLowerCase());
+    if (!tenant) throw missing;
+    const rules = loyaltySettings(tenant.settings);
+    if (!rules.enabled) throw missing;
+    const order = token.length >= 16 ? await this.orders.findByPublicToken(token) : null;
+    if (!order || order.tenantId !== tenant.id) throw missing;
+    const customer = order.contactPhone ? null : await this.customers.findCustomerById(order.customerId);
+    const phone = cardPhone(order.contactPhone ?? customer?.waId ?? null);
+    const card = phone ? await this.cards.findByPhone(tenant.id, phone) : null;
+    if (!card) throw missing;
+    return { number: card.number, stamps: card.stamps, stampsNeeded: rules.stampsNeeded, rewardReady: card.stamps >= rules.stampsNeeded, reward: rules.reward };
+  }
 
   async settings(tenantId: string): Promise<LoyaltySettings> {
     const tenant = await this.tenants.findById(tenantId);
