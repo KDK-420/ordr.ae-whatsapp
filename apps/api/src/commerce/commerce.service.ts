@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { type DomainEvent, formatMoney, localized, type Offering, type Order, type ProductVariant, vatIncludedIn, vatOnTopOf } from "@ordr/domain";
 import type { AppConfig } from "../config";
-import { OrderService } from "../orders/order.service";
+import { deliveryMinimum, OrderService } from "../orders/order.service";
 import { type PaymentEvent, type PaymentProvider } from "../payments/payment-provider";
 import type { BlueprintRegistry, CartLine, CartRecord, CartRepository, CatalogRepository, EventBus, OrderRepository, PaymentIntentRecord, PaymentIntentRepository, StockLine, WebhookReceiptRepository } from "../ports";
 import { TOKENS } from "../tokens";
@@ -264,6 +264,13 @@ export class CommerceService {
     if (input.fulfillmentType === "delivery" && !address && !pinned) throw new CommerceError("invalid", "delivery needs an address or a shared location");
     const q = await this.quote(tenantId, cart);
     if (q.items.length === 0) throw new CommerceError("not_found", "nothing in the cart is still available");
+    if (input.fulfillmentType === "delivery") {
+      // Checked on today's prices, before any stock is held: a basket under the shop's minimum is picked up or topped up.
+      const minimum = deliveryMinimum(await this.orderService.settingsFor(tenantId));
+      if (minimum > 0 && q.totalMinor < minimum) {
+        throw new CommerceError("invalid", `delivery is for orders of ${formatMoney(minimum, q.currency)} or more; this basket is ${formatMoney(q.totalMinor, q.currency)}, so add ${formatMoney(minimum - q.totalMinor, q.currency)} more or choose pickup`, { minimumMinor: minimum, shortMinor: minimum - q.totalMinor });
+      }
+    }
     const lines: StockLine[] = q.items.map((l) => ({ offeringId: l.offeringId, variantId: l.variantId, quantity: l.quantity }));
     const reserved = await this.catalog.reserveStock(tenantId, lines);
     if (!reserved.ok) throw new CommerceError("out_of_stock", `not enough stock: ${reserved.shortages.map((s) => `${this.lineTitle(q.items, s)} (${s.available} left)`).join(", ")}`, { shortages: reserved.shortages });

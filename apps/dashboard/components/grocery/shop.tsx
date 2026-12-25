@@ -181,13 +181,21 @@ function ShopPages() {
   );
 }
 
+/** "Free delivery", "Delivery AED 10", or the same from a minimum basket: "Free delivery from AED 100.00". */
+function deliveryLine(shop: ReturnType<typeof useShop>["shop"], t: ReturnType<typeof useShop>["t"]): string {
+  const money = (minor: number) => `${shop.currency} ${amount(minor)}`;
+  const min = shop.deliveryMinOrderMinor ?? 0;
+  if (min > 0) return shop.deliveryFeeMinor ? t("deliveryFeeFrom", { fee: money(shop.deliveryFeeMinor), min: money(min) }) : t("freeDeliveryFrom", { min: money(min) });
+  return shop.deliveryFeeMinor ? t("deliveryFee", { fee: money(shop.deliveryFeeMinor) }) : t("freeDelivery");
+}
+
 /** What the shop promises, in a few words each. */
 function useFacts(): Array<{ icon: GlyphName | "whatsapp"; text: string; href?: string }> {
   const { shop, t } = useShop();
   const whatsapp = useWhatsAppLink();
   const delivers = shop.fulfillmentTypes.includes("delivery");
   return [
-    ...(delivers ? [{ icon: "truck" as const, text: shop.deliveryFeeMinor ? t("deliveryFee", { fee: `${shop.currency} ${amount(shop.deliveryFeeMinor)}` }) : t("freeDelivery") }] : []),
+    ...(delivers ? [{ icon: "truck" as const, text: deliveryLine(shop, t) }] : []),
     ...(shop.fulfillmentTypes.includes("pickup") ? [{ icon: "store" as const, text: t(delivers ? "pickupToo" : "pickup") }] : []),
     { icon: "cash" as const, text: t("cash") },
     ...(whatsapp ? [{ icon: "whatsapp" as const, text: t("orderWhatsapp"), href: whatsapp }] : [{ icon: "sparkle" as const, text: t("listFast") }]),

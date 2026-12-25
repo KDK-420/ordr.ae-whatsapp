@@ -35,6 +35,8 @@ export interface PublicShop {
   whatsapp?: string;
   profile: { address?: string; mapsUrl?: string; phone?: string; hours?: string };
   deliveryFeeMinor: number;
+  /** Delivery only from this basket total, in fils; 0 or missing when any basket is delivered. */
+  deliveryMinOrderMinor?: number;
   fulfillmentTypes: string[];
   assistant: boolean;
   smartList: boolean;

@@ -13,10 +13,18 @@ export interface OrderSettings {
   vatRate: number;
   vatInclusive: boolean;
   deliveryFeeMinor: number;
+  /** Delivery only for baskets of at least this much (items, VAT included); 0 means any basket is delivered. Pickup is never limited. */
+  deliveryMinOrderMinor: number;
   paymentMethods: string[];
 }
 
-const DEFAULTS: OrderSettings = { currency: "AED", vatRate: 0.05, vatInclusive: true, deliveryFeeMinor: 0, paymentMethods: ["cash"] };
+const DEFAULTS: OrderSettings = { currency: "AED", vatRate: 0.05, vatInclusive: true, deliveryFeeMinor: 0, deliveryMinOrderMinor: 0, paymentMethods: ["cash"] };
+
+/** The shop's minimum basket for delivery in fils, 0 when it has none or the setting is not a sensible number. */
+export function deliveryMinimum(settings: { deliveryMinOrderMinor?: unknown }): number {
+  const n = Number(settings.deliveryMinOrderMinor);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+}
 
 export interface PlaceOrderInput {
   tenantId: string;

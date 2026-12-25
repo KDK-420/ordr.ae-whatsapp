@@ -8,6 +8,7 @@ import { statusLabel } from "../actions/copy";
 import { ClassError, type ClassService, type SessionView } from "../classes/class.service";
 import { type ClassPolicy, parseSessionKey } from "../classes/types";
 import { CommerceError, type CommerceService } from "../commerce/commerce.service";
+import { deliveryMinimum } from "../orders/order.service";
 import { MemoryError, type MemoryService } from "../memory/memory.service";
 import { formatDay, formatTime, formatWhen } from "../scheduling/format";
 import { ANY_RESOURCE, atResource, BookingError, type Period, resourceNoun, type SchedulingService } from "../scheduling/scheduling.service";
@@ -721,12 +722,18 @@ function groceryTools(ctx: ToolContext, commerce: CommerceService): Tool[] {
   const conversationId = ctx.input.conversationId;
   const money = (n: number, c: string) => formatMoney(n, c);
   const feeMinor = Number((ctx.input.tenant.settings as Record<string, unknown>).deliveryFeeMinor ?? (ctx.input.blueprint.settings as Record<string, unknown>).deliveryFeeMinor ?? 0);
+  const minimumMinor = deliveryMinimum(ctx.input.tenant.settings as Record<string, unknown>);
   const basketText = async () => {
     const cart = await commerce.cart(tenantId, customerId);
     if (!cart || cart.items.length === 0) return "The basket is empty.";
     const q = await commerce.quote(tenantId, cart);
     const lines = q.items.map((l) => `${l.quantity} x ${l.title} = ${money(l.lineTotalMinor, q.currency)} [product_id ${l.offeringId}]`);
-    const delivery = feeMinor > 0 ? `Delivery adds ${money(feeMinor, q.currency)}: ${money(q.totalMinor + feeMinor, q.currency)} delivered, ${money(q.totalMinor, q.currency)} for pickup.` : "Delivery is free.";
+    const fee = feeMinor > 0 ? `Delivery adds ${money(feeMinor, q.currency)}: ${money(q.totalMinor + feeMinor, q.currency)} delivered, ${money(q.totalMinor, q.currency)} for pickup.` : "Delivery is free.";
+    // Below the shop's minimum there is no delivery at all: the assistant offers pickup or something worth adding, never a delivery the order would refuse.
+    const delivery =
+      minimumMinor > 0 && q.totalMinor < minimumMinor
+        ? `No delivery yet: delivery is for orders of ${money(minimumMinor, q.currency)} or more, ${money(minimumMinor - q.totalMinor, q.currency)} short. Offer pickup, or suggest something worth adding to reach it.`
+        : `${fee}${minimumMinor > 0 ? ` (orders of ${money(minimumMinor, q.currency)} or more)` : ""}`;
     return `${lines.join("\n")}\nItems total ${money(q.totalMinor, q.currency)} incl. VAT. ${delivery}${q.repriced ? " (prices were updated from the catalog)" : ""}`;
   };
   return [

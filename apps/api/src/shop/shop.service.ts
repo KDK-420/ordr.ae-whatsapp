@@ -3,7 +3,7 @@ import { BadRequestException, Inject, Injectable, NotFoundException, Unauthorize
 import { localized, type Offering, type Tenant } from "@ordr/domain";
 import type { ConversationAgent } from "../ai/agent";
 import { CommerceError, CommerceService, wordForms } from "../commerce/commerce.service";
-import { OrderService } from "../orders/order.service";
+import { deliveryMinimum, OrderService } from "../orders/order.service";
 import type { CartRecord, CatalogRepository, ConversationRepository, OrderRepository, TenantRepository, WebSessionRecord, WebSessionRepository } from "../ports";
 import { toTracked, type TrackedOrder } from "../suite/store.service";
 import { phoneDigits } from "../suite/suite-order.service";
@@ -39,6 +39,8 @@ export interface PublicShop {
   whatsapp?: string;
   profile: BusinessProfile;
   deliveryFeeMinor: number;
+  /** Delivery only from this basket total, in fils; 0 when any basket is delivered. */
+  deliveryMinOrderMinor: number;
   fulfillmentTypes: string[];
   /** The assistant answers in the chat on the page. */
   assistant: boolean;
@@ -153,6 +155,7 @@ export class ShopService {
       whatsapp: digits.length >= 8 && !digits.startsWith("000") ? digits : undefined,
       profile: businessProfile(tenant.settings),
       deliveryFeeMinor: settings.deliveryFeeMinor,
+      deliveryMinOrderMinor: deliveryMinimum(settings),
       fulfillmentTypes: ["delivery", "pickup"].filter((t) => blueprint.fulfillmentTypes.includes(t)),
       assistant: this.agent.enabled,
       smartList: this.reader.smart,

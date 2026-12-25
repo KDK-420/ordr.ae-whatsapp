@@ -13,16 +13,27 @@ export function useWhatsAppLink(): string | null {
   return `https://wa.me/${shop.whatsapp}?text=${encodeURIComponent(text.slice(0, 1800))}`;
 }
 
+/** How much is missing before this basket can be delivered, in fils; 0 when it can be (or the shop has no minimum). */
+export function deliveryShortfall(minimumMinor: number | undefined, subtotalMinor: number): number {
+  return minimumMinor && minimumMinor > 0 && subtotalMinor < minimumMinor ? minimumMinor - subtotalMinor : 0;
+}
+
 export function Totals({ delivery }: { delivery: boolean }) {
   const { shop, subtotalMinor, t } = useShop();
-  const fee = delivery ? shop.deliveryFeeMinor : 0;
+  const short = delivery ? deliveryShortfall(shop.deliveryMinOrderMinor, subtotalMinor) : 0;
+  const fee = delivery && !short ? shop.deliveryFeeMinor : 0;
+  const money = (minor: number) => `${shop.currency} ${amount(minor)}`;
   return (
     <dl className="space-y-1.5 text-sm text-[#0F1F17]/70">
       <div className="flex justify-between">
         <dt>{t("subtotal")}</dt>
         <dd><Price minor={subtotalMinor} className="font-semibold text-[#0F1F17]" /></dd>
       </div>
-      {delivery ? (
+      {short ? (
+        <p className="rounded-[12px] bg-[var(--g-primary)]/8 px-3 py-2 text-[13px] font-medium text-[#0F1F17]/80">
+          {t(shop.fulfillmentTypes.includes("pickup") ? "deliveryShort" : "deliveryShortOnly", { min: money(shop.deliveryMinOrderMinor!), short: money(short) })}
+        </p>
+      ) : delivery ? (
         <div className="flex justify-between">
           <dt>{t("delivery")}</dt>
           <dd>{fee ? <Price minor={fee} className="font-semibold text-[#0F1F17]" /> : <span className="font-semibold text-[var(--g-primary)]">{t("free")}</span>}</dd>

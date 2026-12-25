@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
-import { shopCheckout } from "@/lib/shop";
-import { Totals } from "./basket";
+import { amount, shopCheckout } from "@/lib/shop";
+import { deliveryShortfall, Totals } from "./basket";
 import { Glyph, Price, ProductImage } from "./parts";
 import { useShop } from "./state";
 
@@ -16,7 +16,15 @@ export function Checkout({ onBack }: { onBack: () => void }) {
   const router = useRouter();
   const canDeliver = shop.fulfillmentTypes.includes("delivery");
   const canPickup = shop.fulfillmentTypes.includes("pickup");
-  const [fulfillment, setFulfillment] = useState<"delivery" | "pickup">(canDeliver ? "delivery" : "pickup");
+  // Under the shop's minimum basket there is no delivery: pickup is chosen for them, and the delivery button waits for the rest.
+  const short = canDeliver ? deliveryShortfall(shop.deliveryMinOrderMinor, subtotalMinor) : 0;
+  const [fulfillment, setFulfillment] = useState<"delivery" | "pickup">(canDeliver && !(short && canPickup) ? "delivery" : "pickup");
+  // Set once the customer taps a choice; until then the page follows the basket (it loads a moment after the page).
+  const [chosen, setChosen] = useState(false);
+  useEffect(() => {
+    if (short && canPickup && fulfillment === "delivery") setFulfillment("pickup");
+    else if (!short && canDeliver && !chosen && fulfillment === "pickup") setFulfillment("delivery");
+  }, [short, canPickup, canDeliver, chosen, fulfillment]);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
@@ -86,7 +94,9 @@ export function Checkout({ onBack }: { onBack: () => void }) {
     }
   }
 
-  const fee = fulfillment === "delivery" ? shop.deliveryFeeMinor : 0;
+  const fee = fulfillment === "delivery" && !short ? shop.deliveryFeeMinor : 0;
+  // A shop that only delivers cannot take a basket under its minimum at all.
+  const blocked = fulfillment === "delivery" && short > 0;
   return (
     <div className="mx-auto max-w-5xl px-4 pb-24 pt-2 md:px-6">
       <button type="button" onClick={onBack} className="inline-flex items-center gap-1 text-sm font-semibold text-[#0F1F17]/60 hover:text-[#0F1F17]">
@@ -104,12 +114,17 @@ export function Checkout({ onBack }: { onBack: () => void }) {
                 <legend className="text-sm font-semibold text-[#0F1F17]">{t("howGet")}</legend>
                 <div className="mt-2 grid grid-cols-2 gap-2 rounded-[18px] bg-[#E6EAE1] p-1.5">
                   {(["delivery", "pickup"] as const).map((kind) => (
-                    <button key={kind} type="button" onClick={() => setFulfillment(kind)} aria-pressed={fulfillment === kind} className={`flex items-center justify-center gap-2 rounded-[13px] py-2.5 text-sm font-semibold transition ${fulfillment === kind ? "bg-white text-[#0F1F17] shadow-sm" : "text-[#0F1F17]/55"}`}>
+                    <button key={kind} type="button" onClick={() => { setChosen(true); setFulfillment(kind); }} disabled={kind === "delivery" && short > 0} aria-pressed={fulfillment === kind} className={`flex items-center justify-center gap-2 rounded-[13px] py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${fulfillment === kind ? "bg-white text-[#0F1F17] shadow-sm" : "text-[#0F1F17]/55"}`}>
                       <Glyph name={kind === "delivery" ? "truck" : "store"} size={18} />
                       {t(kind === "delivery" ? "delivery" : "pickup")}
                     </button>
                   ))}
                 </div>
+                {short ? (
+                  <p className="mt-2 text-[13px] font-medium text-[#0F1F17]/70">
+                    {t("deliveryShort", { min: `${shop.currency} ${amount(shop.deliveryMinOrderMinor!)}`, short: `${shop.currency} ${amount(short)}` })}
+                  </p>
+                ) : null}
               </fieldset>
             ) : null}
             <fieldset className="min-w-0 space-y-4">
@@ -186,7 +201,7 @@ export function Checkout({ onBack }: { onBack: () => void }) {
                 {error}
               </p>
             ) : null}
-            <button type="submit" disabled={placing} className="g-display mt-4 flex w-full items-center justify-between gap-3 rounded-full bg-[var(--g-primary)] px-6 py-3.5 text-base font-bold text-[var(--g-on-primary)] transition enabled:hover:brightness-110 disabled:opacity-60">
+            <button type="submit" disabled={placing || blocked} className="g-display mt-4 flex w-full items-center justify-between gap-3 rounded-full bg-[var(--g-primary)] px-6 py-3.5 text-base font-bold text-[var(--g-on-primary)] transition enabled:hover:brightness-110 disabled:opacity-60">
               <span>{t(placing ? "placing" : "place")}</span>
               <Price minor={subtotalMinor + fee} />
             </button>

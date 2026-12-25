@@ -179,6 +179,28 @@ describe("grocery shopping site", () => {
     expect(pinned.customerId).toBe(order!.customerId);
   });
 
+  it("delivers only from the shop's minimum basket; pickup is never limited, and a shop without one is unchanged", async () => {
+    const me = await visitor();
+    const bananas = await productId("Bananas, 1 kg");
+    // No minimum set: the shop says nothing about one and delivers a small basket (the test above).
+    expect((await http().get("/v1/shop/corner").expect(200)).body.deliveryMinOrderMinor).toBe(0);
+    const tenants = app.get<TenantRepository>(TOKENS.TenantRepository);
+    await tenants.updateSettings("tenant_seed", { deliveryMinOrderMinor: 10000 });
+    expect((await http().get("/v1/shop/corner").expect(200)).body.deliveryMinOrderMinor).toBe(10000);
+    // Two kilos of bananas, AED 13: no delivery, and the answer says how much is missing.
+    await http().put(`/v1/shop/corner/basket/items/${bananas}`).set(me).send({ quantity: 2 }).expect(200);
+    const refused = await http().post("/v1/shop/corner/checkout").set(me).send({ name: "Fatima", phone: "050 123 4567", fulfillment: "delivery", address: "Al Shahama, villa 12" }).expect(400);
+    expect(refused.body.message).toBe("delivery is for orders of AED 100.00 or more; this basket is AED 13.00, so add AED 87.00 more or choose pickup");
+    // Nothing was held or spent: the same basket is still there, and picking it up works.
+    expect((await http().get("/v1/shop/corner/basket").set(me).expect(200)).body.count).toBe(2);
+    const pickup = await http().post("/v1/shop/corner/checkout").set(me).send({ name: "Fatima", phone: "050 123 4567", fulfillment: "pickup" }).expect(201);
+    expect(pickup.body.order).toMatchObject({ fulfillmentType: "pickup", total: "AED 13.00" });
+    // Exactly the minimum is delivered: 16 kilos at AED 6.50 is AED 104, the fee still applies.
+    await http().put(`/v1/shop/corner/basket/items/${bananas}`).set(me).send({ quantity: 16 }).expect(200);
+    const delivered = await http().post("/v1/shop/corner/checkout").set(me).send({ name: "Fatima", phone: "050 123 4567", fulfillment: "delivery", address: "Al Shahama, villa 12" }).expect(201);
+    expect(delivered.body.order).toMatchObject({ fulfillmentType: "delivery", subtotal: "AED 104.00", deliveryFee: "AED 10.00" });
+  });
+
   it("shares one basket between the page and the chat, where the assistant cannot place the order", async () => {
     const me = await visitor();
     const start = await http().post("/v1/shop/corner/session").send({}).expect(201);

@@ -274,6 +274,26 @@ describe("AnthropicAgent", () => {
     expect(await h.commerce.cart(h.tenantId, "c5")).toBeNull();
   });
 
+  it("below the shop's minimum basket offers pickup instead of delivery, and place_order refuses delivery", async () => {
+    const h = setupGrocery();
+    h.input.tenant.settings = { ...h.input.tenant.settings, deliveryMinOrderMinor: 10000 };
+    const tomatoes = h.demo.offerings.find((o) => o.name.en === "Tomato Jordan 500 g")!.id;
+    const api = fakeApi([
+      { tool: { name: "add_to_basket", input: { items: [{ product_id: tomatoes, quantity: 2 }] } } },
+      { tool: { name: "place_order", input: { fulfillment: "delivery", address: "Al Shahama, villa 12" } } },
+      { tool: { name: "place_order", input: { fulfillment: "pickup" } } },
+      { text: "Order *#1* is ready for pickup." },
+    ]);
+    const agent = new AnthropicAgent(h.deps, { apiKey: "k", model: "claude-opus-5-5", fetch: api.fetchImpl });
+    await agent.reply({ ...h.input, text: "2 packs of tomatoes, deliver to Al Shahama villa 12", history: [] });
+    const results = api.toolResults();
+    expect(results[0]).toMatch(/No delivery yet: delivery is for orders of AED 100\.00 or more, AED \d+\.\d\d short\. Offer pickup, or suggest something worth adding to reach it\./);
+    expect(results[1]).toMatch(/^Not possible: delivery is for orders of AED 100\.00 or more; this basket is AED \d+\.\d\d, so add AED \d+\.\d\d more or choose pickup\.$/);
+    expect(results[2]).toMatch(/^Order #1 is placed: 1 line\(s\), total AED \d+\.\d\d, cash at pickup\./);
+    const [order] = await h.orders.listByStatus(h.tenantId, ["placed"]);
+    expect(order).toMatchObject({ fulfillmentType: "pickup", deliveryFeeMinor: 0 });
+  });
+
   it("on the shop's website fills the basket but leaves placing the order to the page", async () => {
     const h = setupGrocery();
     const api = fakeApi([{ text: "Added. Open the basket and tap Checkout when you are ready." }]);
