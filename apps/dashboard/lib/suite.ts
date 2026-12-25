@@ -526,6 +526,8 @@ export interface PublicStore {
   language: string;
   languages: string[];
   theme: Theme;
+  /** True for a store KDK420 built to show an owner what theirs could be: every page says so. */
+  demo: boolean;
   /** False for demo and unfinished shops: their pages ask search engines not to list them. */
   indexable: boolean;
   headline?: string;

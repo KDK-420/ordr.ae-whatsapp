@@ -8,6 +8,7 @@ import { quotedOf } from "../inbox/inbox.service";
 import type { AppConfig } from "../config";
 import type { ConversationRepository, DedupeStore, TenantContext, TenantRepository, WebSessionRecord, WebSessionRepository } from "../ports";
 import { WEB_WA_PREFIX } from "../simulator/simulator.service";
+import { demoSettings, servesPublicPages } from "../suite/types";
 import { TOKENS } from "../tokens";
 
 export class WebChatError extends Error {
@@ -42,7 +43,8 @@ export function webMessageText(payload: unknown): { text: string; imageUrl?: str
 
 export interface WebSessionView {
   sessionId: string;
-  tenant: { name: string; slug: string; blueprintId: string; language: string };
+  /** `demo` is true for a chat we built to show an owner what theirs could be. */
+  tenant: { name: string; slug: string; blueprintId: string; language: string; demo: boolean };
   conversationId: string;
   status: "bot" | "human";
   messages: WebMessageView[];
@@ -75,6 +77,9 @@ export class WebChatService {
   async start(slug: string, opts: { name?: string; language?: string } = {}): Promise<{ token: string; view: WebSessionView }> {
     const tenant = await this.tenants.findBySlug(slug);
     if (!tenant) throw new WebChatError("not_found", "unknown business");
+    // The web chat has no other gate: any tenant that exists could be chatted with, which on a
+    // retired demo would leave an open page spending tokens for nobody.
+    if (!servesPublicPages(tenant.settings)) throw new WebChatError("not_found", "unknown business");
     const ctx = await this.webContext(tenant.id);
     const waId = `${WEB_WA_PREFIX}${randomBytes(12).toString("base64url")}`;
     const name = (opts.name ?? "").trim().slice(0, 80) || "Web visitor";
@@ -141,7 +146,13 @@ export class WebChatService {
     const messages = await this.conversations.listMessages(conversationId, { limit: 100 });
     return {
       sessionId: session.id,
-      tenant: { name: ctx.tenant.name, slug: ctx.tenant.slug, blueprintId: ctx.tenant.blueprintId, language: ctx.tenant.defaultLanguage },
+      tenant: {
+        name: ctx.tenant.name,
+        slug: ctx.tenant.slug,
+        blueprintId: ctx.tenant.blueprintId,
+        language: ctx.tenant.defaultLanguage,
+        demo: demoSettings(ctx.tenant.settings).isDemo,
+      },
       conversationId,
       status: conversation?.status === "human" ? "human" : "bot",
       messages: messages.map((m) => {

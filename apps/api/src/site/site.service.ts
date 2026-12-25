@@ -3,6 +3,7 @@ import { formatMoney, localized, type Offering, type Tenant } from "@ordr/domain
 import type { AppConfig } from "../config";
 import type { CatalogRepository, PropertyRepository, TenantRepository } from "../ports";
 import { type BusinessProfile, businessProfile } from "../tenant-profile";
+import { demoSettings, servesPublicPages } from "../suite/types";
 import type { ClassRepository } from "../classes/types";
 import { TOKENS } from "../tokens";
 
@@ -64,6 +65,8 @@ export interface PublicSite {
   whatsapp?: string;
   categories: SiteCategory[];
   properties: SiteProperty[];
+  /** True for a page we built to show an owner what theirs could be: the page says so. */
+  demo: boolean;
 }
 
 const WEEKDAY_NAMES: Record<string, string[]> = { en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], ar: ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"] };
@@ -89,11 +92,12 @@ export class SiteService {
     @Optional() @Inject(TOKENS.ClassRepository) private readonly classes?: ClassRepository,
   ) {}
 
-  /** The tenant behind a slug, only when its page is published. */
+  /** The tenant behind a slug, only when its page is published and the tenant is not retired. */
   async publishedTenant(slug: string): Promise<Tenant | null> {
     if (!SUBDOMAIN.test(slug)) return null;
     const tenant = await this.tenants.findBySlug(slug);
-    return tenant && siteSettings(tenant.settings).published ? tenant : null;
+    if (!tenant || !servesPublicPages(tenant.settings)) return null;
+    return siteSettings(tenant.settings).published ? tenant : null;
   }
 
   /** Caddy asks this before issuing a certificate, so a random subdomain can never burn our Let's Encrypt quota. */
@@ -162,6 +166,7 @@ export class SiteService {
       profile: businessProfile(tenant.settings),
       facts,
       whatsapp: whatsappDigits(context?.channel.phoneNumberId, context?.channel.displayPhone),
+      demo: demoSettings(tenant.settings).isDemo,
       categories: grouped,
       properties: properties.map((p) => ({
         id: p.id,

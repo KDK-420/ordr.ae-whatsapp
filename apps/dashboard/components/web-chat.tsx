@@ -4,6 +4,7 @@ import Link from "next/link";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { getSession, PAY_LINK, sendMessage, startSession, type WebMessage, type WebSession } from "@/lib/webchat";
 import { waFormat } from "@/lib/wa-format";
+import { DemoBanner } from "@/components/demo/notice";
 
 const STORAGE = (slug: string) => `ordr.chat.${slug}`;
 
@@ -101,6 +102,8 @@ export function WebChat({ slug }: { slug: string }) {
 
   return (
     <div className="flex h-[100dvh] flex-col bg-slate-100">
+      {/* A demo's assistant answers as the shop, so the page has to say whose demo it is. */}
+      {session?.tenant.demo ? <DemoBanner language={session.tenant.language} /> : null}
       <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{session?.tenant.name ?? "Chat"}</p>

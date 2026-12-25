@@ -26,7 +26,15 @@ const CreateTenantSchema = z.object({
   demoSet: z.enum(DEMO_SETS).optional(),
   /** Academy demos: also load made-up families with passes and class places. */
   sampleBookings: z.boolean().optional(),
+  /**
+   * A shop we built ourselves to show a business owner what theirs could look like. Every public
+   * page of it says so, and it can be retired in one call when the conversation ends.
+   */
+  isDemo: z.boolean().optional(),
 });
+
+/** Marking a shop as a demo, and retiring or restoring one. */
+const DemoSchema = z.object({ isDemo: z.boolean().optional(), retired: z.boolean().optional() });
 
 const AddNumberSchema = z.object({
   phoneNumberId: z.string().trim().min(5).max(40),
@@ -104,6 +112,19 @@ export class AdminController {
   createTenant(@CurrentUser() user: AuthUser, @Body() body: unknown) {
     requirePlatformAdmin(user);
     return this.admin.createTenant(parse(CreateTenantSchema, body)).catch(rethrow);
+  }
+
+  /**
+   * Marks a shop as a demo, retires it or brings it back. Retiring takes down every public page
+   * at once — the shop, the storefront, the one-page site and the web chat — and keeps all of its
+   * work, so bringing it back is one call and nothing has to be rebuilt. It is not a delete.
+   */
+  @Post("tenants/:tenantId/demo")
+  @HttpCode(200)
+  async setDemo(@CurrentUser() user: AuthUser, @Param("tenantId") tenantId: string, @Body() body: unknown) {
+    requirePlatformAdmin(user);
+    const demo = await this.admin.setDemo(tenantId, parse(DemoSchema, body ?? {})).catch(rethrow);
+    return { demo };
   }
 
   /** Adds the example coffee shop (menu, stations, stock) to an existing events or restaurant business. */

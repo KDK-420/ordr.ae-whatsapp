@@ -28,6 +28,8 @@ export interface PublicShop {
   languages: string[];
   currency: string;
   indexable: boolean;
+  /** True for a shop KDK420 built to show an owner what theirs could be: every page says so. */
+  demo: boolean;
   theme: { primary: string; logoUrl?: string; tagline?: string };
   /** The shop's WhatsApp number in digits. */
   whatsapp?: string;

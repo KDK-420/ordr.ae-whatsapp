@@ -13,7 +13,8 @@ export interface WebMessage {
 
 export interface WebSession {
   sessionId: string;
-  tenant: { name: string; slug: string; blueprintId: string; language: string };
+  /** `demo` is true for a chat KDK420 built to show an owner what theirs could be. */
+  tenant: { name: string; slug: string; blueprintId: string; language: string; demo: boolean };
   conversationId: string;
   status: "bot" | "human";
   messages: WebMessage[];
