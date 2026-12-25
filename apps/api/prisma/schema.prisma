@@ -1285,3 +1285,52 @@ model SalesFile {
 
   @@index([tenantId, createdAt])
 }
+
+/// Stamp card: one customer's card at one shop. The count is kept here so the counter answers at
+/// once; every stamp and every reward used is also a LoyaltyEvent, so a disputed count can be
+/// checked line by line.
+model LoyaltyCard {
+  id          String    @id @default(cuid())
+  tenantId    String
+  /// The short number on the customer's card, per shop, from "1001" upwards.
+  number      String
+  name        String
+  /// Digits only, UAE local numbers stored as 971…; null when the customer gave none.
+  phone       String?
+  stamps      Int       @default(0)
+  rewardsUsed Int       @default(0)
+  lastStampAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([tenantId, number])
+  @@unique([tenantId, phone])
+  @@index([tenantId, createdAt])
+}
+
+/// Stamp card: a stamp given or a reward used, with who did it and when.
+model LoyaltyEvent {
+  id          String   @id @default(cuid())
+  tenantId    String
+  cardId      String
+  /// stamp | redeem
+  kind        String
+  /// counter (by hand) | order (an order that earned it)
+  source      String
+  note        String?
+  byUserId    String?
+  byName      String?
+  stampsAfter Int
+  /// The order that earned an automatic stamp; one stamp per order at most.
+  orderId     String?
+  createdAt   DateTime @default(now())
+
+  @@unique([tenantId, orderId])
+  @@index([tenantId, cardId, createdAt])
+}
+
+/// Stamp card: the last card number given out at each shop.
+model LoyaltyCounter {
+  tenantId String @id
+  value    Int    @default(1000)
+}
