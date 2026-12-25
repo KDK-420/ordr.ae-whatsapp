@@ -2,6 +2,24 @@
 
 Last updated: 26 Dec 2026.
 
+## Where it stands (25 Dec, 18:40 Dubai)
+
+- **Release approved, waiting only for the hour.** Khaleel confirmed in this chat that the three
+  relayed yeses are his ("Yes, those are my words"; PMO had dated them 26 Dec, today is 25 Dec).
+  The 420 app screens are ready (420 commits de2e3b2, 3b4088b). Asked him: run it tonight at
+  02:00? **No answer yet. Do not run it without his answer and a heads-up in this chat first.**
+- He asked whether the restart takes down the shop's POS: **no**. The till the employees use is
+  the old system and does not run on ordr.ae (`/pos/api.php` answers 404 on the live server).
+  Only the ordr.ae pages pause for about half a minute.
+- **WhatsApp test number for 420:** steps sent to Khaleel. Needs no deploy (the add / SMS code /
+  PIN / register flow is already live at app.ordr.ae/admin). The live pool has only RAZAT's
+  (+971 50 655 9420) and ASAS's (+971 50 939 7420) numbers. Waiting for him to send the number,
+  to check it is on no product before it is added. Not the shop's real 056 777 3420 (that goes last).
+- **Scoped for 420, not built:** a stamp button on the counter (`a=card`, `a=stamp` tied to the
+  sale with the minimum order, `a=reward`), and the customer's own card read by order token
+  (`GET /v1/shop/:slug/loyalty/me?token=`). Khaleel said yes to asking Ordr.ae for the counter
+  button; building is fine on a branch, each deploy is a separate yes.
+
 ## Release ready: `release/2026-12-26` (approved, not yet run)
 
 The three branches below are merged into `release/2026-12-26`, cleanly, on top of `main`
