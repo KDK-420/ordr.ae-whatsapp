@@ -1,6 +1,39 @@
 # Handover — ordr.ae platform
 
-Last updated: 25 Dec 2026, overnight.
+Last updated: 26 Dec 2026.
+
+## Release ready: `release/2026-12-26` (approved, not yet run)
+
+The three branches below are merged into `release/2026-12-26`, cleanly, on top of `main`
+(0ed4faa — the same commit the server runs, so the deploy is a fast-forward).
+On the combined code: both typechecks clean, the dashboard production build passes, and
+327 API tests pass (the one failure is the old date-dependent `events.e2e.test.ts`).
+
+Khaleel's yes, relayed by PMO on 26 Dec, word for word:
+- stamp card (`claude/loyalty-stamps`): "Yes, same restart (Recommended)"
+- staff sign-in (`claude/staff-signin`): "Yes, same restart (Recommended)"
+- demo flag (`claude/demo-tenant-flag`): "Yes, same restart (Recommended)"
+
+His conditions: all three in ONE quiet-hour restart, only **after the 420 app's screens are
+ready**, and **tell him in this chat before the restart**. It does NOT cover creating any
+demo shop; each one is a separate yes.
+
+### The restart, step by step
+1. Tell Khaleel in this chat that the restart is starting, and why now.
+2. Back up the database first (the release adds tables):
+   `ssh ordr-vps /opt/ordr/deploy/backup.sh`
+3. Fast-forward `main` to the release and push it.
+4. `ssh ordr-vps /opt/ordr/deploy/deploy.sh` (pull, build, migrate on API start, restart, Caddy
+   reload, wait for healthy).
+5. Check: `/health`; the `20261225090000_loyalty_stamps` migration applied; a shop page
+   (420-vegetables-fruits.ordr.ae) loads with no demo banner (no tenant has the flag yet);
+   `GET /merchant/loyalty/settings` unauthenticated answers 401; razat-api.ordr.ae still answers.
+6. Tell Khaleel and PMO it is done, with what was checked.
+
+### If it goes wrong
+The migration only creates three tables, so the previous code runs on the new database:
+`ssh ordr-vps 'cd /opt/ordr && git checkout 0ed4faa && deploy/deploy.sh --no-pull'`, then put the
+checkout back on `main`. The backup from step 2 is there if anything worse happens.
 
 ## Done overnight (25 Dec)
 
