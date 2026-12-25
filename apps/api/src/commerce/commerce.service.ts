@@ -24,6 +24,8 @@ export interface ProductMatch {
   priceMinor: number;
   available: boolean;
   stock?: number;
+  /** The shelf the product sits on, in every language, so a reply can say "a cut fruit plate" when the name only says "plate". */
+  categoryName?: Record<string, string>;
 }
 
 /** Retail order states (ADR 0004). */
@@ -56,38 +58,51 @@ export class CommerceService {
     return (await this.searchMany(tenantId, [query], opts))[0]!.matches;
   }
 
-  /** Several searches over one read of the catalog: a shopping list is many items, and one round trip beats one per line. */
-  async searchMany(tenantId: string, queries: string[], opts: { maxPriceMinor?: number; language?: string; limit?: number; /** Among equal matches, the product with the shortest name first: "Farm potatoes" before "Sea salt potato chips". */ plainFirst?: boolean } = {}): Promise<Array<{ query: string; matches: ProductMatch[] }>> {
+  /**
+   * Several searches over one read of the catalog: a shopping list is many items, and one round trip beats one per line.
+   * A product that carries more of the words asked for comes first, wherever it carries them: "cut fruit" is every plate on
+   * the "cut fruit" shelf before "Dragon Fruit", which has one of the two words in its name. Among those, a word in the
+   * name beats one in the description or the category, and a word few products carry beats one most of them carry.
+   * `total` counts the matches that carry as many of the words as the first one, the ones the limit left out too.
+   */
+  async searchMany(tenantId: string, queries: string[], opts: { maxPriceMinor?: number; language?: string; limit?: number; /** Among equal matches, the product with the shortest name first: "Farm potatoes" before "Sea salt potato chips". */ plainFirst?: boolean } = {}): Promise<Array<{ query: string; matches: ProductMatch[]; /** Matches as good as the first one (as many of the words), shown or not. */ total: number }>> {
     const [offerings, categories] = await Promise.all([this.catalog.listAllOfferings(tenantId), this.catalog.listCategories(tenantId)]);
-    const categoryNames = new Map(categories.map((c) => [c.id, Object.values(c.name).join(" ")]));
+    const shelves = new Map(categories.map((c) => [c.id, c.name as Record<string, string>]));
     const all = offerings
       .filter((o) => o.isActive && o.type === "product")
       .map((o) => {
-        const name = Object.values(o.name).join(" ").toLowerCase();
-        const rest = [...Object.values(o.description ?? {}), categoryNames.get(o.categoryId ?? "") ?? "", ...(o.variants ?? []).flatMap((v) => Object.values(v.name))].join(" ").toLowerCase();
+        const name = searchText(Object.values(o.name).join(" "));
+        const rest = searchText([...Object.values(o.description ?? {}), ...Object.values(shelves.get(o.categoryId ?? "") ?? {}), ...(o.variants ?? []).flatMap((v) => Object.values(v.name))].join(" "));
         return { o, name, words: new Set(name.split(/[^\p{L}\p{N}]+/u).filter(Boolean)), rest };
       });
     return queries.map((query) => {
-      const terms = query.toLowerCase().split(/[^\p{L}\p{N}.]+/u).filter((t) => t.length > 1).map(wordForms);
+      const terms = searchText(query).split(/[^\p{L}\p{N}.]+/u).filter((t) => t.length > 1).map(wordForms);
+      const points = all.map((x) => terms.map((forms) => (forms.some((f) => x.words.has(f)) ? 3 : forms.some((f) => x.name.includes(f)) ? 2 : forms.some((f) => x.rest.includes(f)) ? 1 : 0)));
+      // A word few products carry tells more than one most of them carry: in "فواكه مقطعة" the cut ones are the point, not "fruit".
+      const weight = terms.map((_, i) => Math.log(1 + all.length / Math.max(1, points.filter((p) => p[i]! > 0).length)));
       const scored = all
-        .map((x) => ({ o: x.o, words: x.words.size, score: terms.length === 0 ? 1 : terms.reduce((n, forms) => n + (forms.some((f) => x.words.has(f)) ? 3 : forms.some((f) => x.name.includes(f)) ? 2 : forms.some((f) => x.rest.includes(f)) ? 1 : 0), 0) }))
+        .map((x, j) => {
+          const p = points[j]!;
+          return { o: x.o, words: x.words.size, hits: terms.length === 0 ? 1 : p.filter((n) => n > 0).length, score: terms.length === 0 ? 1 : p.reduce((a: number, n, i) => a + n * weight[i]!, 0) };
+        })
         .filter((x) => x.score > 0)
-        .sort((a, b) => b.score - a.score || (opts.plainFirst ? a.words - b.words : 0) || a.o.sortOrder - b.o.sortOrder);
+        .sort((a, b) => b.hits - a.hits || b.score - a.score || (opts.plainFirst ? a.words - b.words : 0) || a.o.sortOrder - b.o.sortOrder);
+      const limit = opts.limit ?? 8;
       const matches: ProductMatch[] = [];
-      for (const { o } of scored) {
+      let total = 0;
+      let best = 0;
+      for (const { o, hits } of scored) {
         const variants = (o.variants ?? []).filter((v) => v.isActive);
-        if (variants.length === 0) {
-          const price = o.priceMinor;
-          if (opts.maxPriceMinor !== undefined && price > opts.maxPriceMinor) continue;
-          matches.push({ offering: o, priceMinor: price, available: o.stock === undefined || o.stock > 0, stock: o.stock });
-        } else {
-          const cheapest = Math.min(...variants.map((v) => v.priceMinor ?? o.priceMinor));
-          if (opts.maxPriceMinor !== undefined && cheapest > opts.maxPriceMinor) continue;
-          matches.push({ offering: o, priceMinor: cheapest, available: variants.some((v) => v.stock === undefined || v.stock > 0) });
-        }
-        if (matches.length >= (opts.limit ?? 8)) break;
+        const priceMinor = variants.length === 0 ? o.priceMinor : Math.min(...variants.map((v) => v.priceMinor ?? o.priceMinor));
+        if (opts.maxPriceMinor !== undefined && priceMinor > opts.maxPriceMinor) continue;
+        best ||= hits;
+        if (hits === best) total++;
+        if (matches.length >= limit) continue;
+        const categoryName = shelves.get(o.categoryId ?? "");
+        if (variants.length === 0) matches.push({ offering: o, priceMinor, available: o.stock === undefined || o.stock > 0, stock: o.stock, categoryName });
+        else matches.push({ offering: o, priceMinor, available: variants.some((v) => v.stock === undefined || v.stock > 0), categoryName });
       }
-      return { query, matches };
+      return { query, matches, total };
     });
   }
 
@@ -393,10 +408,39 @@ export class CommerceService {
   }
 }
 
-/** A search word with its plain singular and plural, so "tomatoes" finds "Tomato" and "egg" finds "Eggs". */
+/** Short vowels, shadda, sukun, Quranic marks and the tatweel: a name written "مقطّعات" is still found by "مقطعات". */
+const ARABIC_MARKS = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g;
+
+/** Text as search compares it: lower case, Arabic without marks and with one spelling of alef, ya and ta marbuta. */
+export function searchText(text: string): string {
+  return text.toLowerCase().replace(ARABIC_MARKS, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه");
+}
+
+/**
+ * A search word with its plain singular and plural, so "tomatoes" finds "Tomato" and "egg" finds "Eggs". An Arabic word also
+ * comes without "ال" / "وال" in front and without a feminine or plural ending, so "مقطعة" finds "ومقطّعات" and "الفواكه" finds
+ * "فواكه". The word as given is always kept, so text compared without `searchText` still matches it.
+ */
 export function wordForms(term: string): string[] {
   const forms = new Set([term]);
-  if (term.length > 3) {
+  const plain = searchText(term);
+  forms.add(plain);
+  if (/\p{Script=Arabic}/u.test(plain)) {
+    let stem = plain;
+    for (const prefix of ["وال", "ال"]) {
+      if (stem.startsWith(prefix) && stem.length - prefix.length >= 3) {
+        stem = stem.slice(prefix.length);
+        break;
+      }
+    }
+    forms.add(stem);
+    for (const ending of ["ات", "ه"]) {
+      if (stem.endsWith(ending) && stem.length - ending.length >= 3) {
+        forms.add(stem.slice(0, -ending.length));
+        break;
+      }
+    }
+  } else if (term.length > 3) {
     if (term.endsWith("ies")) forms.add(`${term.slice(0, -3)}y`);
     if (term.endsWith("es")) forms.add(term.slice(0, -2));
     if (term.endsWith("s")) forms.add(term.slice(0, -1));

@@ -643,7 +643,7 @@ function commerceTools(ctx: ToolContext, commerce: CommerceService): Tool[] {
             const o = h.offering;
             const variants = (o.variants ?? []).filter((v) => v.isActive);
             const vtext = variants.length ? ` variants: ${variants.map((v) => `${v.id}=${localized(v.name, lang)} ${money(v.priceMinor ?? o.priceMinor, o.currency)}${v.stock !== undefined ? ` (${v.stock} left)` : ""}`).join(", ")}` : h.stock !== undefined ? ` (${h.stock} left)` : "";
-            return `${o.id}: ${localized(o.name, lang)} from ${money(h.priceMinor, o.currency)}${h.available ? "" : " SOLD OUT"}${o.description ? ` - ${localized(o.description, lang)}` : ""}${vtext}${o.imageUrl ? " [photo]" : ""}`;
+            return `${o.id}: ${localized(o.name, lang)} from ${money(h.priceMinor, o.currency)}${h.available ? "" : " SOLD OUT"}${o.description ? ` - ${localized(o.description, lang)}` : ""}${h.categoryName ? ` [shelf: ${localized(h.categoryName, lang)}]` : ""}${vtext}${o.imageUrl ? " [photo]" : ""}`;
           })
           .join("\n");
       }),
@@ -732,15 +732,15 @@ function groceryTools(ctx: ToolContext, commerce: CommerceService): Tool[] {
   return [
     betaZodTool({
       name: "find_items",
-      description: "Looks up several shopping-list lines at once. Give one short query per item the customer named (the product words, with brand or size when they said one), in English: the catalog is in English. Returns up to five matching products per query with ids, pack sizes and prices. Call before adding or quoting anything.",
+      description: "Looks up several shopping-list lines at once. Give one short query per item the customer named (the product words, with brand or size when they said one), in English: the catalog is in English. Returns up to five matching products per query with ids, pack sizes, prices and the shelf each sits on, and says how many more match. A product counts as what its shelf says: everything on a \"cut fruit\" shelf is cut fruit even when its name only says \"plate\". Call before adding or quoting anything.",
       inputSchema: z.object({ queries: z.array(z.string().min(1).max(80)).min(1).max(20) }),
       run: traced(ctx, "find_items", async ({ queries }) => {
         const found = await commerce.searchMany(tenantId, queries, { language: lang, limit: 5, plainFirst: true });
         return found
-          .map(({ query, matches }) =>
+          .map(({ query, matches, total }) =>
             matches.length === 0
               ? `"${query}": nothing matches. Try other words once; if still nothing, tell the customer it is not in the shop.`
-              : `"${query}":\n${matches.map((h) => `  ${h.offering.id}: ${localized(h.offering.name, lang)} ${money(h.priceMinor, h.offering.currency)}${h.available ? "" : " SOLD OUT"}${h.offering.description ? ` (${localized(h.offering.description, lang)})` : ""}${h.offering.imageUrl ? " [photo]" : ""}`).join("\n")}`,
+              : `"${query}":\n${matches.map((h) => `  ${h.offering.id}: ${localized(h.offering.name, lang)} ${money(h.priceMinor, h.offering.currency)}${h.available ? "" : " SOLD OUT"}${h.offering.description ? ` (${localized(h.offering.description, lang)})` : ""}${h.categoryName ? ` [shelf: ${localized(h.categoryName, lang)}]` : ""}${h.offering.imageUrl ? " [photo]" : ""}`).join("\n")}${total > matches.length ? `\n  +${total - matches.length} more match; ask which kind or size, or search again with more words to see them` : ""}`,
           )
           .join("\n");
       }),
