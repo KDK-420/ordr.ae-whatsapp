@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { type FormEvent, useEffect, useState } from "react";
-import { type Category, getCatalog } from "@/lib/api";
+import { changePassword, type Category, getCatalog } from "@/lib/api";
 import { I18nProvider, useT } from "@/lib/i18n";
 import { Shell } from "@/components/shell";
 import { type Branch, createBranch, MODULE_LABELS, type Station, type SuiteModule, SWATCHES, updateBranch } from "@/lib/suite";
@@ -100,6 +100,8 @@ export function SuiteSettings() {
   return (
     <AppFrame nav={HOME_NAV} title="Settings">
       <div className="grid max-w-4xl gap-4">
+        <YourAccountCard user={suite.user} />
+
         <Card className="p-5">
           <h2 className="text-sm font-semibold">Your apps</h2>
           <ul className="mt-3 flex flex-wrap gap-2">
@@ -154,6 +156,90 @@ export function SuiteSettings() {
       </div>
       {editing ? <BranchDialog branch={editing === "new" ? null : editing} categories={categories} onClose={() => setEditing(null)} onSaved={reload} /> : null}
     </AppFrame>
+  );
+}
+
+/**
+ * Who is signed in on this device, and the only place a staff member can change their own
+ * password without leaving the staff apps. The account pages live on the dashboard side
+ * (/settings/password), which these apps never link to, so someone who signs in at
+ * <shop>.ordr.ae/admin had no way to replace the password they were handed.
+ */
+function YourAccountCard({ user }: { user: { name: string; email: string; role: string } }) {
+  const [open, setOpen] = useState(false);
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [again, setAgain] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  const close = () => {
+    setOpen(false);
+    setCurrent("");
+    setNext("");
+    setAgain("");
+    setError(null);
+  };
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (next !== again) {
+      setError("The two new passwords are not the same.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await changePassword(current, next);
+      setDone(true);
+      close();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not change the password");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card className="p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-sm font-semibold">Your account</h2>
+          <p className="mt-1 font-medium">{user.name}</p>
+          <p className="truncate text-sm text-si/60">{user.email}</p>
+          <p className="mt-1 text-xs text-si/55">You sign in with this email. {user.role === "owner" ? "As an owner you can also add staff and reset their passwords." : "Your owner can reset your password if you forget it."}</p>
+        </div>
+        <button onClick={() => { setDone(false); setOpen(true); }} className={ghostButton}>
+          Change password
+        </button>
+      </div>
+      {done ? <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Your password is changed. Use the new one next time you sign in.</p> : null}
+      {open ? (
+        <Modal title="Change your password" onClose={close}>
+          <form onSubmit={save} className="space-y-3">
+            <label className="block text-sm font-medium">
+              Your password now
+              <input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required className={inputClass} />
+            </label>
+            <label className="block text-sm font-medium">
+              New password
+              <input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required minLength={8} className={inputClass} />
+            </label>
+            <label className="block text-sm font-medium">
+              New password again
+              <input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} required minLength={8} className={inputClass} />
+            </label>
+            <p className="text-xs text-si/55">At least 8 characters. Choose something you can remember; you will type it on this screen.</p>
+            {error ? <p className="text-sm text-red-700">{error}</p> : null}
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" onClick={close} className={ghostButton}>Cancel</button>
+              <button type="submit" disabled={busy} className={primaryButton}>{busy ? "Saving…" : "Change password"}</button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+    </Card>
   );
 }
 

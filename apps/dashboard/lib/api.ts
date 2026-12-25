@@ -256,6 +256,12 @@ export const resetUserPassword = (id: string) => call<{ temporaryPassword: strin
 export const changePassword = (currentPassword: string, newPassword: string) =>
   call<void>("/merchant/me/password", { method: "POST", body: JSON.stringify({ currentPassword, newPassword }) });
 
+/**
+ * Gives the session cookie a full lifetime again. A till is signed in once and used every day,
+ * so its session must be renewed while it is in use rather than expiring on a fixed date.
+ */
+export const refreshSession = () => call<{ expiresAt: string }>("/merchant/auth/refresh", { method: "POST" });
+
 export const listTemplates = () => call<TemplateList>("/merchant/templates");
 export const submitTemplates = () => call<{ templates: MessageTemplate[] }>("/merchant/templates/submit", { method: "POST" });
 export const syncTemplates = () => call<{ templates: MessageTemplate[] }>("/merchant/templates/sync", { method: "POST" });

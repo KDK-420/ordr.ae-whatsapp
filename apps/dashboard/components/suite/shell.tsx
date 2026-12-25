@@ -6,6 +6,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { useLightOnly } from "@/components/auth/light-only";
 import { logout } from "@/lib/api";
 import { customerSlug } from "@/lib/hosts";
+import { useKeepSignedIn } from "@/lib/keep-signed-in";
 import { getSuite, type Branch, staffTheme, staffThemeStyle, type SuiteModule, type SuiteView, type Theme } from "@/lib/suite";
 import { Icon, type IconName } from "./icons";
 
@@ -74,6 +75,9 @@ export function SuiteProvider({ base: serverBase, hostSlug: serverSlug, children
   // The staff apps have one light look (the kitchen screen is dark by design). On a shop's own address /admin/* also matches
   // the dashboard's pre-paint script, which may have switched the page to the dashboard's dark theme: undo that here.
   useLightOnly();
+
+  // A till is signed in once and used every day; keep that session alive while the page is open.
+  useKeepSignedIn();
 
   useEffect(() => {
     void reload();
