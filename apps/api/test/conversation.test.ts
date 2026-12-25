@@ -189,6 +189,35 @@ describe("ConversationService", () => {
     expect(conv.status).toBe("bot");
   });
 
+  it("takes a quiet chat back from the team after the shop's minutes, and never before or without the setting", async () => {
+    const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000);
+    await send(fixtures.textMessageWebhook("hi", h.base));
+    const conv = [...h.conversations.conversations.values()][0]!;
+    await h.conversations.setConversationStatus(conv.id, "human");
+    // No setting: a chat taken over an hour ago stays with the team.
+    conv.handedOverAt = minutesAgo(60);
+    await send(fixtures.textMessageWebhook("hello?", h.base));
+    expect(h.sender.to("971500000001")).toHaveLength(1);
+    expect(conv.status).toBe("human");
+    // 15 minutes, and a staff member replied 5 minutes ago: still theirs.
+    await h.tenants.updateSettings("tenant_seed", { handBackAfterMinutes: 15 });
+    await h.conversations.markStaffReply(conv.id, minutesAgo(5));
+    await send(fixtures.textMessageWebhook("still there?", h.base));
+    expect(h.sender.to("971500000001")).toHaveLength(1);
+    expect(conv.status).toBe("human");
+    // Their last reply was 16 minutes ago: the assistant says sorry once and answers.
+    await h.conversations.markStaffReply(conv.id, minutesAgo(16));
+    await send(fixtures.textMessageWebhook("menu please", h.base));
+    const bodies = h.sender.to("971500000001").map(bodyOf);
+    expect(conv.status).toBe("bot");
+    expect(bodies[1]).toBe("Sorry for the wait. I can help you now.");
+    expect(bodies.length).toBeGreaterThan(2);
+    // Back with the assistant, the next message gets no second apology.
+    const before = bodies.length;
+    await send(fixtures.textMessageWebhook("menu", h.base));
+    expect(h.sender.to("971500000001").slice(before).map(bodyOf)).not.toContain("Sorry for the wait. I can help you now.");
+  });
+
   it("holds the bot while an operator is typing: a staff reply in time skips the bot, silence lets it answer", async () => {
     await send(fixtures.textMessageWebhook("hi", h.base));
     const conv = [...h.conversations.conversations.values()][0]!;

@@ -44,6 +44,28 @@ export interface OpenRequestInfo {
   sinceMinutes: number;
 }
 
+/** Said once when the assistant takes a chat back that a person left unanswered. */
+const BACK_FROM_STAFF: Record<string, string> = {
+  en: "Sorry for the wait. I can help you now.",
+  ar: "آسفين على التأخير، أقدر أساعدك الحين.",
+};
+
+/**
+ * Minutes a taken-over chat may go without a staff reply before the assistant answers again, from the shop's
+ * `handBackAfterMinutes` setting; 0 (the default) keeps a taken-over chat with the team until they hand it back.
+ */
+export function handBackMinutes(settings: Record<string, unknown>): number {
+  const n = Number(settings.handBackAfterMinutes);
+  return Number.isFinite(n) && n > 0 ? Math.min(Math.round(n), 24 * 60) : 0;
+}
+
+/** True when a chat with a person has waited longer than the shop allows since the team last spoke (or took it). */
+export function staffWentQuiet(conversation: { handedOverAt?: Date; lastStaffReplyAt?: Date }, minutes: number, at: Date): boolean {
+  if (minutes <= 0) return false;
+  const last = Math.max(conversation.handedOverAt?.getTime() ?? 0, conversation.lastStaffReplyAt?.getTime() ?? 0);
+  return last > 0 && at.getTime() - last >= minutes * 60_000;
+}
+
 const APOLOGY: Record<string, string> = {
   en: "Sorry, something went wrong on our side. Please send \"menu\" to try again.",
   ar: "عذراً، حدث خطأ من جانبنا. يرجى إرسال \"القائمة\" للمحاولة مرة أخرى.",
@@ -147,6 +169,13 @@ export class ConversationService {
     const spoken = event.content.kind === "text" ? event.content.text : (received?.payload.transcript ?? received?.payload.caption);
     const language = session?.language ?? customer.language ?? (spoken ? detectLanguage(spoken, blueprint.languages, tenant.defaultLanguage) : tenant.defaultLanguage);
 
+    // A shop can let the assistant take a chat back when the person who took it has gone quiet, so a customer is never left unanswered.
+    const backFromStaff = !globalFlow && conversation.status === "human" && staffWentQuiet(conversation, handBackMinutes(tenant.settings), receivedAt);
+    if (backFromStaff) {
+      await this.conversations.setConversationStatus(conversation.id, "bot");
+      conversation.status = "bot";
+      this.logger.log(`conversation ${conversation.id}: no staff reply for ${handBackMinutes(tenant.settings)} min, the assistant answers again`);
+    }
     if (!globalFlow && conversation.status === "human") {
       // Someone pressed "Take over": the bot stays out until they hand back or the customer asks for the menu.
       this.markRead(ctx, event.messageId, false);
@@ -160,6 +189,7 @@ export class ConversationService {
     }
     // The bot will answer: show "typing…" while the flow or the model works on it.
     this.markRead(ctx, event.messageId, true);
+    if (backFromStaff) await this.deliver(ctx, conversation.id, event.from, [text(BACK_FROM_STAFF[language] ?? BACK_FROM_STAFF.en!)]);
     const baseContext = {
       tenant: { id: tenant.id, name: tenant.name },
       customer: { id: customer.id, waId: customer.waId, name: customer.name ?? "" },
