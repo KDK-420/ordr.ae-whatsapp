@@ -9,7 +9,7 @@ const ProductId = z.string().min(1).max(150);
 export const ShopSessionSchema = z.object({ language: Language });
 export const ShopQuantitySchema = z.object({ quantity: z.number().int().min(0).max(50), language: Language });
 const OptionIds = z.array(z.string().min(1).max(150)).max(20).optional();
-export const ShopAddSchema = z.object({ lines: z.array(z.object({ productId: ProductId, quantity: z.number().int().min(1).max(50), optionIds: OptionIds })).min(1).max(60), language: Language });
+export const ShopAddSchema = z.object({ lines: z.array(z.object({ productId: ProductId, quantity: z.number().int().min(1).max(50), optionIds: OptionIds, notes: z.string().trim().max(200).optional() })).min(1).max(60), language: Language });
 export const ShopListSchema = z.object({
   text: z.string().max(4000).optional(),
   // A phone photo scaled down by the page; four megabytes of base64 is far more than a readable list needs.

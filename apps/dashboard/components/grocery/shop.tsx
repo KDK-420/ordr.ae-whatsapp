@@ -781,6 +781,7 @@ function OptionPicker({ product, onDone }: { product: ShopProduct; onDone: () =>
   const [count, setCount] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState("");
   const chosen = groups.flatMap((g) => g.options.filter((o) => picked[g.id]?.includes(o.id)));
   const ready = groups.every((g) => (picked[g.id]?.length ?? 0) >= g.minSelect);
   const unit = product.priceMinor + chosen.reduce((n, o) => n + o.priceDeltaMinor, 0);
@@ -794,7 +795,7 @@ function OptionPicker({ product, onDone }: { product: ShopProduct; onDone: () =>
     setBusy(true);
     setError(null);
     try {
-      await addChosen(product.id, chosen.map((o) => o.id), count);
+      await addChosen(product.id, chosen.map((o) => o.id), count, note);
       say(t("added"));
       onDone();
     } catch (err) {
@@ -832,6 +833,18 @@ function OptionPicker({ product, onDone }: { product: ShopProduct; onDone: () =>
           </div>
         </fieldset>
       ))}
+      <label className="block">
+        <span className="text-sm font-bold text-[#0F1F17]">{t("noteLabel")}</span>
+        <textarea
+          value={note}
+          onChange={(e) => setNote(e.target.value.slice(0, 200))}
+          maxLength={200}
+          rows={2}
+          dir="auto"
+          placeholder={t("notePlaceholder")}
+          className="mt-2 w-full resize-none rounded-2xl bg-[#0F1F17]/[0.05] px-4 py-3 text-sm text-[#0F1F17] outline-none placeholder:text-[#0F1F17]/40 focus:ring-2 focus:ring-[var(--g-primary)]"
+        />
+      </label>
       {error ? (
         <p role="alert" className="rounded-[12px] bg-[#FDECEC] px-3.5 py-2.5 text-sm font-medium text-[#B42318]">
           {error}
@@ -864,6 +877,9 @@ function OptionPicker({ product, onDone }: { product: ShopProduct; onDone: () =>
 function ProductSheet({ product, onClose, go }: { product: ShopProduct; onClose: () => void; go: Go }) {
   const { shop, t } = useShop();
   const facts = useFacts();
+  // A plain product takes a special request only when the customer asks to add one.
+  const [noting, setNoting] = useState(false);
+  useEffect(() => setNoting(false), [product.id]);
   const index = shop.categories.findIndex((c) => c.id === product.categoryId);
   const category = shop.categories[index];
   const more = useMemo(() => shop.products.filter((p) => p.categoryId === product.categoryId && p.id !== product.id && !p.soldOut).slice(0, 4), [shop.products, product]);
@@ -921,12 +937,18 @@ function ProductSheet({ product, onClose, go }: { product: ShopProduct; onClose:
                   </li>
                 ))}
               </ul>
-              {product.modifierGroups?.length ? (
-                <OptionPicker product={product} onDone={onClose} />
+              {product.modifierGroups?.length || noting ? (
+                <OptionPicker key={product.id} product={product} onDone={onClose} />
               ) : (
-                <div className="mt-auto hidden pt-6 md:block">
-                  <AddButton product={product} large label={t("addToBasket")} />
-                </div>
+                <>
+                  <button type="button" onClick={() => setNoting(true)} className="mt-4 inline-flex items-center gap-1.5 self-start text-sm font-semibold text-[var(--g-primary)] hover:underline">
+                    <Glyph name="plus" size={15} strokeWidth={2.4} />
+                    {t("addNote")}
+                  </button>
+                  <div className="mt-auto hidden pt-6 md:block">
+                    <AddButton product={product} large label={t("addToBasket")} />
+                  </div>
+                </>
               )}
             </div>
           </div>
@@ -943,7 +965,7 @@ function ProductSheet({ product, onClose, go }: { product: ShopProduct; onClose:
             </div>
           ) : null}
         </div>
-        {product.modifierGroups?.length ? null : (
+        {product.modifierGroups?.length || noting ? null : (
           <div className="border-t border-[#0F1F17]/[0.08] bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:hidden">
             <AddButton product={product} large label={t("addToBasket")} />
           </div>

@@ -9,7 +9,7 @@ import { useShop } from "./state";
 export function useWhatsAppLink(): string | null {
   const { shop, lines, t } = useShop();
   if (!shop.whatsapp) return null;
-  const text = lines.length ? [t("whatsappHello"), ...lines.map((l) => `${l.quantity} x ${l.product.name}${l.options.length ? ` (${l.options.join(", ")})` : ""}`)].join("\n") : t("whatsappAsk", { shop: shop.name });
+  const text = lines.length ? [t("whatsappHello"), ...lines.map((l) => `${l.quantity} x ${l.product.name}${l.options.length ? ` (${l.options.join(", ")})` : ""}${l.notes ? ` - ${l.notes}` : ""}`)].join("\n") : t("whatsappAsk", { shop: shop.name });
   return `https://wa.me/${shop.whatsapp}?text=${encodeURIComponent(text.slice(0, 1800))}`;
 }
 
@@ -104,13 +104,18 @@ export function BasketDrawer({ onCheckout }: { onCheckout: () => void }) {
                         {line.options.join(" · ")}
                       </p>
                     ) : null}
+                    {line.notes ? (
+                      <p className="mt-0.5 line-clamp-2 text-xs italic text-[#0F1F17]/65" dir="auto">
+                        “{line.notes}”
+                      </p>
+                    ) : null}
                     <p className="mt-1 text-xs tabular-nums text-[#0F1F17]/55" dir="ltr">
                       {shop.currency} {amount(line.unitPriceMinor)}
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1.5">
                     <Price minor={line.unitPriceMinor * line.quantity} className="text-sm font-bold text-[#0F1F17]" />
-                    <Stepper product={line.product} line={line.optionIds.length ? line : undefined} size="sm" />
+                    <Stepper product={line.product} line={line} size="sm" />
                   </div>
                 </li>
               ))}

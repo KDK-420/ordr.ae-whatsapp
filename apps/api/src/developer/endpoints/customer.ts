@@ -134,7 +134,7 @@ const TrackedOrder = obj({
   "branch?": obj({ name: str(), "address?": str(), "phone?": str() }, "Where the order is made."),
   placedAt: dateTime(),
   "readyAt?": dateTime("When the kitchen marked it ready."),
-  items: arr(obj({ title: str(), quantity: int(), modifiers: arr(str(), "Chosen option names."), lineTotal: formatted("Line total") })),
+  items: arr(obj({ title: str(), quantity: int(), modifiers: arr(str(), "Chosen option names."), "notes?": str("The customer's request for this line, when there is one."), lineTotal: formatted("Line total") })),
   subtotal: formatted("Subtotal"),
   "deliveryFee?": formatted("Delivery fee (missing when there is none)"),
   "discount?": formatted("Discount (missing when there is none)"),

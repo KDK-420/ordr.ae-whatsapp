@@ -17,6 +17,8 @@ export interface BasketLine {
   optionIds: string[];
   /** The chosen options' names, e.g. ["Large"]. */
   options: string[];
+  /** The customer's request for this line. */
+  notes?: string;
   unitPriceMinor: number;
 }
 
@@ -27,6 +29,7 @@ interface Held {
   quantity: number;
   optionIds: string[];
   options: string[];
+  notes?: string;
   unitPriceMinor?: number;
 }
 
@@ -47,7 +50,7 @@ interface ShopState {
   /** One basket line, a product with its chosen options. */
   setLine: (key: string, quantity: number) => void;
   /** Adds a product with the options the customer chose; the shop says no when a required one is missing. */
-  addChosen: (productId: string, optionIds: string[], quantity: number) => Promise<void>;
+  addChosen: (productId: string, optionIds: string[], quantity: number, notes?: string) => Promise<void>;
   lines: BasketLine[];
   count: number;
   subtotalMinor: number;
@@ -149,7 +152,7 @@ export function ShopProvider({ shop, base, children }: { shop: PublicShop; base:
   const visitor = useCallback(() => session.current ?? fresh(), [fresh]);
 
   const adopt = useCallback((lines: BasketViewLine[]) => {
-    setBasket(lines.map((l) => ({ key: l.lineId, id: l.productId, quantity: l.quantity, optionIds: l.optionIds ?? [], options: l.options ?? [], unitPriceMinor: l.unitPriceMinor })));
+    setBasket(lines.map((l) => ({ key: l.lineId, id: l.productId, quantity: l.quantity, optionIds: l.optionIds ?? [], options: l.options ?? [], ...(l.notes ? { notes: l.notes } : {}), unitPriceMinor: l.unitPriceMinor })));
   }, []);
 
   /** Runs a basket call; when the shop no longer knows this visitor, starts a new visit and puts the basket back. */
@@ -160,7 +163,7 @@ export function ShopProvider({ shop, base, children }: { shop: PublicShop; base:
       } catch (err) {
         if (!(err instanceof ShopError) || err.status !== 401) throw err;
         const v = await fresh();
-        const lines = current.current.filter((l) => !pending.current.has(l.key)).map((l) => ({ productId: l.id, quantity: l.quantity, ...(l.optionIds.length ? { optionIds: l.optionIds } : {}) }));
+        const lines = current.current.filter((l) => !pending.current.has(l.key)).map((l) => ({ productId: l.id, quantity: l.quantity, ...(l.optionIds.length ? { optionIds: l.optionIds } : {}), ...(l.notes ? { notes: l.notes } : {}) }));
         if (lines.length) await shopAdd(shop.slug, v.token, lines);
         return run(v);
       }
@@ -208,15 +211,16 @@ export function ShopProvider({ shop, base, children }: { shop: PublicShop; base:
   const setLine = useCallback(
     (key: string, quantity: number) => {
       const line = current.current.find((l) => l.key === key);
-      if (line) hold(key, line.id, line.optionIds.length === 0, quantity);
+      if (line) hold(key, line.id, line.optionIds.length === 0 && !line.notes, quantity);
     },
     [hold],
   );
 
   const addChosen = useCallback(
-    async (productId: string, optionIds: string[], quantity: number) => {
+    async (productId: string, optionIds: string[], quantity: number, notes?: string) => {
       await chain.current;
-      const view = await withVisitor((v) => shopAdd(shop.slug, v.token, [{ productId, quantity, optionIds }]));
+      const note = notes?.replace(/\s+/g, " ").trim();
+      const view = await withVisitor((v) => shopAdd(shop.slug, v.token, [{ productId, quantity, optionIds, ...(note ? { notes: note } : {}) }]));
       adopt(view.lines);
     },
     [withVisitor, shop.slug, adopt],
@@ -268,7 +272,7 @@ export function ShopProvider({ shop, base, children }: { shop: PublicShop; base:
   }, [shop.slug, lang, adopt]);
 
   const lines = useMemo(
-    () => basket.flatMap((l): BasketLine[] => (byId.has(l.id) ? [{ key: l.key, product: byId.get(l.id)!, quantity: l.quantity, optionIds: l.optionIds, options: l.options, unitPriceMinor: l.unitPriceMinor ?? byId.get(l.id)!.priceMinor }] : [])),
+    () => basket.flatMap((l): BasketLine[] => (byId.has(l.id) ? [{ key: l.key, product: byId.get(l.id)!, quantity: l.quantity, optionIds: l.optionIds, options: l.options, notes: l.notes, unitPriceMinor: l.unitPriceMinor ?? byId.get(l.id)!.priceMinor }] : [])),
     [basket, byId],
   );
   const value: ShopState = {

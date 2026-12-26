@@ -306,6 +306,8 @@ export interface CartLine {
   variantTitle?: string;
   /** Chosen options (a size, a flavour), in the product's group order; the same product with other options is another line. */
   modifiers?: CartModifier[];
+  /** The customer's request for this line ("no sugar"); the same product with another note is another line. */
+  notes?: string;
   quantity: number;
   unitPriceMinor: number;
   lineTotalMinor: number;

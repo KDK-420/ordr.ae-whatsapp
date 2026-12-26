@@ -741,7 +741,7 @@ function groceryTools(ctx: ToolContext, commerce: CommerceService): Tool[] {
     const cart = await commerce.cart(tenantId, customerId);
     if (!cart || cart.items.length === 0) return "The basket is empty.";
     const q = await commerce.quote(tenantId, cart);
-    const lines = q.items.map((l) => `${l.quantity} x ${l.title}${l.modifiers?.length ? ` (${l.modifiers.map((m) => m.title).join(", ")})` : ""} = ${money(l.lineTotalMinor, q.currency)} [product_id ${l.offeringId}${l.modifiers?.length ? `, option_ids ${l.modifiers.map((m) => m.optionId).join(",")}` : ""}]`);
+    const lines = q.items.map((l) => `${l.quantity} x ${l.title}${l.modifiers?.length ? ` (${l.modifiers.map((m) => m.title).join(", ")})` : ""}${l.notes ? ` note "${l.notes}"` : ""} = ${money(l.lineTotalMinor, q.currency)} [product_id ${l.offeringId}${l.modifiers?.length ? `, option_ids ${l.modifiers.map((m) => m.optionId).join(",")}` : ""}]`);
     const fee = feeMinor > 0 ? `Delivery adds ${money(feeMinor, q.currency)}: ${money(q.totalMinor + feeMinor, q.currency)} delivered, ${money(q.totalMinor, q.currency)} for pickup.` : "Delivery is free.";
     // Below the shop's minimum there is no delivery at all: the assistant offers pickup or something worth adding, never a delivery the order would refuse.
     const delivery =
@@ -775,12 +775,12 @@ function groceryTools(ctx: ToolContext, commerce: CommerceService): Tool[] {
     betaZodTool({
       name: "add_to_basket",
       description: "Adds one or more products to the basket, each with how many packs. Use ids from find_items. For a product sold in sizes or options, give the chosen option ids (a required choice must be given; the same product in another size is another line). Lines that cannot be added are reported; the rest are added.",
-      inputSchema: z.object({ items: z.array(z.object({ product_id: z.string(), quantity: z.number().int().min(1).max(50).default(1), option_ids: z.array(z.string()).max(10).optional().describe("Chosen options, e.g. the Large size") })).min(1).max(30) }),
+      inputSchema: z.object({ items: z.array(z.object({ product_id: z.string(), quantity: z.number().int().min(1).max(50).default(1), option_ids: z.array(z.string()).max(10).optional().describe("Chosen options, e.g. the Large size"), note: z.string().max(200).optional().describe("The customer's request for this item only, e.g. no sugar") })).min(1).max(30) }),
       run: traced(ctx, "add_to_basket", async ({ items }) => {
         const problems: string[] = [];
         for (const item of items) {
           try {
-            await commerce.addToCart(tenantId, customerId, { offeringId: item.product_id, optionIds: item.option_ids, quantity: item.quantity, language: lang, conversationId });
+            await commerce.addToCart(tenantId, customerId, { offeringId: item.product_id, optionIds: item.option_ids, notes: item.note, quantity: item.quantity, language: lang, conversationId });
           } catch (err) {
             if (!(err instanceof CommerceError)) throw err;
             problems.push(`${item.product_id}: ${err.message}`);

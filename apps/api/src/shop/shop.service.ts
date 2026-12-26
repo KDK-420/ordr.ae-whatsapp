@@ -63,7 +63,7 @@ export interface PublicShop {
 
 export interface BasketView {
   /** One line per product and chosen options; lineId names the line for PUT basket/lines/:lineId. */
-  lines: Array<{ lineId: string; productId: string; name: string; optionIds: string[]; options: string[]; imageUrl?: string; quantity: number; unitPriceMinor: number; lineTotalMinor: number }>;
+  lines: Array<{ lineId: string; productId: string; name: string; optionIds: string[]; options: string[]; notes?: string; imageUrl?: string; quantity: number; unitPriceMinor: number; lineTotalMinor: number }>;
   count: number;
   subtotalMinor: number;
   currency: string;
@@ -213,16 +213,16 @@ export class ShopService {
    * A single line with options chosen is one product picked on the page: a refusal ("only 2 left") is the answer.
    * Otherwise, as for a list, lines that cannot be added are skipped.
    */
-  async addMany(tenant: Tenant, session: WebSessionRecord, lines: Array<{ productId: string; quantity: number; optionIds?: string[] }>, requestedLanguage?: string): Promise<BasketView & { skipped: string[] }> {
+  async addMany(tenant: Tenant, session: WebSessionRecord, lines: Array<{ productId: string; quantity: number; optionIds?: string[]; notes?: string }>, requestedLanguage?: string): Promise<BasketView & { skipped: string[] }> {
     const skipped: string[] = [];
-    if (lines.length === 1 && lines[0]!.optionIds) {
+    if (lines.length === 1 && (lines[0]!.optionIds || lines[0]!.notes)) {
       const [line] = lines;
-      await this.guard(() => this.commerce.addToCart(tenant.id, session.customerId, { offeringId: line!.productId, optionIds: line!.optionIds, quantity: line!.quantity, language: tenant.defaultLanguage, conversationId: session.conversationId }));
+      await this.guard(() => this.commerce.addToCart(tenant.id, session.customerId, { offeringId: line!.productId, optionIds: line!.optionIds, notes: line!.notes, quantity: line!.quantity, language: tenant.defaultLanguage, conversationId: session.conversationId }));
       return { ...(await this.basket(tenant, session, requestedLanguage)), skipped };
     }
     for (const line of lines) {
       try {
-        await this.commerce.addToCart(tenant.id, session.customerId, { offeringId: line.productId, optionIds: line.optionIds, quantity: line.quantity, language: tenant.defaultLanguage, conversationId: session.conversationId });
+        await this.commerce.addToCart(tenant.id, session.customerId, { offeringId: line.productId, optionIds: line.optionIds, notes: line.notes, quantity: line.quantity, language: tenant.defaultLanguage, conversationId: session.conversationId });
       } catch (err) {
         if (!(err instanceof CommerceError)) throw err;
         skipped.push(line.productId);
@@ -334,7 +334,7 @@ export class ShopService {
       }
       const names = new Map(liveGroups(o).flatMap((g) => g.options).map((op) => [op.id, localized(op.name, language, tenant.defaultLanguage)]));
       const unit = o.priceMinor + chosen.reduce((n, m) => n + m.priceDeltaMinor, 0);
-      return [{ lineId: lineKey(line), productId: o.id, name: localized(o.name, language, tenant.defaultLanguage), optionIds: chosen.map((m) => m.optionId), options: chosen.map((m) => names.get(m.optionId) ?? m.title), imageUrl: o.imageUrl, quantity: line.quantity, unitPriceMinor: unit, lineTotalMinor: unit * line.quantity }];
+      return [{ lineId: lineKey(line), productId: o.id, name: localized(o.name, language, tenant.defaultLanguage), optionIds: chosen.map((m) => m.optionId), options: chosen.map((m) => names.get(m.optionId) ?? m.title), ...(line.notes ? { notes: line.notes } : {}), imageUrl: o.imageUrl, quantity: line.quantity, unitPriceMinor: unit, lineTotalMinor: unit * line.quantity }];
     });
     return { lines, count: lines.reduce((n, l) => n + l.quantity, 0), subtotalMinor: lines.reduce((n, l) => n + l.lineTotalMinor, 0), currency: cart?.currency ?? catalogue.offerings[0]?.currency ?? "AED" };
   }

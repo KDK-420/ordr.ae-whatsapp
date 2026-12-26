@@ -68,6 +68,8 @@ export interface BasketViewLine {
   name: string;
   optionIds: string[];
   options: string[];
+  /** The customer's request for this line ("no sugar"). */
+  notes?: string;
   imageUrl?: string;
   quantity: number;
   unitPriceMinor: number;
@@ -128,7 +130,7 @@ export const shopSession = (slug: string, language: string) => call<{ sessionId:
 export const shopBasket = (slug: string, token: string, language: string) => call<Basket>(`${shop(slug)}/basket?lang=${language}`, {}, token);
 export const shopSetQuantity = (slug: string, token: string, productId: string, quantity: number) => call<Basket>(`${shop(slug)}/basket/items/${encodeURIComponent(productId)}`, json({ quantity }, "PUT"), token);
 export const shopSetLine = (slug: string, token: string, lineId: string, quantity: number) => call<Basket>(`${shop(slug)}/basket/lines/${encodeURIComponent(lineId)}`, json({ quantity }, "PUT"), token);
-export const shopAdd = (slug: string, token: string, lines: Array<{ productId: string; quantity: number; optionIds?: string[] }>) => call<Basket & { skipped: string[] }>(`${shop(slug)}/basket/items`, json({ lines }), token);
+export const shopAdd = (slug: string, token: string, lines: Array<{ productId: string; quantity: number; optionIds?: string[]; notes?: string }>) => call<Basket & { skipped: string[] }>(`${shop(slug)}/basket/items`, json({ lines }), token);
 export const shopEmpty = (slug: string, token: string) => call<Basket>(`${shop(slug)}/basket`, { method: "DELETE" }, token);
 export const shopReadList = (slug: string, token: string, input: { text?: string; photo?: ListPhoto; language: string }) => call<{ smart: boolean; matches: ListMatch[] }>(`${shop(slug)}/list`, json(input), token);
 export const shopCheckout = (slug: string, token: string, input: CheckoutInput) => call<{ token: string; order: TrackedOrder }>(`${shop(slug)}/checkout`, json(input), token);

@@ -555,7 +555,7 @@ export interface TrackedOrder {
   branch?: { name: string; address?: string; phone?: string };
   placedAt: string;
   readyAt?: string;
-  items: Array<{ title: string; quantity: number; modifiers: string[]; lineTotal: string }>;
+  items: Array<{ title: string; quantity: number; modifiers: string[]; notes?: string; lineTotal: string }>;
   subtotal: string;
   deliveryFee?: string;
   discount?: string;

@@ -85,7 +85,7 @@ const WORDS: Record<Lang, Record<string, string>> = {
 /** " (Large)" for a line with a variant or chosen options; empty otherwise. */
 const choices = (i: Order["items"][number]) => {
   const named = [i.variantTitle, ...(i.modifiers ?? []).map((m) => m.title)].filter(Boolean);
-  return named.length ? ` (${named.join(", ")})` : "";
+  return (named.length ? ` (${named.join(", ")})` : "") + (i.notes ? ` "${i.notes}"` : "");
 };
 
 /** "2 × Banana 1 kg, 1 × Mango box (Large)". */

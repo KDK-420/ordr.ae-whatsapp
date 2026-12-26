@@ -61,9 +61,26 @@ export function chooseOptions(offering: Pick<Offering, "name" | "modifierGroups"
   return chosen;
 }
 
-/** One basket line per product, variant and set of options. */
-export function lineKey(line: { offeringId: string; variantId?: string; modifiers?: Array<{ optionId: string }> }): string {
-  return [line.offeringId, line.variantId ?? "", ...(line.modifiers ?? []).map((m) => m.optionId)].join("~");
+/** Most a line's note may hold. */
+export const MAX_LINE_NOTE = 200;
+
+/** A line's note as kept: one line of text, trimmed and capped; nothing when empty. */
+export function lineNote(text: string | undefined | null): string | undefined {
+  const note = (text ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_LINE_NOTE).trim();
+  return note || undefined;
+}
+
+/** A short fingerprint of a note, so a line's key stays short whatever the note says. */
+function noteMark(note: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < note.length; i++) h = Math.imul(h ^ note.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36);
+}
+
+/** One basket line per product, variant, set of options and note. */
+export function lineKey(line: { offeringId: string; variantId?: string; modifiers?: Array<{ optionId: string }>; notes?: string }): string {
+  const key = [line.offeringId, line.variantId ?? "", ...(line.modifiers ?? []).map((m) => m.optionId)].join("~");
+  return line.notes ? `${key}~#${noteMark(line.notes)}` : key;
 }
 
 /**
@@ -151,7 +168,7 @@ export class CommerceService {
   }
 
   /** Adds or raises a line after checking the item exists and has stock for the requested total. */
-  async addToCart(tenantId: string, customerId: string, input: { offeringId: string; variantId?: string; optionIds?: string[]; quantity: number; language?: string; conversationId?: string }): Promise<CartRecord> {
+  async addToCart(tenantId: string, customerId: string, input: { offeringId: string; variantId?: string; optionIds?: string[]; notes?: string; quantity: number; language?: string; conversationId?: string }): Promise<CartRecord> {
     if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > 50) throw new CommerceError("invalid", "quantity must be between 1 and 50");
     const offering = await this.product(tenantId, input.offeringId);
     if (!offering) throw new CommerceError("not_found", "that product is not available");
@@ -163,7 +180,8 @@ export class CommerceService {
     }
     const modifiers = chooseOptions(offering, input.optionIds, input.language ?? "en");
     const cart = (await this.carts.findOpen(tenantId, customerId)) ?? (await this.carts.create(tenantId, customerId, offering.currency, input.conversationId));
-    const key = lineKey({ offeringId: offering.id, variantId: variant?.id, modifiers });
+    const notes = lineNote(input.notes);
+    const key = lineKey({ offeringId: offering.id, variantId: variant?.id, modifiers, notes });
     const existing = cart.items.find((l) => lineKey(l) === key);
     const wanted = (existing?.quantity ?? 0) + input.quantity;
     // Stock is the product's (or the variant's): every size of it in the basket counts.
@@ -177,7 +195,7 @@ export class CommerceService {
       existing.unitPriceMinor = unit;
       existing.lineTotalMinor = unit * wanted;
     } else {
-      cart.items.push({ offeringId: offering.id, variantId: variant?.id, title, variantTitle: variant ? localized(variant.name, input.language ?? "en") : undefined, ...(modifiers.length ? { modifiers } : {}), quantity: input.quantity, unitPriceMinor: unit, lineTotalMinor: unit * input.quantity });
+      cart.items.push({ offeringId: offering.id, variantId: variant?.id, title, variantTitle: variant ? localized(variant.name, input.language ?? "en") : undefined, ...(modifiers.length ? { modifiers } : {}), ...(notes ? { notes } : {}), quantity: input.quantity, unitPriceMinor: unit, lineTotalMinor: unit * input.quantity });
     }
     cart.conversationId = input.conversationId ?? cart.conversationId;
     cart.expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60_000).toISOString();
@@ -259,7 +277,7 @@ export class CommerceService {
           initialStatus: RETAIL_STATES.pendingPayment,
           fulfillmentType,
           source: input.source ?? "web",
-          items: q.items.map((l) => ({ offeringId: l.offeringId, variantId: l.variantId, variantTitle: l.variantTitle, title: l.title, quantity: l.quantity, unitPriceMinor: l.unitPriceMinor, modifiers: l.modifiers ?? [], lineTotalMinor: l.lineTotalMinor })),
+          items: q.items.map((l) => ({ offeringId: l.offeringId, variantId: l.variantId, variantTitle: l.variantTitle, title: l.title, quantity: l.quantity, unitPriceMinor: l.unitPriceMinor, modifiers: l.modifiers ?? [], lineTotalMinor: l.lineTotalMinor, ...(l.notes ? { notes: l.notes } : {}) })),
           currency: q.currency,
           subtotalMinor: q.subtotalMinor,
           deliveryFeeMinor: 0,
@@ -333,7 +351,7 @@ export class CommerceService {
         contactName: input.contact?.name,
         contactPhone: input.contact?.phone,
         publicToken: input.publicToken,
-        cart: { currency: q.currency, subtotalMinor: q.subtotalMinor, items: q.items.map((l) => ({ offeringId: l.offeringId, variantId: l.variantId, variantTitle: l.variantTitle, title: l.title, quantity: l.quantity, unitPriceMinor: l.unitPriceMinor, modifiers: l.modifiers ?? [], lineTotalMinor: l.lineTotalMinor })) },
+        cart: { currency: q.currency, subtotalMinor: q.subtotalMinor, items: q.items.map((l) => ({ offeringId: l.offeringId, variantId: l.variantId, variantTitle: l.variantTitle, title: l.title, quantity: l.quantity, unitPriceMinor: l.unitPriceMinor, modifiers: l.modifiers ?? [], lineTotalMinor: l.lineTotalMinor, ...(l.notes ? { notes: l.notes } : {}) })) },
         fulfillmentType: input.fulfillmentType,
         // A typed address has no coordinates; 0,0 marks "no pin", as on orders from the ordering website.
         deliveryLocation: input.fulfillmentType === "delivery" ? { latitude: pinned ? input.latitude! : 0, longitude: pinned ? input.longitude! : 0, address } : undefined,
@@ -358,28 +376,30 @@ export class CommerceService {
    * Sets one basket line to a quantity (0 removes it). The line is named by its key, or by the
    * product and its options; a product whose size must be chosen cannot be set without one.
    */
-  async setCartQuantity(tenantId: string, customerId: string, input: { offeringId?: string; optionIds?: string[]; lineKey?: string; quantity: number; language?: string; conversationId?: string }): Promise<CartRecord | null> {
+  async setCartQuantity(tenantId: string, customerId: string, input: { offeringId?: string; optionIds?: string[]; notes?: string; lineKey?: string; quantity: number; language?: string; conversationId?: string }): Promise<CartRecord | null> {
     if (!Number.isInteger(input.quantity) || input.quantity < 0 || input.quantity > 50) throw new CommerceError("invalid", "quantity must be between 0 and 50");
     const cart = await this.carts.findOpen(tenantId, customerId);
     let existing: CartLine | undefined;
     let offeringId = input.offeringId;
     let optionIds = input.optionIds;
+    let notes = lineNote(input.notes);
     if (input.lineKey) {
       existing = cart?.items.find((l) => lineKey(l) === input.lineKey);
       if (!existing) throw new CommerceError("not_found", "that line is not in the basket");
       offeringId = existing.offeringId;
       optionIds = (existing.modifiers ?? []).map((m) => m.optionId);
+      notes = existing.notes;
     } else {
       if (!offeringId) throw new CommerceError("invalid", "say which product");
       const want = [...new Set(optionIds ?? [])].sort().join(",");
-      existing = cart?.items.find((l) => l.offeringId === offeringId && !l.variantId && (l.modifiers ?? []).map((m) => m.optionId).sort().join(",") === want);
+      existing = cart?.items.find((l) => l.offeringId === offeringId && !l.variantId && (l.modifiers ?? []).map((m) => m.optionId).sort().join(",") === want && (l.notes ?? undefined) === notes);
     }
     if (input.quantity === 0) {
       if (!cart || !existing) return cart;
       cart.items = cart.items.filter((l) => l !== existing);
       return this.carts.save(cart);
     }
-    if (!existing) return this.addToCart(tenantId, customerId, { offeringId: offeringId!, optionIds, quantity: input.quantity, language: input.language, conversationId: input.conversationId });
+    if (!existing) return this.addToCart(tenantId, customerId, { offeringId: offeringId!, optionIds, notes, quantity: input.quantity, language: input.language, conversationId: input.conversationId });
     const offering = await this.product(tenantId, offeringId!);
     if (!offering) throw new CommerceError("not_found", "that product is not available");
     const modifiers = chooseOptions(offering, optionIds, input.language ?? "en");

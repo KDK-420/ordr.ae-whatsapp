@@ -107,7 +107,7 @@ export interface TrackedOrder {
   branch?: { name: string; address?: string; phone?: string };
   placedAt: string;
   readyAt?: string;
-  items: Array<{ title: string; quantity: number; modifiers: string[]; lineTotal: string }>;
+  items: Array<{ title: string; quantity: number; modifiers: string[]; notes?: string; lineTotal: string }>;
   subtotal: string;
   deliveryFee?: string;
   discount?: string;
@@ -255,7 +255,7 @@ export function toTracked(order: Order, language: string, vatInclusive: boolean,
     branch: branch ? { name: branch.name, address: branch.address, phone: branch.phone } : undefined,
     placedAt: order.createdAt,
     readyAt: order.readyAt,
-    items: order.items.map((i) => ({ title: i.title, quantity: i.quantity, modifiers: i.modifiers.map((m) => m.title), lineTotal: money(i.lineTotalMinor) })),
+    items: order.items.map((i) => ({ title: i.title, quantity: i.quantity, modifiers: i.modifiers.map((m) => m.title), ...(i.notes ? { notes: i.notes } : {}), lineTotal: money(i.lineTotalMinor) })),
     subtotal: money(order.subtotalMinor),
     deliveryFee: order.deliveryFeeMinor ? money(order.deliveryFeeMinor) : undefined,
     discount: order.discountMinor ? money(order.discountMinor) : undefined,

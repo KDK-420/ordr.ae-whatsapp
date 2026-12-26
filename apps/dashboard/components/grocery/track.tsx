@@ -56,7 +56,11 @@ export function OrderPage({ shop, base, token, initial }: { shop: PublicShop; ba
           {order.items.map((line, i) => (
             <li key={i} className="flex gap-3 py-2.5 text-sm">
               <span className="g-display w-8 shrink-0 font-bold tabular-nums text-[#0F1F17]">{line.quantity}×</span>
-              <span className="min-w-0 flex-1 text-[#0F1F17]" dir="auto">{line.title}</span>
+              <span className="min-w-0 flex-1 text-[#0F1F17]" dir="auto">
+                {line.title}
+                {line.modifiers?.length ? <span className="text-[#0F1F17]/60"> ({line.modifiers.join(", ")})</span> : null}
+                {line.notes ? <span className="block text-xs italic text-[#0F1F17]/60">“{line.notes}”</span> : null}
+              </span>
               <span className="tabular-nums text-[#0F1F17]" dir="ltr">{line.lineTotal}</span>
             </li>
           ))}

@@ -7,6 +7,7 @@ import type { AgentInput, AgentReply, ConversationAgent } from "../src/ai/agent"
 import { AppModule } from "../src/app.module";
 import { CommerceService } from "../src/commerce/commerce.service";
 import { loadConfig } from "../src/config";
+import { itemsLine } from "../src/conversation/staff-alerts";
 import { InboxService } from "../src/inbox/inbox.service";
 import type { CatalogRepository, OrderRepository, TenantRepository } from "../src/ports";
 import { ShopService } from "../src/shop/shop.service";
@@ -246,6 +247,35 @@ describe("grocery shopping site", () => {
     const orders = app.get<OrderRepository>(TOKENS.OrderRepository);
     const order = await orders.findByPublicToken(placed.body.token);
     expect(order!.items[0]!.modifiers).toEqual([expect.objectContaining({ optionId: large!.id, title: "Large", priceDeltaMinor: 350 })]);
+  });
+
+  it("keeps a customer's note on its own line: the same product with another note is another line, and the order and alerts carry it", async () => {
+    const me = await visitor();
+    const milk = await productId("Fresh milk full fat, 1 litre");
+    const add = (notes?: string, quantity = 1) => http().post("/v1/shop/corner/basket/items").set(me).send({ lines: [{ productId: milk, quantity, ...(notes !== undefined ? { notes } : {}) }] });
+    await add(undefined, 1).expect(200);
+    await add("  cold  please ").expect(200);
+    let basket = (await add("cold please", 2).expect(200)).body;
+    expect(basket.lines.map((l: { notes?: string; quantity: number }) => [l.notes ?? null, l.quantity])).toEqual([
+      [null, 1],
+      ["cold please", 3],
+    ]);
+    expect(basket.lines[0].lineId).not.toBe(basket.lines[1].lineId);
+    await add("x".repeat(201)).expect(400);
+    // A line with a note changes on its own, and keeps its note.
+    basket = (await http().put(`/v1/shop/corner/basket/lines/${encodeURIComponent(basket.lines[1].lineId)}`).set(me).send({ quantity: 1 }).expect(200)).body;
+    expect(basket.lines[1]).toMatchObject({ notes: "cold please", quantity: 1 });
+    expect(basket.lines[0]).toMatchObject({ quantity: 1 });
+    expect(basket.lines[0].notes).toBeUndefined();
+    const placed = await http().post("/v1/shop/corner/checkout").set(me).send({ name: "Fatima", phone: "050 123 4567", fulfillment: "pickup" }).expect(201);
+    expect(placed.body.order.items.map((i: { notes?: string; quantity: number }) => [i.quantity, i.notes ?? null])).toEqual([
+      [1, null],
+      [1, "cold please"],
+    ]);
+    const orders = app.get<OrderRepository>(TOKENS.OrderRepository);
+    const order = await orders.findByPublicToken(placed.body.token);
+    expect(order!.items.map((i) => i.notes ?? null)).toEqual([null, "cold please"]);
+    expect(itemsLine(order!)).toBe('1 × Fresh milk full fat, 1 litre, 1 × Fresh milk full fat, 1 litre "cold please"');
   });
 
   it("shares one basket between the page and the chat, where the assistant cannot place the order", async () => {
