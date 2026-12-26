@@ -108,4 +108,28 @@ describe("HandoffNotifier", () => {
     expect(body).not.toContain("https://");
     expect(cold?.message).toMatchObject({ template: { name: "ordr_handoff_alert", components: [{ parameters: [{}, {}, { text: "the 420 Vegetables app → WhatsApp" }] }] } });
   });
+  it("writes Arabic then English when the shop chose both for its team: one text inside the window, both templates outside it", async () => {
+    const h = await setup();
+    h.seed.tenant.settings.alertLanguages = ["ar", "en"];
+    h.seed.tenant.settings.alertOpenIn = { chats: "the 420 Vegetables app → WhatsApp", orders: "", ar: { chats: "تطبيق 420 للخضار والفواكه ← واتساب" } };
+    h.templateApi.statusForNew = "APPROVED";
+    await h.templates.submitDefaults(h.seed.tenant.id, ["en", "ar"]);
+    await h.handedOver();
+    expect(h.sender.sent.map((s) => s.target.to)).toEqual([STAFF_IN_WINDOW, STAFF_COLD, STAFF_COLD]);
+    const [warm, coldAr, coldEn] = h.sender.sent;
+    const body = warm?.message.type === "text" ? warm.message.text.body : "";
+    expect(body).toBe(
+      [
+        'Sunil (+971585884950) يحتاج إلى موظف: "I want to talk to a person about my refund".',
+        "السبب: customer asks for a refund",
+        "افتح تطبيق 420 للخضار والفواكه ← واتساب للرد.",
+        "",
+        'Sunil (+971585884950) needs a person: "I want to talk to a person about my refund".',
+        "Reason: customer asks for a refund",
+        "Open the 420 Vegetables app → WhatsApp to reply.",
+      ].join("\n"),
+    );
+    expect(coldAr?.message).toMatchObject({ template: { name: "ordr_handoff_alert", language: { code: "ar" }, components: [{ parameters: [{}, {}, { text: "تطبيق 420 للخضار والفواكه ← واتساب" }] }] } });
+    expect(coldEn?.message).toMatchObject({ template: { name: "ordr_handoff_alert", language: { code: "en" }, components: [{ parameters: [{}, {}, { text: "the 420 Vegetables app → WhatsApp" }] }] } });
+  });
 });

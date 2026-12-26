@@ -183,4 +183,24 @@ describe("staff alerts", () => {
     expect(bodyOf(chat!).split("\n").at(-1)).toBe("افتح تطبيق 420 للخضار والفواكه ← واتساب");
     expect(JSON.stringify(chatCold?.message)).toContain("تطبيق 420 للخضار والفواكه ← واتساب");
   });
+  it("sends new orders and chats in Arabic then English when the shop chose both", async () => {
+    const h = await setup();
+    h.seed.tenant.settings.alertLanguages = ["ar", "en"];
+    h.templateApi.statusForNew = "APPROVED";
+    await h.templates.submitDefaults(h.seed.tenant.id, ["en", "ar"]);
+    await h.place({ fulfillmentType: "pickup", deliveryLocation: undefined });
+    const [warm, coldAr, coldEn] = h.sender.sent;
+    expect(h.sender.sent.map((s) => s.target.to)).toEqual([STAFF_IN_WINDOW, STAFF_COLD, STAFF_COLD]);
+    const [ar, en] = bodyOf(warm!).split("\n\n");
+    expect(ar).toContain("🛒 طلب جديد #1 (المتجر الإلكتروني)");
+    expect(ar).toContain("استلام من المحل");
+    expect(en).toContain("🛒 New order #1 (online shop)");
+    expect(en).toContain("Pickup at the shop");
+    expect(coldAr?.message).toMatchObject({ template: { name: "ordr_new_order_alert", language: { code: "ar" } } });
+    expect(coldEn?.message).toMatchObject({ template: { name: "ordr_new_order_alert", language: { code: "en" } } });
+    h.sender.sent.length = 0;
+    await h.chatStarted();
+    const chat = bodyOf(h.sender.sent[0]!);
+    expect(chat.indexOf("محادثة واتساب جديدة")).toBeLessThan(chat.indexOf("New WhatsApp chat"));
+  });
 });

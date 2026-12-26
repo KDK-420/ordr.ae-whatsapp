@@ -1,14 +1,12 @@
 import { Inject, Injectable, Logger, type OnModuleInit } from "@nestjs/common";
 import { type DomainEvent, formatMoney, type Order } from "@ordr/domain";
-import { type MessageSender, type OutboundMessage, text } from "@ordr/whatsapp";
+import type { MessageSender } from "@ordr/whatsapp";
 import type { AppConfig } from "../config";
 import type { ConversationRepository, EventBus, OrderRepository, TenantContext, TenantRepository } from "../ports";
 import { NEW_CHAT_ALERT_PURPOSE, NEW_ORDER_ALERT_PURPOSE, TemplateService } from "../templates/template.service";
 import { TOKENS } from "../tokens";
-import { alertPlace, clipPreview, customerLabel, handoffNumbers } from "./handoff-notifier";
+import { type AlertPart, alertLanguages, alertPlace, clipPreview, customerLabel, deliverStaffAlert, handoffNumbers } from "./handoff-notifier";
 
-/** Meta allows free-form messages only within 24 hours of the recipient's last message. */
-const SERVICE_WINDOW_MS = 24 * 60 * 60 * 1000;
 /** A customer who has not written for this long starts a new chat when they write again. */
 export const NEW_CHAT_GAP_MS = 24 * 60 * 60 * 1000;
 /** Template values must stay one short line; Meta refuses new lines in them. */
@@ -172,12 +170,15 @@ export class StaffAlertNotifier implements OnModuleInit {
     const numbers = handoffNumbers(ctx.tenant.settings);
     // A team member writing to the shop's number is not a customer.
     if (numbers.includes(payload.waId)) return;
-    const lang: Lang = ctx.tenant.defaultLanguage === "ar" ? "ar" : "en";
-    const w = WORDS[lang];
-    const place = alertPlace(ctx.tenant.settings, "chats");
-    const values = { customer: customerLabel(payload.customerName, payload.waId), preview: clipPreview(payload.preview), url: place ?? `${this.base()}/inbox` };
-    const body = `💬 ${w.newChat}: ${values.customer} ${w.wrote}: "${values.preview}"\n${place ? `${w.openIn} ${place}` : `${w.openChat}: ${values.url}`}`;
-    await this.alert(ctx, numbers, `chat ${payload.conversationId}`, body, NEW_CHAT_ALERT_PURPOSE, values, lang);
+    const customer = customerLabel(payload.customerName, payload.waId);
+    const preview = clipPreview(payload.preview);
+    const inbox = `${this.base()}/inbox`;
+    const part = (lang: Lang): AlertPart => {
+      const w = WORDS[lang];
+      const place = alertPlace(ctx.tenant.settings, "chats", lang);
+      return { lang, body: `💬 ${w.newChat}: ${customer} ${w.wrote}: "${preview}"\n${place ? `${w.openIn} ${place}` : `${w.openChat}: ${inbox}`}`, values: { customer, preview, url: place ?? inbox } };
+    };
+    await this.alert(ctx, numbers, `chat ${payload.conversationId}`, NEW_CHAT_ALERT_PURPOSE, part);
   }
 
   async onOrderPlaced(event: DomainEvent): Promise<void> {
@@ -191,44 +192,25 @@ export class StaffAlertNotifier implements OnModuleInit {
     const customer = await this.conversations.findCustomerById(order.customerId);
     const phone = order.contactPhone?.replace(/\D/g, "") || customer?.waId || "";
     const who = phone ? customerLabel(order.contactName ?? customer?.name, phone) : (order.contactName ?? customer?.name ?? "-");
-    const lang: Lang = ctx.tenant.defaultLanguage === "ar" ? "ar" : "en";
-    const place = alertPlace(ctx.tenant.settings, "orders");
     const url = `${this.base()}/orders`;
-    const values = { number: order.number, customer: oneLine(who), items: oneLine(itemsLine(order)), total: formatMoney(order.totalMinor, order.currency), fulfilment: oneLine(fulfilmentLine(order, lang)), url: place ?? url };
-    await this.alert(ctx, handoffNumbers(ctx.tenant.settings), `order #${order.number}`, orderAlertText(order, who, url, lang, place), NEW_ORDER_ALERT_PURPOSE, values, lang);
+    const part = (lang: Lang): AlertPart => {
+      const place = alertPlace(ctx.tenant.settings, "orders", lang);
+      return {
+        lang,
+        body: orderAlertText(order, who, url, lang, place),
+        values: { number: order.number, customer: oneLine(who), items: oneLine(itemsLine(order)), total: formatMoney(order.totalMinor, order.currency), fulfilment: oneLine(fulfilmentLine(order, lang)), url: place ?? url },
+      };
+    };
+    await this.alert(ctx, handoffNumbers(ctx.tenant.settings), `order #${order.number}`, NEW_ORDER_ALERT_PURPOSE, part);
   }
 
-  private async alert(ctx: TenantContext, numbers: string[], what: string, body: string, purpose: string, values: Record<string, string | number>, lang: Lang): Promise<void> {
+  /** In the languages the shop chose for its team, or else in the shop's own language. */
+  private async alert(ctx: TenantContext, numbers: string[], what: string, purpose: string, part: (lang: Lang) => AlertPart): Promise<void> {
     if (numbers.length === 0) {
       this.logger.log(`${what}: no alert numbers set for tenant ${ctx.tenant.id}; team not alerted`);
       return;
     }
-    const lastInbound = await this.conversations.lastInboundAtByWaId(ctx.tenant.id, numbers);
-    let failure: unknown;
-    for (const to of numbers) {
-      const at = lastInbound.get(to);
-      let message: OutboundMessage;
-      let kind: string;
-      if (at && Date.now() - at.getTime() <= SERVICE_WINDOW_MS) {
-        message = text(body);
-        kind = "text";
-      } else {
-        const tpl = await this.templates.approved(ctx.tenant.id, purpose, lang, ["en", "ar"]);
-        if (!tpl) {
-          this.logger.warn(`${what}: ${to} is outside the 24h window and no approved "${purpose}" template exists; not alerted`);
-          continue;
-        }
-        message = this.templates.render(tpl, values);
-        kind = `template.${tpl.name}`;
-      }
-      try {
-        await this.sender.send({ phoneNumberId: ctx.channel.phoneNumberId, accessToken: ctx.channel.accessToken, to }, message);
-        this.logger.log(`${what}: alerted ${to} (${kind})`);
-      } catch (err) {
-        this.logger.error(`${what}: alert to ${to} failed: ${err instanceof Error ? err.message : String(err)}`);
-        failure ??= err;
-      }
-    }
-    if (failure) throw failure;
+    const langs = alertLanguages(ctx.tenant.settings) ?? [ctx.tenant.defaultLanguage === "ar" ? "ar" : "en"];
+    await deliverStaffAlert({ sender: this.sender, templates: this.templates, conversations: this.conversations, logger: this.logger }, ctx, numbers, what, purpose, langs.map(part), ["en", "ar"]);
   }
 }

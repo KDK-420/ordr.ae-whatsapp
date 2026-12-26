@@ -4,7 +4,7 @@ import { conversationStyle } from "../ai/agent";
 import { AssistantService } from "../ai/assistant.service";
 import { AuthGuard, CurrentUser } from "../auth/auth.guard";
 import type { AuthUser } from "../auth/auth.service";
-import { alertPlace, handoffNumbers, MAX_ALERT_PLACE, MAX_HANDOFF_NUMBERS } from "../conversation/handoff-notifier";
+import { alertLanguages, alertPlace, handoffNumbers, MAX_ALERT_PLACE, MAX_HANDOFF_NUMBERS } from "../conversation/handoff-notifier";
 import { staffAlerts } from "../conversation/staff-alerts";
 import { anyLanguage } from "../ai/anthropic.agent";
 import { dailySummarySettings, MAX_SUMMARY_NUMBERS } from "../reports/daily-summary.service";
@@ -55,7 +55,16 @@ const PatchSchema = z.object({
   /** The assistant answers in whatever language the customer writes, not only Arabic or English. */
   replyInAnyLanguage: z.boolean().optional(),
   /** Where the team opens chats and orders when it works in the shop's own app, named in alerts instead of a dashboard link. Empty: the link. */
-  alertOpenIn: z.object({ chats: z.string().trim().max(MAX_ALERT_PLACE), orders: z.string().trim().max(MAX_ALERT_PLACE) }).optional(),
+  alertOpenIn: z
+    .object({
+      chats: z.string().trim().max(MAX_ALERT_PLACE),
+      orders: z.string().trim().max(MAX_ALERT_PLACE),
+      /** The same in Arabic, for a team that reads its alerts in both. */
+      ar: z.object({ chats: z.string().trim().max(MAX_ALERT_PLACE), orders: z.string().trim().max(MAX_ALERT_PLACE) }).optional(),
+    })
+    .optional(),
+  /** The languages the team reads its alerts in, the first on top. Empty: the alert keeps its usual language. */
+  alertLanguages: z.array(z.enum(["en", "ar"])).max(2).optional(),
   /** The day's sales, sent to these WhatsApp numbers once a day at this local time. */
   dailySummary: z
     .object({
@@ -96,6 +105,7 @@ export class MerchantSettingsController {
     if (parsed.data.staffAlerts) patch.staffAlerts = parsed.data.staffAlerts;
     if (parsed.data.replyInAnyLanguage !== undefined) patch.replyInAnyLanguage = parsed.data.replyInAnyLanguage;
     if (parsed.data.alertOpenIn) patch.alertOpenIn = parsed.data.alertOpenIn;
+    if (parsed.data.alertLanguages) patch.alertLanguages = parsed.data.alertLanguages;
     if (parsed.data.branding) {
       const current = await this.tenants.findById(user.tenantId);
       if (!current) throw new NotFoundException("tenant not found");
@@ -129,7 +139,12 @@ export class MerchantSettingsController {
       handoffNumbers: handoffNumbers(tenant.settings),
       staffAlerts: staffAlerts(tenant.settings),
       replyInAnyLanguage: anyLanguage(tenant.settings),
-      alertOpenIn: { chats: alertPlace(tenant.settings, "chats") ?? "", orders: alertPlace(tenant.settings, "orders") ?? "" },
+      alertOpenIn: {
+        chats: alertPlace(tenant.settings, "chats") ?? "",
+        orders: alertPlace(tenant.settings, "orders") ?? "",
+        ar: { chats: alertPlace(tenant.settings, "chats", "ar") ?? "", orders: alertPlace(tenant.settings, "orders", "ar") ?? "" },
+      },
+      alertLanguages: alertLanguages(tenant.settings) ?? [],
       branding: brandingSettings(tenant.settings),
       dailySummary: (({ enabled, time, numbers }) => ({ enabled, time, numbers }))(dailySummarySettings(tenant.settings)),
       /** Natural style needs the model; without the key it silently runs guided. */

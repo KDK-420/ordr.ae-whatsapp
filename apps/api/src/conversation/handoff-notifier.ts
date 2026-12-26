@@ -34,10 +34,74 @@ export function customerLabel(name: string | undefined, waId: string): string {
 
 /** Where a shop's team works, when it is not this dashboard: "the 420 Vegetables app → WhatsApp". */
 export const MAX_ALERT_PLACE = 80;
-export function alertPlace(settings: Record<string, unknown>, kind: "chats" | "orders"): string | null {
-  const raw = settings.alertOpenIn && typeof settings.alertOpenIn === "object" ? (settings.alertOpenIn as Record<string, unknown>)[kind] : undefined;
-  const place = typeof raw === "string" ? raw.replace(/\s+/g, " ").trim().slice(0, MAX_ALERT_PLACE) : "";
-  return place || null;
+export function alertPlace(settings: Record<string, unknown>, kind: "chats" | "orders", lang?: string): string | null {
+  const open = settings.alertOpenIn && typeof settings.alertOpenIn === "object" ? (settings.alertOpenIn as Record<string, unknown>) : {};
+  // A language of its own ("ar": { chats, orders }) wins over the plain wording.
+  const own = lang && open[lang] && typeof open[lang] === "object" ? (open[lang] as Record<string, unknown>)[kind] : undefined;
+  const clean = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, MAX_ALERT_PLACE) : "");
+  return clean(own) || clean(open[kind]) || null;
+}
+
+export type AlertLang = "en" | "ar";
+
+/** The languages a shop's team reads its alerts in, the first on top; null when the shop never chose (the alert keeps its usual language). */
+export function alertLanguages(settings: Record<string, unknown>): AlertLang[] | null {
+  const raw = Array.isArray(settings.alertLanguages) ? settings.alertLanguages : [];
+  const out: AlertLang[] = [];
+  for (const l of raw) if ((l === "en" || l === "ar") && !out.includes(l)) out.push(l);
+  return out.length ? out : null;
+}
+
+/** One language's version of an alert: the free text, and the values for that language's template. */
+export interface AlertPart {
+  lang: string;
+  body: string;
+  values: Record<string, string | number>;
+}
+
+/**
+ * Sends one alert to each staff number: inside the 24 hour window one text holding every
+ * language's version, outside it the approved template in each language (one message each).
+ * `fallbacks` is tried only for a single-language alert, as before. One number failing does not
+ * stop the others; the first transport error is rethrown after all of them so the outbox retries.
+ */
+export async function deliverStaffAlert(
+  deps: { sender: MessageSender; templates: TemplateService; conversations: ConversationRepository; logger: Logger },
+  ctx: TenantContext,
+  numbers: string[],
+  what: string,
+  purpose: string,
+  parts: AlertPart[],
+  fallbacks: string[],
+): Promise<void> {
+  const lastInbound = await deps.conversations.lastInboundAtByWaId(ctx.tenant.id, numbers);
+  let failure: unknown;
+  for (const to of numbers) {
+    const at = lastInbound.get(to);
+    const messages: Array<{ message: OutboundMessage; kind: string }> = [];
+    if (at && Date.now() - at.getTime() <= SERVICE_WINDOW_MS) {
+      messages.push({ message: text(parts.map((p) => p.body).join("\n\n")), kind: "text" });
+    } else {
+      for (const part of parts) {
+        const tpl = await deps.templates.approved(ctx.tenant.id, purpose, part.lang, parts.length === 1 ? fallbacks : []);
+        if (tpl) messages.push({ message: deps.templates.render(tpl, part.values), kind: `template.${tpl.name}/${tpl.language}` });
+      }
+      if (messages.length === 0) {
+        deps.logger.warn(`${what}: ${to} is outside the 24h window and no approved "${purpose}" template exists; not alerted`);
+        continue;
+      }
+    }
+    for (const { message, kind } of messages) {
+      try {
+        await deps.sender.send({ phoneNumberId: ctx.channel.phoneNumberId, accessToken: ctx.channel.accessToken, to }, message);
+        deps.logger.log(`${what}: alerted ${to} (${kind})`);
+      } catch (err) {
+        deps.logger.error(`${what}: alert to ${to} failed: ${err instanceof Error ? err.message : String(err)}`);
+        failure ??= err;
+      }
+    }
+  }
+  if (failure) throw failure;
 }
 
 export function clipPreview(preview: string): string {
@@ -83,45 +147,23 @@ export class HandoffNotifier implements OnModuleInit {
       return;
     }
 
-    // A shop whose team works in its own app names that app instead of a dashboard link.
-    const place = alertPlace(ctx.tenant.settings, "chats");
-    const values = { customer: customerLabel(payload.customerName, payload.waId), preview: clipPreview(payload.preview), url: place ?? `${this.config.PUBLIC_BASE_URL.replace(/\/$/, "")}/inbox` };
+    const customer = customerLabel(payload.customerName, payload.waId);
+    const preview = clipPreview(payload.preview);
     const reason = payload.reason?.trim();
-    const body = [`${values.customer} needs a person: "${values.preview}".`, reason ? `Reason: ${reason}` : null, place ? `Open ${place} to reply.` : `Reply in the inbox: ${values.url}`].filter(Boolean).join("\n");
-    const lastInbound = await this.lastInboundFrom(ctx, numbers);
-
-    let failure: unknown;
-    for (const to of numbers) {
-      const at = lastInbound.get(to);
-      const inWindow = !!at && Date.now() - at.getTime() <= SERVICE_WINDOW_MS;
-      let message: OutboundMessage;
-      let kind: string;
-      if (inWindow) {
-        message = text(body);
-        kind = "text";
-      } else {
-        const tpl = await this.templates.approved(event.tenantId, HANDOFF_ALERT_PURPOSE, ctx.tenant.defaultLanguage, ["en"]);
-        if (!tpl) {
-          this.logger.warn(`handoff ${payload.conversationId}: ${to} is outside the 24h window and no approved "${HANDOFF_ALERT_PURPOSE}" template exists; not alerted`);
-          continue;
-        }
-        message = this.templates.render(tpl, values);
-        kind = `template.${tpl.name}`;
-      }
-      try {
-        await this.sender.send({ phoneNumberId: ctx.channel.phoneNumberId, accessToken: ctx.channel.accessToken, to }, message);
-        this.logger.log(`handoff ${payload.conversationId}: alerted ${to} (${kind})`);
-      } catch (err) {
-        this.logger.error(`handoff ${payload.conversationId}: alert to ${to} failed: ${err instanceof Error ? err.message : String(err)}`);
-        failure ??= err;
-      }
-    }
-    // Rethrow after trying every number so the outbox relay retries with backoff.
-    if (failure) throw failure;
+    const inbox = `${this.config.PUBLIC_BASE_URL.replace(/\/$/, "")}/inbox`;
+    // A shop whose team works in its own app names that app instead of a dashboard link.
+    const part = (lang: string): AlertPart => {
+      const place = alertPlace(ctx.tenant.settings, "chats", lang);
+      const body =
+        lang === "ar"
+          ? [`${customer} يحتاج إلى موظف: "${preview}".`, reason ? `السبب: ${reason}` : null, place ? `افتح ${place} للرد.` : `رد من صندوق الرسائل: ${inbox}`]
+          : [`${customer} needs a person: "${preview}".`, reason ? `Reason: ${reason}` : null, place ? `Open ${place} to reply.` : `Reply in the inbox: ${inbox}`];
+      return { lang, body: body.filter(Boolean).join("\n"), values: { customer, preview, url: place ?? inbox } };
+    };
+    // A shop that chose its team's languages gets each of them; otherwise the alert is as it always was: English text, the shop's template.
+    const chosen = alertLanguages(ctx.tenant.settings);
+    const parts = chosen ? chosen.map(part) : [{ ...part("en"), lang: ctx.tenant.defaultLanguage }];
+    await deliverStaffAlert({ sender: this.sender, templates: this.templates, conversations: this.conversations, logger: this.logger }, ctx, numbers, `handoff ${payload.conversationId}`, HANDOFF_ALERT_PURPOSE, parts, ["en"]);
   }
 
-  /** When each staff number last wrote to this tenant, from their own threads; absent when they never did. */
-  private lastInboundFrom(ctx: TenantContext, numbers: string[]): Promise<Map<string, Date>> {
-    return this.conversations.lastInboundAtByWaId(ctx.tenant.id, numbers);
-  }
 }
