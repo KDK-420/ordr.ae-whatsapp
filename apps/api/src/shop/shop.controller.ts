@@ -8,7 +8,8 @@ const Language = z.enum(["en", "ar"]).optional();
 const ProductId = z.string().min(1).max(150);
 export const ShopSessionSchema = z.object({ language: Language });
 export const ShopQuantitySchema = z.object({ quantity: z.number().int().min(0).max(50), language: Language });
-export const ShopAddSchema = z.object({ lines: z.array(z.object({ productId: ProductId, quantity: z.number().int().min(1).max(50) })).min(1).max(60), language: Language });
+const OptionIds = z.array(z.string().min(1).max(150)).max(20).optional();
+export const ShopAddSchema = z.object({ lines: z.array(z.object({ productId: ProductId, quantity: z.number().int().min(1).max(50), optionIds: OptionIds })).min(1).max(60), language: Language });
 export const ShopListSchema = z.object({
   text: z.string().max(4000).optional(),
   // A phone photo scaled down by the page; four megabytes of base64 is far more than a readable list needs.
@@ -71,6 +72,16 @@ export class ShopController {
     const { tenant, session } = await this.shop.visitor(slug.toLowerCase(), bearer(auth));
     const input = parse(ShopQuantitySchema, body);
     return this.shop.setQuantity(tenant, session, productId, input.quantity, input.language);
+  }
+
+  /** One line of the basket, a product with its chosen options, by the lineId the basket gives. */
+  @Put(":slug/basket/lines/:lineId")
+  async setLine(@Param("slug") slug: string, @Param("lineId") lineId: string, @Headers("authorization") auth: string | undefined, @Body() body: unknown, @Req() req: Request) {
+    this.limiter.hit(`shop-basket:${req.ip}`, 300, 60_000);
+    const { tenant, session } = await this.shop.visitor(slug.toLowerCase(), bearer(auth));
+    const input = parse(ShopQuantitySchema, body);
+    if (lineId.length > 600) throw new BadRequestException("that line is not in the basket");
+    return this.shop.setLine(tenant, session, lineId, input.quantity, input.language);
   }
 
   @Post(":slug/basket/items")

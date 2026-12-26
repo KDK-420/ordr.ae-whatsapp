@@ -1,5 +1,5 @@
 import type { Category, Channel, Customer, DomainEvent, Offering, OfferingType, Order, OrderItem, OrderKind, OrderSource, PaymentStatus, DeliveryLocation, Property, StayRange, Tenant } from "@ordr/domain";
-import type { LocalizedText, Resource, WeeklyHours } from "@ordr/domain";
+import type { CartModifier, LocalizedText, Resource, WeeklyHours } from "@ordr/domain";
 import type { PaymentStatus as OrderPaymentStatus } from "@ordr/domain";
 import type { Blueprint, SessionState } from "@ordr/flow-schema";
 import type { BusinessProfile, BusinessProfilePatch, PhoneNumberInfo } from "@ordr/whatsapp";
@@ -304,6 +304,8 @@ export interface CartLine {
   variantId?: string;
   title: string;
   variantTitle?: string;
+  /** Chosen options (a size, a flavour), in the product's group order; the same product with other options is another line. */
+  modifiers?: CartModifier[];
   quantity: number;
   unitPriceMinor: number;
   lineTotalMinor: number;

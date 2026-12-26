@@ -2,12 +2,12 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodTool } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { BetaRunnableTool } from "@anthropic-ai/sdk/lib/tools/BetaRunnableTool";
 import { Logger } from "@nestjs/common";
-import { addDays, formatMoney, localDateKey, localized, zonedToUtc } from "@ordr/domain";
+import { addDays, formatMoney, localDateKey, localized, type Offering, zonedToUtc } from "@ordr/domain";
 import { z } from "zod";
 import { statusLabel } from "../actions/copy";
 import { ClassError, type ClassService, type SessionView } from "../classes/class.service";
 import { type ClassPolicy, parseSessionKey } from "../classes/types";
-import { CommerceError, type CommerceService } from "../commerce/commerce.service";
+import { CommerceError, type CommerceService, liveGroups } from "../commerce/commerce.service";
 import { deliveryMinimum } from "../orders/order.service";
 import { MemoryError, type MemoryService } from "../memory/memory.service";
 import { formatDay, formatTime, formatWhen } from "../scheduling/format";
@@ -720,6 +720,15 @@ function cashShop(input: AgentInput): boolean {
  * Tools for a grocery: a customer sends a whole shopping list, so the search and the basket take
  * many lines per call, and the order is placed here and paid on delivery.
  */
+/** " sizes (choose 1): o1=Small AED 12.00, o2=Large AED 15.00" for a product sold in options; empty for one that is not. */
+function optionsText(o: Offering, priceMinor: number, lang: string): string {
+  const groups = liveGroups(o);
+  if (groups.length === 0) return "";
+  return groups
+    .map((g) => ` ${localized(g.name, lang)} (${g.minSelect > 0 ? `choose ${g.maxSelect === 1 ? "1" : `${g.minSelect} to ${g.maxSelect}`}` : `optional, up to ${g.maxSelect}`}): ${g.options.map((op) => `${op.id}=${localized(op.name, lang)} ${g.maxSelect === 1 ? formatMoney(priceMinor + op.priceDeltaMinor, o.currency) : `+${formatMoney(op.priceDeltaMinor, o.currency)}`}`).join(", ")}`)
+    .join(";");
+}
+
 function groceryTools(ctx: ToolContext, commerce: CommerceService): Tool[] {
   const lang = ctx.input.language;
   const tenantId = ctx.input.tenant.id;
@@ -732,7 +741,7 @@ function groceryTools(ctx: ToolContext, commerce: CommerceService): Tool[] {
     const cart = await commerce.cart(tenantId, customerId);
     if (!cart || cart.items.length === 0) return "The basket is empty.";
     const q = await commerce.quote(tenantId, cart);
-    const lines = q.items.map((l) => `${l.quantity} x ${l.title} = ${money(l.lineTotalMinor, q.currency)} [product_id ${l.offeringId}]`);
+    const lines = q.items.map((l) => `${l.quantity} x ${l.title}${l.modifiers?.length ? ` (${l.modifiers.map((m) => m.title).join(", ")})` : ""} = ${money(l.lineTotalMinor, q.currency)} [product_id ${l.offeringId}${l.modifiers?.length ? `, option_ids ${l.modifiers.map((m) => m.optionId).join(",")}` : ""}]`);
     const fee = feeMinor > 0 ? `Delivery adds ${money(feeMinor, q.currency)}: ${money(q.totalMinor + feeMinor, q.currency)} delivered, ${money(q.totalMinor, q.currency)} for pickup.` : "Delivery is free.";
     // Below the shop's minimum there is no delivery at all: the assistant offers pickup or something worth adding, never a delivery the order would refuse.
     const delivery =
@@ -744,7 +753,7 @@ function groceryTools(ctx: ToolContext, commerce: CommerceService): Tool[] {
   return [
     betaZodTool({
       name: "find_items",
-      description: "Looks up several shopping-list lines at once. Give one short query per item the customer named (the product words, with brand or size when they said one), in English: the catalog is in English. Returns up to five matching products per query with ids, pack sizes, prices and the shelf each sits on, and says how many more match. A product counts as what its shelf says: everything on a \"cut fruit\" shelf is cut fruit even when its name only says \"plate\". Call before adding or quoting anything.",
+      description: "Looks up several shopping-list lines at once. Give one short query per item the customer named (the product words, with brand or size when they said one), in English: the catalog is in English. Returns up to five matching products per query with ids, pack sizes, prices and the shelf each sits on, and says how many more match. A product sold in sizes or options lists them with their ids and full prices: say the price of the size asked for, and ask which size when they did not say. A product counts as what its shelf says: everything on a \"cut fruit\" shelf is cut fruit even when its name only says \"plate\". Call before adding or quoting anything.",
       inputSchema: z.object({ queries: z.array(z.string().min(1).max(80)).min(1).max(20) }),
       run: traced(ctx, "find_items", async ({ queries }) => {
         const found = await commerce.searchMany(tenantId, queries, { language: lang, limit: 5, plainFirst: true });
@@ -752,7 +761,7 @@ function groceryTools(ctx: ToolContext, commerce: CommerceService): Tool[] {
           .map(({ query, matches, total }) =>
             matches.length === 0
               ? `"${query}": nothing matches. Try other words once; if still nothing, tell the customer it is not in the shop.`
-              : `"${query}":\n${matches.map((h) => `  ${h.offering.id}: ${localized(h.offering.name, lang)} ${money(h.priceMinor, h.offering.currency)}${h.available ? "" : " SOLD OUT"}${h.offering.description ? ` (${localized(h.offering.description, lang)})` : ""}${h.categoryName ? ` [shelf: ${localized(h.categoryName, lang)}]` : ""}${h.offering.imageUrl ? " [photo]" : ""}`).join("\n")}${total > matches.length ? `\n  +${total - matches.length} more match; ask which kind or size, or search again with more words to see them` : ""}`,
+              : `"${query}":\n${matches.map((h) => `  ${h.offering.id}: ${localized(h.offering.name, lang)} ${money(h.priceMinor, h.offering.currency)}${h.available ? "" : " SOLD OUT"}${h.offering.description ? ` (${localized(h.offering.description, lang)})` : ""}${h.categoryName ? ` [shelf: ${localized(h.categoryName, lang)}]` : ""}${h.offering.imageUrl ? " [photo]" : ""}${optionsText(h.offering, h.priceMinor, lang)}`).join("\n")}${total > matches.length ? `\n  +${total - matches.length} more match; ask which kind or size, or search again with more words to see them` : ""}`,
           )
           .join("\n");
       }),
@@ -765,13 +774,13 @@ function groceryTools(ctx: ToolContext, commerce: CommerceService): Tool[] {
     }),
     betaZodTool({
       name: "add_to_basket",
-      description: "Adds one or more products to the basket, each with how many packs. Use ids from find_items. Lines that cannot be added are reported; the rest are added.",
-      inputSchema: z.object({ items: z.array(z.object({ product_id: z.string(), quantity: z.number().int().min(1).max(50).default(1) })).min(1).max(30) }),
+      description: "Adds one or more products to the basket, each with how many packs. Use ids from find_items. For a product sold in sizes or options, give the chosen option ids (a required choice must be given; the same product in another size is another line). Lines that cannot be added are reported; the rest are added.",
+      inputSchema: z.object({ items: z.array(z.object({ product_id: z.string(), quantity: z.number().int().min(1).max(50).default(1), option_ids: z.array(z.string()).max(10).optional().describe("Chosen options, e.g. the Large size") })).min(1).max(30) }),
       run: traced(ctx, "add_to_basket", async ({ items }) => {
         const problems: string[] = [];
         for (const item of items) {
           try {
-            await commerce.addToCart(tenantId, customerId, { offeringId: item.product_id, quantity: item.quantity, language: lang, conversationId });
+            await commerce.addToCart(tenantId, customerId, { offeringId: item.product_id, optionIds: item.option_ids, quantity: item.quantity, language: lang, conversationId });
           } catch (err) {
             if (!(err instanceof CommerceError)) throw err;
             problems.push(`${item.product_id}: ${err.message}`);
@@ -782,10 +791,10 @@ function groceryTools(ctx: ToolContext, commerce: CommerceService): Tool[] {
     }),
     betaZodTool({
       name: "remove_from_basket",
-      description: "Removes a product from the basket, or lowers how many.",
-      inputSchema: z.object({ product_id: z.string(), quantity: z.number().int().min(1).optional().describe("How many to take off; omit to remove the line") }),
-      run: traced(ctx, "remove_from_basket", async ({ product_id, quantity }) => {
-        await commerce.removeFromCart(tenantId, customerId, { offeringId: product_id, quantity });
+      description: "Removes a product from the basket, or lowers how many. For a product in the basket in more than one size, give that line's option ids.",
+      inputSchema: z.object({ product_id: z.string(), option_ids: z.array(z.string()).max(10).optional(), quantity: z.number().int().min(1).optional().describe("How many to take off; omit to remove the line") }),
+      run: traced(ctx, "remove_from_basket", async ({ product_id, option_ids, quantity }) => {
+        await commerce.removeFromCart(tenantId, customerId, { offeringId: product_id, optionIds: option_ids, quantity });
         return `Removed.\n${await basketText()}`;
       }),
     }),

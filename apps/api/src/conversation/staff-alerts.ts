@@ -82,9 +82,15 @@ const WORDS: Record<Lang, Record<string, string>> = {
   },
 };
 
+/** " (Large)" for a line with a variant or chosen options; empty otherwise. */
+const choices = (i: Order["items"][number]) => {
+  const named = [i.variantTitle, ...(i.modifiers ?? []).map((m) => m.title)].filter(Boolean);
+  return named.length ? ` (${named.join(", ")})` : "";
+};
+
 /** "2 × Banana 1 kg, 1 × Mango box (Large)". */
 export function itemsLine(order: Pick<Order, "items">): string {
-  return order.items.map((i) => `${i.quantity} × ${i.title}${i.variantTitle ? ` (${i.variantTitle})` : ""}`).join(", ");
+  return order.items.map((i) => `${i.quantity} × ${i.title}${choices(i)}`).join(", ");
 }
 
 function paymentWords(order: Order, w: Record<string, string>): string {
@@ -103,7 +109,7 @@ function mapLink(order: Order): string | null {
 export function orderAlertText(order: Order, who: string, url: string, lang: Lang, place: string | null = null): string {
   const w = WORDS[lang];
   const via = order.source === "web" ? w.viaWeb : w.viaWhatsapp;
-  const lines = order.items.map((i) => `• ${i.quantity} × ${i.title}${i.variantTitle ? ` (${i.variantTitle})` : ""} = ${formatMoney(i.lineTotalMinor, order.currency)}`);
+  const lines = order.items.map((i) => `• ${i.quantity} × ${i.title}${choices(i)} = ${formatMoney(i.lineTotalMinor, order.currency)}`);
   const where =
     order.fulfillmentType === "delivery"
       ? [`${w.delivery}: ${order.deliveryLocation?.address?.trim() || "-"}`, mapLink(order) ? `${w.map}: ${mapLink(order)}` : null]

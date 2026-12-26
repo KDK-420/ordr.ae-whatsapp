@@ -8,7 +8,8 @@ import { AppModule } from "../src/app.module";
 import { CommerceService } from "../src/commerce/commerce.service";
 import { loadConfig } from "../src/config";
 import { InboxService } from "../src/inbox/inbox.service";
-import type { OrderRepository, TenantRepository } from "../src/ports";
+import type { CatalogRepository, OrderRepository, TenantRepository } from "../src/ports";
+import { ShopService } from "../src/shop/shop.service";
 import { type ListLine, type ListReader, type ListReadInput, parseList } from "../src/shop/list-reader";
 import { TOKENS } from "../src/tokens";
 
@@ -199,6 +200,52 @@ describe("grocery shopping site", () => {
     await http().put(`/v1/shop/corner/basket/items/${bananas}`).set(me).send({ quantity: 16 }).expect(200);
     const delivered = await http().post("/v1/shop/corner/checkout").set(me).send({ name: "Fatima", phone: "050 123 4567", fulfillment: "delivery", address: "Al Shahama, villa 12" }).expect(201);
     expect(delivered.body.order).toMatchObject({ fulfillmentType: "delivery", subtotal: "AED 104.00", deliveryFee: "AED 10.00" });
+  });
+
+  it("sells one product in sizes: choose one, each size its own line and price, and the order keeps the size", async () => {
+    const me = await visitor();
+    const bananas = await productId("Bananas, 1 kg");
+    const catalog = app.get<CatalogRepository>(TOKENS.CatalogRepository);
+    await catalog.updateOffering("tenant_seed", bananas, {
+      modifierGroups: [{ name: { en: "Size", ar: "الحجم" }, minSelect: 1, maxSelect: 1, options: [{ name: { en: "Small", ar: "صغير" }, priceDeltaMinor: 0 }, { name: { en: "Large", ar: "كبير" }, priceDeltaMinor: 350, sortOrder: 1 }] }],
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    const shopView = async (lang = "en") => ((await http().get(`/v1/shop/corner?lang=${lang}`).expect(200)).body as { products: Array<{ id: string; modifierGroups?: Array<{ id: string; name: string; minSelect: number; options: Array<{ id: string; name: string; priceDeltaMinor: number }> }> }> }).products.find((p) => p.id === bananas)!;
+    const shop = app.get(ShopService);
+    shop.now = () => Date.now() + 60_000; // past the half-minute catalogue cache
+    const product = await shopView();
+    expect(product.modifierGroups).toMatchObject([{ name: "Size", minSelect: 1, maxSelect: 1, options: [{ name: "Small", priceDeltaMinor: 0 }, { name: "Large", priceDeltaMinor: 350 }] }]);
+    expect((await shopView("ar")).modifierGroups![0]!.options.map((o) => o.name)).toEqual(["صغير", "كبير"]);
+    const [small, large] = product.modifierGroups![0]!.options;
+    // A size must be chosen, and only a real one.
+    const unchosen = await http().post("/v1/shop/corner/basket/items").set(me).send({ lines: [{ productId: bananas, quantity: 1, optionIds: [] }] }).expect(400);
+    expect(unchosen.body.message).toMatch(/^choose Size for Bananas, 1 kg/);
+    await http().put(`/v1/shop/corner/basket/items/${bananas}`).set(me).send({ quantity: 1 }).expect(400);
+    await http().post("/v1/shop/corner/basket/items").set(me).send({ lines: [{ productId: bananas, quantity: 1, optionIds: ["nope"] }] }).expect(400);
+    await http().post("/v1/shop/corner/basket/items").set(me).send({ lines: [{ productId: bananas, quantity: 1, optionIds: [small!.id, large!.id] }] }).expect(400);
+    // Two sizes of the same product are two lines, each at its own price; adding the same size again raises its line.
+    await http().post("/v1/shop/corner/basket/items").set(me).send({ lines: [{ productId: bananas, quantity: 2, optionIds: [large!.id] }] }).expect(200);
+    await http().post("/v1/shop/corner/basket/items").set(me).send({ lines: [{ productId: bananas, quantity: 1, optionIds: [small!.id] }] }).expect(200);
+    let basket = (await http().post("/v1/shop/corner/basket/items").set(me).send({ lines: [{ productId: bananas, quantity: 1, optionIds: [large!.id] }] }).expect(200)).body;
+    expect(basket.lines.map((l: { options: string[]; quantity: number; unitPriceMinor: number; lineTotalMinor: number }) => [l.options, l.quantity, l.unitPriceMinor, l.lineTotalMinor])).toEqual([
+      [["Large"], 3, 1000, 3000],
+      [["Small"], 1, 650, 650],
+    ]);
+    expect(basket).toMatchObject({ count: 4, subtotalMinor: 3650 });
+    // One line changes on its own, by its lineId; zero takes it out.
+    const smallLine = basket.lines[1].lineId as string;
+    basket = (await http().put(`/v1/shop/corner/basket/lines/${encodeURIComponent(smallLine)}`).set(me).send({ quantity: 2 }).expect(200)).body;
+    expect(basket.lines[1]).toMatchObject({ options: ["Small"], quantity: 2, lineTotalMinor: 1300 });
+    expect(basket.lines[0]).toMatchObject({ options: ["Large"], quantity: 3 });
+    basket = (await http().put(`/v1/shop/corner/basket/lines/${encodeURIComponent(smallLine)}`).set(me).send({ quantity: 0 }).expect(200)).body;
+    expect(basket.lines).toHaveLength(1);
+    await http().put("/v1/shop/corner/basket/lines/unknown").set(me).send({ quantity: 1 }).expect(400);
+    // The order and its tracking page keep the size, at the size's price.
+    const placed = await http().post("/v1/shop/corner/checkout").set(me).send({ name: "Fatima", phone: "050 123 4567", fulfillment: "pickup" }).expect(201);
+    expect(placed.body.order.items).toEqual([{ title: "Bananas, 1 kg", quantity: 3, modifiers: ["Large"], lineTotal: "AED 30.00" }]);
+    const orders = app.get<OrderRepository>(TOKENS.OrderRepository);
+    const order = await orders.findByPublicToken(placed.body.token);
+    expect(order!.items[0]!.modifiers).toEqual([expect.objectContaining({ optionId: large!.id, title: "Large", priceDeltaMinor: 350 })]);
   });
 
   it("shares one basket between the page and the chat, where the assistant cannot place the order", async () => {

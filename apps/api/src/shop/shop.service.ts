@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { BadRequestException, Inject, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { localized, type Offering, type Tenant } from "@ordr/domain";
 import type { ConversationAgent } from "../ai/agent";
-import { CommerceError, CommerceService, wordForms } from "../commerce/commerce.service";
+import { chooseOptions, CommerceError, CommerceService, lineKey, liveGroups, wordForms } from "../commerce/commerce.service";
 import { deliveryMinimum, OrderService } from "../orders/order.service";
 import type { CartRecord, CatalogRepository, ConversationRepository, OrderRepository, TenantRepository, WebSessionRecord, WebSessionRepository } from "../ports";
 import { toTracked, type TrackedOrder } from "../suite/store.service";
@@ -22,6 +22,17 @@ export interface ShopProduct {
   wasMinor?: number;
   imageUrl?: string;
   soldOut?: boolean;
+  /** Choices a customer makes for the product (a size): the price is priceMinor plus the chosen options' deltas. Absent when there are none. */
+  modifierGroups?: ShopOptionGroup[];
+}
+
+export interface ShopOptionGroup {
+  id: string;
+  name: string;
+  /** At least this many options must be chosen; 0 means optional. */
+  minSelect: number;
+  maxSelect: number;
+  options: Array<{ id: string; name: string; priceDeltaMinor: number }>;
 }
 
 export interface PublicShop {
@@ -51,7 +62,8 @@ export interface PublicShop {
 }
 
 export interface BasketView {
-  lines: Array<{ productId: string; name: string; imageUrl?: string; quantity: number; unitPriceMinor: number; lineTotalMinor: number }>;
+  /** One line per product and chosen options; lineId names the line for PUT basket/lines/:lineId. */
+  lines: Array<{ lineId: string; productId: string; name: string; optionIds: string[]; options: string[]; imageUrl?: string; quantity: number; unitPriceMinor: number; lineTotalMinor: number }>;
   count: number;
   subtotalMinor: number;
   currency: string;
@@ -190,12 +202,27 @@ export class ShopService {
     return this.present(tenant, cart, requestedLanguage);
   }
 
-  /** Adds several products at once, for a reviewed shopping list. Lines that cannot be added are skipped, not fatal. */
-  async addMany(tenant: Tenant, session: WebSessionRecord, lines: Array<{ productId: string; quantity: number }>, requestedLanguage?: string): Promise<BasketView & { skipped: string[] }> {
+  /** Sets one basket line (a product with its chosen options); zero takes it out. */
+  async setLine(tenant: Tenant, session: WebSessionRecord, lineId: string, quantity: number, requestedLanguage?: string): Promise<BasketView> {
+    const cart = await this.guard(() => this.commerce.setCartQuantity(tenant.id, session.customerId, { lineKey: lineId, quantity, language: tenant.defaultLanguage, conversationId: session.conversationId }));
+    return this.present(tenant, cart, requestedLanguage);
+  }
+
+  /**
+   * Adds several products at once, for a reviewed shopping list or one product with its options.
+   * A single line with options chosen is one product picked on the page: a refusal ("only 2 left") is the answer.
+   * Otherwise, as for a list, lines that cannot be added are skipped.
+   */
+  async addMany(tenant: Tenant, session: WebSessionRecord, lines: Array<{ productId: string; quantity: number; optionIds?: string[] }>, requestedLanguage?: string): Promise<BasketView & { skipped: string[] }> {
     const skipped: string[] = [];
+    if (lines.length === 1 && lines[0]!.optionIds) {
+      const [line] = lines;
+      await this.guard(() => this.commerce.addToCart(tenant.id, session.customerId, { offeringId: line!.productId, optionIds: line!.optionIds, quantity: line!.quantity, language: tenant.defaultLanguage, conversationId: session.conversationId }));
+      return { ...(await this.basket(tenant, session, requestedLanguage)), skipped };
+    }
     for (const line of lines) {
       try {
-        await this.commerce.addToCart(tenant.id, session.customerId, { offeringId: line.productId, quantity: line.quantity, language: tenant.defaultLanguage, conversationId: session.conversationId });
+        await this.commerce.addToCart(tenant.id, session.customerId, { offeringId: line.productId, optionIds: line.optionIds, quantity: line.quantity, language: tenant.defaultLanguage, conversationId: session.conversationId });
       } catch (err) {
         if (!(err instanceof CommerceError)) throw err;
         skipped.push(line.productId);
@@ -287,6 +314,7 @@ export class ShopService {
       wasMinor: wasMinor && wasMinor > o.priceMinor ? wasMinor : undefined,
       imageUrl: o.imageUrl,
       soldOut: soldOut(o) || undefined,
+      modifierGroups: optionGroups(o, language, fallback),
     };
   }
 
@@ -297,7 +325,16 @@ export class ShopService {
     const lines = (cart?.items ?? []).flatMap((line) => {
       const o = catalogue.byId.get(line.offeringId);
       if (!o || line.variantId) return [];
-      return [{ productId: o.id, name: localized(o.name, language, tenant.defaultLanguage), imageUrl: o.imageUrl, quantity: line.quantity, unitPriceMinor: o.priceMinor, lineTotalMinor: o.priceMinor * line.quantity }];
+      // An option that left the shop, or a size the product now needs, takes the line out of the view (and out of the order).
+      let chosen;
+      try {
+        chosen = chooseOptions(o, (line.modifiers ?? []).map((m) => m.optionId), language);
+      } catch {
+        return [];
+      }
+      const names = new Map(liveGroups(o).flatMap((g) => g.options).map((op) => [op.id, localized(op.name, language, tenant.defaultLanguage)]));
+      const unit = o.priceMinor + chosen.reduce((n, m) => n + m.priceDeltaMinor, 0);
+      return [{ lineId: lineKey(line), productId: o.id, name: localized(o.name, language, tenant.defaultLanguage), optionIds: chosen.map((m) => m.optionId), options: chosen.map((m) => names.get(m.optionId) ?? m.title), imageUrl: o.imageUrl, quantity: line.quantity, unitPriceMinor: unit, lineTotalMinor: unit * line.quantity }];
     });
     return { lines, count: lines.reduce((n, l) => n + l.quantity, 0), subtotalMinor: lines.reduce((n, l) => n + l.lineTotalMinor, 0), currency: cart?.currency ?? catalogue.offerings[0]?.currency ?? "AED" };
   }
@@ -329,6 +366,12 @@ export class ShopService {
 }
 
 const soldOut = (o: Offering) => o.stock !== undefined && o.stock <= 0;
+
+/** A product's choices for the page, in the visitor's language; undefined when it has none. */
+function optionGroups(o: Offering, language: string, fallback: string): ShopOptionGroup[] | undefined {
+  const groups = liveGroups(o).map((g) => ({ id: g.id, name: localized(g.name, language, fallback), minSelect: g.minSelect, maxSelect: g.maxSelect, options: g.options.map((op) => ({ id: op.id, name: localized(op.name, language, fallback), priceDeltaMinor: op.priceDeltaMinor })) }));
+  return groups.length ? groups : undefined;
+}
 const canSell = (o: Offering) => o.isActive && !soldOut(o) && !(o.variants ?? []).some((v) => v.isActive);
 const squash = (s: string) => s.toLowerCase().replace(/\s+/g, "");
 

@@ -1,4 +1,5 @@
 import { academy, getBlueprint, salon } from "@ordr/blueprints";
+import { formatMoney } from "@ordr/domain";
 import { describe, expect, it } from "vitest";
 import { demoAcademy } from "../actions/demo-academy";
 import { demoSalonCatalog } from "../actions/demo-salon";
@@ -272,6 +273,28 @@ describe("AnthropicAgent", () => {
     expect(order!.totalMinor).toBe(order!.items.reduce((n, i) => n + i.lineTotalMinor, 0));
     // The basket is used up by the order.
     expect(await h.commerce.cart(h.tenantId, "c5")).toBeNull();
+  });
+
+  it("sells a product in sizes: find_items lists each size with its price, and add_to_basket needs the size", async () => {
+    const h = setupGrocery();
+    const tomatoes = h.demo.offerings.find((o) => o.name.en === "Tomato Jordan 500 g")!;
+    await h.catalog.updateOffering(h.tenantId, tomatoes.id, {
+      modifierGroups: [{ name: { en: "Size" }, minSelect: 1, maxSelect: 1, options: [{ name: { en: "Small" }, priceDeltaMinor: 0 }, { name: { en: "Large" }, priceDeltaMinor: 300, sortOrder: 1 }] }],
+    });
+    const [small, large] = (await h.catalog.getOffering(h.tenantId, tomatoes.id))!.modifierGroups[0]!.options;
+    const api = fakeApi([
+      { tool: { name: "find_items", input: { queries: ["tomato jordan"] } } },
+      { tool: { name: "add_to_basket", input: { items: [{ product_id: tomatoes.id, quantity: 1 }] } } },
+      { tool: { name: "add_to_basket", input: { items: [{ product_id: tomatoes.id, quantity: 2, option_ids: [large!.id] }] } } },
+      { text: "Added 2 large." },
+    ]);
+    const agent = new AnthropicAgent(h.deps, { apiKey: "k", model: "claude-opus-5-5", fetch: api.fetchImpl });
+    await agent.reply({ ...h.input, text: "2 large tomatoes", history: [] });
+    const [found, refused, added] = api.toolResults();
+    const price = (n: number) => formatMoney(tomatoes.priceMinor + n, "AED");
+    expect(found).toContain(`Size (choose 1): ${small!.id}=Small ${price(0)}, ${large!.id}=Large ${price(300)}`);
+    expect(refused).toMatch(/^Not added: .*choose Size for Tomato Jordan 500 g/);
+    expect(added).toContain(`2 x Tomato Jordan 500 g (Large) = ${formatMoney((tomatoes.priceMinor + 300) * 2, "AED")} [product_id ${tomatoes.id}, option_ids ${large!.id}]`);
   });
 
   it("answers in Arabic or English unless the shop lets it answer in any language the customer writes", async () => {
