@@ -2,7 +2,7 @@
 
 import { createContext, type ReactNode, type SVGProps, useContext, useRef, useState } from "react";
 import { amount, type ShopProduct } from "@/lib/shop";
-import { useShop } from "./state";
+import { type BasketLine, useShop } from "./state";
 
 const PATHS = {
   search: "M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm10 2-4.35-4.35",
@@ -119,9 +119,11 @@ export function OfferBadge({ product, className = "" }: { product: ShopProduct; 
 }
 
 /** Minus, count, plus in a small pill: for basket lines, where the product is already chosen. */
-export function Stepper({ product, size = "md" }: { product: ShopProduct; size?: "sm" | "md" }) {
-  const { quantity, setQuantity, t } = useShop();
-  const q = quantity(product.id);
+export function Stepper({ product, line, size = "md" }: { product: ShopProduct; line?: BasketLine; size?: "sm" | "md" }) {
+  const { quantity, setQuantity: setPlain, setLine, t } = useShop();
+  // A line with options is changed on its own; a plain product by its id.
+  const q = line ? line.quantity : quantity(product.id);
+  const setQuantity = (_id: string, n: number) => (line ? setLine(line.key, n) : setPlain(product.id, n));
   const box = size === "sm" ? "h-8 w-8" : "h-9 w-9";
   return (
     <div className="flex items-center rounded-full bg-[var(--g-primary)] text-[var(--g-on-primary)]">
@@ -141,10 +143,25 @@ export function Stepper({ product, size = "md" }: { product: ShopProduct; size?:
 /** "Add" across the card until the product is in the basket, then minus, count, plus in its place. */
 export function AddButton({ product, large = false, label }: { product: ShopProduct; large?: boolean; label?: string }) {
   const { quantity, setQuantity, t } = useShop();
+  const open = useOpenProduct();
   const q = quantity(product.id);
   const height = large ? "h-[52px] rounded-2xl text-base" : "h-10 rounded-xl text-[13.5px]";
   if (product.soldOut) {
     return <span className={`${height} flex w-full items-center justify-center bg-[#0F1F17]/5 font-semibold text-[#0F1F17]/45`}>{t("soldOut")}</span>;
+  }
+  // A product sold in sizes is chosen on its own page: one product, the size picked there, never the same item listed twice.
+  if (product.modifierGroups?.length) {
+    return (
+      <button
+        type="button"
+        onClick={() => open(product.id)}
+        aria-label={`${t("choose")}: ${product.name}`}
+        className={`${height} g-display flex w-full items-center justify-center gap-1.5 border-[1.5px] border-[var(--g-primary)] font-bold text-[var(--g-primary)] transition hover:bg-[var(--g-primary)] hover:text-[var(--g-on-primary)] active:scale-[.97]`}
+      >
+        <Glyph name="plus" size={16} strokeWidth={2.6} />
+        {t("choose")}
+      </button>
+    );
   }
   if (q === 0) {
     return (

@@ -183,13 +183,14 @@ export function Checkout({ onBack }: { onBack: () => void }) {
           <aside className="min-w-0 rounded-[24px] bg-white p-5 ring-1 ring-[#0F1F17]/[0.06] md:sticky md:top-28">
             <h2 className="g-display text-lg font-bold text-[#0F1F17]">{t("summary")}</h2>
             <ul className="mt-3 max-h-64 space-y-2.5 overflow-y-auto pe-1">
-              {lines.map(({ product, quantity }) => (
-                <li key={product.id} className="flex items-center gap-3 text-[13px]">
+              {lines.map(({ key, product, quantity, options, unitPriceMinor }) => (
+                <li key={key} className="flex items-center gap-3 text-[13px]">
                   <ProductImage product={product} className="h-10 w-10 shrink-0 rounded-[10px]" />
                   <span className="min-w-0 flex-1 truncate text-[#0F1F17]" dir="auto">
                     <span className="font-semibold tabular-nums">{quantity} ×</span> {product.name}
+                    {options.length ? <span className="text-[#0F1F17]/60"> ({options.join(", ")})</span> : null}
                   </span>
-                  <Price minor={product.priceMinor * quantity} className="font-semibold text-[#0F1F17]" />
+                  <Price minor={unitPriceMinor * quantity} className="font-semibold text-[#0F1F17]" />
                 </li>
               ))}
             </ul>

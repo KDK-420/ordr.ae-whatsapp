@@ -770,6 +770,97 @@ function SearchPage({ q }: { q: string }) {
 }
 
 /** One product, large: its photo, price, what you save, and more from the same shelf. */
+/**
+ * Choosing a product's size (or other options) before it goes in the basket, like the cafe menus:
+ * one product, the choice made here. A required choice must be made; the price follows it.
+ */
+function OptionPicker({ product, onDone }: { product: ShopProduct; onDone: () => void }) {
+  const { shop, addChosen, say, t } = useShop();
+  const groups = product.modifierGroups ?? [];
+  const [picked, setPicked] = useState<Record<string, string[]>>({});
+  const [count, setCount] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const chosen = groups.flatMap((g) => g.options.filter((o) => picked[g.id]?.includes(o.id)));
+  const ready = groups.every((g) => (picked[g.id]?.length ?? 0) >= g.minSelect);
+  const unit = product.priceMinor + chosen.reduce((n, o) => n + o.priceDeltaMinor, 0);
+  const toggle = (g: (typeof groups)[number], id: string) =>
+    setPicked((p) => {
+      const now = p[g.id] ?? [];
+      if (g.maxSelect === 1) return { ...p, [g.id]: now.includes(id) && g.minSelect === 0 ? [] : [id] };
+      return { ...p, [g.id]: now.includes(id) ? now.filter((x) => x !== id) : now.length < g.maxSelect ? [...now, id] : now };
+    });
+  async function add() {
+    setBusy(true);
+    setError(null);
+    try {
+      await addChosen(product.id, chosen.map((o) => o.id), count);
+      say(t("added"));
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("wrong"));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="mt-5 space-y-4 border-t border-[#0F1F17]/[0.08] pt-4">
+      {groups.map((g) => (
+        <fieldset key={g.id}>
+          <legend className="flex w-full items-baseline justify-between text-sm font-bold text-[#0F1F17]" dir="auto">
+            <span>{g.name}</span>
+            <span className="text-xs font-medium text-[#0F1F17]/50">{g.maxSelect === 1 ? t("chooseOne") : t("chooseUpTo", { n: String(g.maxSelect) })}</span>
+          </legend>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {g.options.map((o) => {
+              const on = picked[g.id]?.includes(o.id) ?? false;
+              return (
+                <button
+                  key={o.id}
+                  type="button"
+                  onClick={() => toggle(g, o.id)}
+                  aria-pressed={on}
+                  className={`flex min-w-[88px] flex-col items-center rounded-2xl px-4 py-2.5 text-sm font-semibold transition active:scale-[.97] ${on ? "bg-[var(--g-primary)] text-[var(--g-on-primary)]" : "bg-[#0F1F17]/[0.05] text-[#0F1F17] hover:bg-[#0F1F17]/10"}`}
+                >
+                  <span dir="auto">{o.name}</span>
+                  <span className="mt-0.5 text-xs font-medium tabular-nums opacity-80" dir="ltr">
+                    {g.maxSelect === 1 ? `${shop.currency} ${amount(product.priceMinor + o.priceDeltaMinor)}` : o.priceDeltaMinor ? `+${shop.currency} ${amount(o.priceDeltaMinor)}` : ""}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      ))}
+      {error ? (
+        <p role="alert" className="rounded-[12px] bg-[#FDECEC] px-3.5 py-2.5 text-sm font-medium text-[#B42318]">
+          {error}
+        </p>
+      ) : null}
+      <div className="flex items-center gap-3">
+        <div className="flex h-[52px] items-center rounded-2xl bg-[#0F1F17]/[0.05]">
+          <button type="button" onClick={() => setCount((n) => Math.max(1, n - 1))} aria-label={t("remove")} className="flex h-full w-12 items-center justify-center">
+            <Glyph name="minus" size={18} strokeWidth={2.2} />
+          </button>
+          <span className="g-display min-w-6 text-center font-bold tabular-nums">{count}</span>
+          <button type="button" onClick={() => setCount((n) => Math.min(50, n + 1))} aria-label={t("add")} className="flex h-full w-12 items-center justify-center">
+            <Glyph name="plus" size={18} strokeWidth={2.4} />
+          </button>
+        </div>
+        <button
+          type="button"
+          onClick={add}
+          disabled={!ready || busy || product.soldOut}
+          className="g-display flex h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--g-primary)] font-bold text-[var(--g-on-primary)] transition hover:brightness-110 active:scale-[.97] disabled:opacity-40"
+        >
+          <Glyph name="basket" size={19} strokeWidth={1.9} />
+          {product.soldOut ? t("soldOut") : ready ? `${t("addToBasket")} · ${shop.currency} ${amount(unit * count)}` : t("choose")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function ProductSheet({ product, onClose, go }: { product: ShopProduct; onClose: () => void; go: Go }) {
   const { shop, t } = useShop();
   const facts = useFacts();
@@ -830,9 +921,13 @@ function ProductSheet({ product, onClose, go }: { product: ShopProduct; onClose:
                   </li>
                 ))}
               </ul>
-              <div className="mt-auto hidden pt-6 md:block">
-                <AddButton product={product} large label={t("addToBasket")} />
-              </div>
+              {product.modifierGroups?.length ? (
+                <OptionPicker product={product} onDone={onClose} />
+              ) : (
+                <div className="mt-auto hidden pt-6 md:block">
+                  <AddButton product={product} large label={t("addToBasket")} />
+                </div>
+              )}
             </div>
           </div>
           {more.length && category ? (
@@ -848,9 +943,11 @@ function ProductSheet({ product, onClose, go }: { product: ShopProduct; onClose:
             </div>
           ) : null}
         </div>
-        <div className="border-t border-[#0F1F17]/[0.08] bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:hidden">
-          <AddButton product={product} large label={t("addToBasket")} />
-        </div>
+        {product.modifierGroups?.length ? null : (
+          <div className="border-t border-[#0F1F17]/[0.08] bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:hidden">
+            <AddButton product={product} large label={t("addToBasket")} />
+          </div>
+        )}
       </div>
     </div>
   );

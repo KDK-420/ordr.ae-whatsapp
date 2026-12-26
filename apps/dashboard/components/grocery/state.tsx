@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, type CSSProperties, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { type PublicShop, shopAdd, shopBasket, shopEmpty, ShopError, type ShopProduct, shopSession, shopSetQuantity } from "@/lib/shop";
+import { type BasketViewLine, type PublicShop, shopAdd, shopBasket, shopEmpty, ShopError, type ShopProduct, shopSession, shopSetLine, shopSetQuantity } from "@/lib/shop";
 import { type ShopText, shopText } from "@/lib/shop-text";
 
 interface Visitor {
@@ -9,10 +9,29 @@ interface Visitor {
   token: string;
 }
 
-interface BasketLine {
+export interface BasketLine {
+  /** The line's id at the shop: the product with its chosen options. */
+  key: string;
   product: ShopProduct;
   quantity: number;
+  optionIds: string[];
+  /** The chosen options' names, e.g. ["Large"]. */
+  options: string[];
+  unitPriceMinor: number;
 }
+
+/** A line the page holds: what it shows before the shop answers. */
+interface Held {
+  key: string;
+  id: string;
+  quantity: number;
+  optionIds: string[];
+  options: string[];
+  unitPriceMinor?: number;
+}
+
+/** The shop's id for a product's line with no options chosen (product~variant~options). */
+const plainKey = (id: string) => `${id}~`;
 
 interface ShopState {
   shop: PublicShop;
@@ -21,8 +40,14 @@ interface ShopState {
   lang: string;
   t: ShopText;
   product: (id: string) => ShopProduct | undefined;
+  /** How many of a product are in the basket, every size together. */
   quantity: (id: string) => number;
+  /** For a product with no options: how many. */
   setQuantity: (id: string, quantity: number) => void;
+  /** One basket line, a product with its chosen options. */
+  setLine: (key: string, quantity: number) => void;
+  /** Adds a product with the options the customer chose; the shop says no when a required one is missing. */
+  addChosen: (productId: string, optionIds: string[], quantity: number) => Promise<void>;
   lines: BasketLine[];
   count: number;
   subtotalMinor: number;
@@ -34,7 +59,7 @@ interface ShopState {
   asVisitor: <T>(run: (v: { id: string; token: string }) => Promise<T>) => Promise<T>;
   /** Reads the basket back from the shop, after the assistant or a list changed it. */
   refresh: () => Promise<void>;
-  addMany: (lines: Array<{ productId: string; quantity: number }>) => Promise<void>;
+  addMany: (lines: Array<{ productId: string; quantity: number; optionIds?: string[] }>) => Promise<void>;
   empty: () => void;
   /** Products this browser ordered before, newest first. */
   bought: string[];
@@ -90,7 +115,7 @@ export function ShopProvider({ shop, base, children }: { shop: PublicShop; base:
   const lang = shop.language;
   const t = useMemo(() => shopText(lang), [lang]);
   const byId = useMemo(() => new Map(shop.products.map((p) => [p.id, p])), [shop.products]);
-  const [basket, setBasket] = useState<Array<{ id: string; quantity: number }>>([]);
+  const [basket, setBasket] = useState<Held[]>([]);
   const [basketOpen, setBasketOpen] = useState(false);
   const [bought, setBought] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
@@ -98,7 +123,8 @@ export function ShopProvider({ shop, base, children }: { shop: PublicShop; base:
   const current = useRef(basket);
   current.current = basket;
   const session = useRef<Promise<Visitor> | null>(null);
-  const pending = useRef(new Map<string, number>());
+  /** Line key → the quantity still to be saved, with what is needed to save it. */
+  const pending = useRef(new Map<string, { id: string; plain: boolean; quantity: number }>());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const chain = useRef<Promise<void>>(Promise.resolve());
 
@@ -122,8 +148,8 @@ export function ShopProvider({ shop, base, children }: { shop: PublicShop; base:
 
   const visitor = useCallback(() => session.current ?? fresh(), [fresh]);
 
-  const adopt = useCallback((lines: Array<{ productId: string; quantity: number }>) => {
-    setBasket(lines.map((l) => ({ id: l.productId, quantity: l.quantity })));
+  const adopt = useCallback((lines: BasketViewLine[]) => {
+    setBasket(lines.map((l) => ({ key: l.lineId, id: l.productId, quantity: l.quantity, optionIds: l.optionIds ?? [], options: l.options ?? [], unitPriceMinor: l.unitPriceMinor })));
   }, []);
 
   /** Runs a basket call; when the shop no longer knows this visitor, starts a new visit and puts the basket back. */
@@ -134,7 +160,7 @@ export function ShopProvider({ shop, base, children }: { shop: PublicShop; base:
       } catch (err) {
         if (!(err instanceof ShopError) || err.status !== 401) throw err;
         const v = await fresh();
-        const lines = current.current.filter((l) => !pending.current.has(l.id)).map((l) => ({ productId: l.id, quantity: l.quantity }));
+        const lines = current.current.filter((l) => !pending.current.has(l.key)).map((l) => ({ productId: l.id, quantity: l.quantity, ...(l.optionIds.length ? { optionIds: l.optionIds } : {}) }));
         if (lines.length) await shopAdd(shop.slug, v.token, lines);
         return run(v);
       }
@@ -154,7 +180,7 @@ export function ShopProvider({ shop, base, children }: { shop: PublicShop; base:
     pending.current.clear();
     chain.current = chain.current
       .then(async () => {
-        for (const [id, quantity] of batch) await withVisitor((v) => shopSetQuantity(shop.slug, v.token, id, quantity));
+        for (const [key, { id, plain, quantity }] of batch) await withVisitor((v) => (plain ? shopSetQuantity(shop.slug, v.token, id, quantity) : shopSetLine(shop.slug, v.token, key, quantity)));
       })
       .catch(async (err: unknown) => {
         say(err instanceof Error ? err.message : t("wrong"));
@@ -163,22 +189,41 @@ export function ShopProvider({ shop, base, children }: { shop: PublicShop; base:
       });
   }, [withVisitor, shop.slug, lang, adopt, say, t]);
 
-  const setQuantity = useCallback(
-    (id: string, quantity: number) => {
+  const hold = useCallback(
+    (key: string, id: string, plain: boolean, quantity: number) => {
       const next = Math.max(0, Math.min(50, quantity));
       setBasket((lines) => {
-        if (next === 0) return lines.filter((l) => l.id !== id);
-        return lines.some((l) => l.id === id) ? lines.map((l) => (l.id === id ? { ...l, quantity: next } : l)) : [...lines, { id, quantity: next }];
+        if (next === 0) return lines.filter((l) => l.key !== key);
+        return lines.some((l) => l.key === key) ? lines.map((l) => (l.key === key ? { ...l, quantity: next } : l)) : [...lines, { key, id, quantity: next, optionIds: [], options: [] }];
       });
-      pending.current.set(id, next);
+      pending.current.set(key, { id, plain, quantity: next });
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(flush, 300);
     },
     [flush],
   );
 
+  const setQuantity = useCallback((id: string, quantity: number) => hold(plainKey(id), id, true, quantity), [hold]);
+
+  const setLine = useCallback(
+    (key: string, quantity: number) => {
+      const line = current.current.find((l) => l.key === key);
+      if (line) hold(key, line.id, line.optionIds.length === 0, quantity);
+    },
+    [hold],
+  );
+
+  const addChosen = useCallback(
+    async (productId: string, optionIds: string[], quantity: number) => {
+      await chain.current;
+      const view = await withVisitor((v) => shopAdd(shop.slug, v.token, [{ productId, quantity, optionIds }]));
+      adopt(view.lines);
+    },
+    [withVisitor, shop.slug, adopt],
+  );
+
   const addMany = useCallback(
-    async (lines: Array<{ productId: string; quantity: number }>) => {
+    async (lines: Array<{ productId: string; quantity: number; optionIds?: string[] }>) => {
       await chain.current;
       const view = await withVisitor((v) => shopAdd(shop.slug, v.token, lines));
       adopt(view.lines);
@@ -222,18 +267,23 @@ export function ShopProvider({ shop, base, children }: { shop: PublicShop; base:
     );
   }, [shop.slug, lang, adopt]);
 
-  const lines = useMemo(() => basket.flatMap((l) => (byId.has(l.id) ? [{ product: byId.get(l.id)!, quantity: l.quantity }] : [])), [basket, byId]);
+  const lines = useMemo(
+    () => basket.flatMap((l): BasketLine[] => (byId.has(l.id) ? [{ key: l.key, product: byId.get(l.id)!, quantity: l.quantity, optionIds: l.optionIds, options: l.options, unitPriceMinor: l.unitPriceMinor ?? byId.get(l.id)!.priceMinor }] : [])),
+    [basket, byId],
+  );
   const value: ShopState = {
     shop,
     base,
     lang,
     t,
     product: (id) => byId.get(id),
-    quantity: (id) => basket.find((l) => l.id === id)?.quantity ?? 0,
+    quantity: (id) => basket.filter((l) => l.id === id).reduce((n, l) => n + l.quantity, 0),
     setQuantity,
+    setLine,
+    addChosen,
     lines,
     count: lines.reduce((n, l) => n + l.quantity, 0),
-    subtotalMinor: lines.reduce((n, l) => n + l.quantity * l.product.priceMinor, 0),
+    subtotalMinor: lines.reduce((n, l) => n + l.quantity * l.unitPriceMinor, 0),
     basketOpen,
     setBasketOpen,
     visitor,

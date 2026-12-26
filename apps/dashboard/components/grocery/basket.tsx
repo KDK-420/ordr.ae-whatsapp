@@ -9,7 +9,7 @@ import { useShop } from "./state";
 export function useWhatsAppLink(): string | null {
   const { shop, lines, t } = useShop();
   if (!shop.whatsapp) return null;
-  const text = lines.length ? [t("whatsappHello"), ...lines.map((l) => `${l.quantity} x ${l.product.name}`)].join("\n") : t("whatsappAsk", { shop: shop.name });
+  const text = lines.length ? [t("whatsappHello"), ...lines.map((l) => `${l.quantity} x ${l.product.name}${l.options.length ? ` (${l.options.join(", ")})` : ""}`)].join("\n") : t("whatsappAsk", { shop: shop.name });
   return `https://wa.me/${shop.whatsapp}?text=${encodeURIComponent(text.slice(0, 1800))}`;
 }
 
@@ -94,18 +94,23 @@ export function BasketDrawer({ onCheckout }: { onCheckout: () => void }) {
         ) : (
           <>
             <ul className="flex-1 space-y-2 overflow-y-auto px-4 pb-4">
-              {lines.map(({ product, quantity }) => (
-                <li key={product.id} className="flex items-center gap-3 rounded-[18px] bg-white p-2.5 ring-1 ring-[#0F1F17]/[0.06]">
-                  <ProductImage product={product} className="h-14 w-14 shrink-0 rounded-[12px]" />
+              {lines.map((line) => (
+                <li key={line.key} className="flex items-center gap-3 rounded-[18px] bg-white p-2.5 ring-1 ring-[#0F1F17]/[0.06]">
+                  <ProductImage product={line.product} className="h-14 w-14 shrink-0 rounded-[12px]" />
                   <div className="min-w-0 flex-1">
-                    <p className="line-clamp-2 text-[13px] font-medium leading-tight text-[#0F1F17]" dir="auto">{product.name}</p>
+                    <p className="line-clamp-2 text-[13px] font-medium leading-tight text-[#0F1F17]" dir="auto">{line.product.name}</p>
+                    {line.options.length ? (
+                      <p className="mt-0.5 text-xs font-semibold text-[var(--g-primary)]" dir="auto">
+                        {line.options.join(" · ")}
+                      </p>
+                    ) : null}
                     <p className="mt-1 text-xs tabular-nums text-[#0F1F17]/55" dir="ltr">
-                      {shop.currency} {amount(product.priceMinor)}
+                      {shop.currency} {amount(line.unitPriceMinor)}
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1.5">
-                    <Price minor={product.priceMinor * quantity} className="text-sm font-bold text-[#0F1F17]" />
-                    <Stepper product={product} size="sm" />
+                    <Price minor={line.unitPriceMinor * line.quantity} className="text-sm font-bold text-[#0F1F17]" />
+                    <Stepper product={line.product} line={line.optionIds.length ? line : undefined} size="sm" />
                   </div>
                 </li>
               ))}
