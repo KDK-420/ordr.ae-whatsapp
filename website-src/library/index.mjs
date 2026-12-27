@@ -11,6 +11,8 @@ import { posts as aiGrowth } from "./ai/growth.mjs";
 import { posts as aiOperate } from "./ai/operate.mjs";
 import { posts as aiOrdering } from "./ai/usecases-ordering.mjs";
 import { posts as aiSales } from "./ai/usecases-sales.mjs";
+import { posts as aiServices } from "./ai/usecases-services.mjs";
+import { posts as aiB2b } from "./ai/usecases-b2b.mjs";
 import academy from "./verticals/academy.mjs";
 import cafe from "./verticals/cafe.mjs";
 import events from "./verticals/events.mjs";
@@ -27,7 +29,7 @@ export const PUBLISHED = "2026-12-21";
 // They are how-to guides with no named businesses and no figures; keep it that way when adding to them.
 const AI_PUBLISHED = "2026-12-27";
 const AI_HUB = "whatsapp-automation";
-const aiGroups = [["start", aiStart], ["trust", aiTrust], ["growth", aiGrowth], ["operate", aiOperate], ["ordering", aiOrdering], ["sales", aiSales]];
+const aiGroups = [["start", aiStart], ["trust", aiTrust], ["growth", aiGrowth], ["operate", aiOperate], ["ordering", aiOrdering], ["services", aiServices], ["sales", aiSales], ["b2b", aiB2b]];
 export const verticals = [restaurant, cafe, grocery, retail, salon, sports, hotel, academy, events, sales];
 export { cities };
 
@@ -110,7 +112,7 @@ function aiPage(a, key, list) {
   const next = [1, 2].map((step) => articleSlug(list[(at + step) % list.length]));
   return {
     slug: articleSlug(a), host: "main", path: `/${articleSlug(a)}/`, parent: AI_HUB, guide: true,
-    icon: "spark", demos: key === "sales" ? [] : ["store", "chat"], updated: AI_PUBLISHED, published: AI_PUBLISHED,
+    icon: "spark", demos: key === "sales" || key === "b2b" ? [] : ["store", "chat"], updated: AI_PUBLISHED, published: AI_PUBLISHED,
     label: both((lang) => a[lang].label),
     ...both((lang) => ({ ...a[lang], related: [a.related ?? "whatsapp-chatbot", ...next] })),
   };

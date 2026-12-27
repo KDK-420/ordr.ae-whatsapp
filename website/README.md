@@ -52,10 +52,12 @@ Every page ends with "Talk to us": the team's WhatsApp (+971 50 11 22 420), hell
 live demos (`CONTACT` and `DEMOS` in `build.mjs`). The floating WhatsApp button on every page opens the same
 chat. Demo links point only at the made-up Daybreak businesses and the demo salon, never at a customer's site.
 
-`/whatsapp-automation/` is the hub of the series "WhatsApp automation in the AI era": 36 how-to articles in
-`library/ai/*.mjs`, six files of six, each in the same shape as `posts.mjs` and checked the same way
+`/whatsapp-automation/` is the hub of the series "WhatsApp automation in the AI era": 48 how-to articles in
+`library/ai/*.mjs`, eight files of six, each in the same shape as `posts.mjs` and checked the same way
 (`node website-src/library/check.mjs ai/start.mjs`). The articles live under `/guides/` and `/blog/` like the
-others. They name no business, real or made up, give no figures and promise no results; keep it that way.
+others. They name no business, real or made up, give no figures and promise no results; keep it that way. The use-case
+guides for trades ordr was not built for (`usecases-b2b.mjs`, and the clinic guide in `usecases-services.mjs`)
+each say plainly what the product does not do for that trade; keep those limits when editing.
 
 Under "Talk to us" every page has an enquiry form (`FORM` and `enquiryForm` in `build.mjs`, the script at the
 end of `assets/site.js`). On a phone it writes the answers into a WhatsApp message to the team's number

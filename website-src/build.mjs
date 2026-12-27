@@ -114,7 +114,7 @@ const FORM = {
     sent: "Thank you. We have your details and will contact you.",
     failed: "We could not send the form just now, so WhatsApp should open with your message instead. You can also email <a href=\"mailto:hello@ordr.ae\">hello@ordr.ae</a>.",
     wait: "You have sent this a few times already. Please wait a few minutes, or message us on WhatsApp.",
-    types: ["Supermarket, grocery or minimart", "Restaurant, café or cloud kitchen", "Catering or events", "Shop or online store", "Salon, spa, courts or other bookings", "Hotel or resort", "Academy or classes", "Trading or distribution (sales team)"],
+    types: ["Supermarket, grocery or minimart", "Restaurant, café or cloud kitchen", "Catering or events", "Shop or online store", "Salon, spa, courts or other bookings", "Hotel or resort", "Academy or classes", "Clinic or medical centre", "Trading or distribution (sales team)", "Logistics, industrial or oilfield supply", "Real estate", "Facilities management or cleaning", "Business setup or consultancy"],
   },
   ar: {
     title: "أو أرسل لنا بياناتك", line: "أخبرنا عن نشاطك وسنتواصل معك. وعلى الهاتف يفتح واتساب برسالة جاهزة للإرسال.",
@@ -124,7 +124,7 @@ const FORM = {
     sent: "شكراً لك. وصلتنا بياناتك وسنتواصل معك.",
     failed: "تعذر إرسال النموذج الآن، لذا سيفتح واتساب برسالتك بدلاً منه. ويمكنك أيضاً مراسلتنا على <a href=\"mailto:hello@ordr.ae\" dir=\"ltr\">hello@ordr.ae</a>.",
     wait: "أرسلت هذا النموذج عدة مرات. انتظر بضع دقائق من فضلك، أو راسلنا عبر واتساب.",
-    types: ["سوبرماركت أو بقالة أو ميني ماركت", "مطعم أو مقهى أو مطبخ سحابي", "تموين أو فعاليات", "متجر أو متجر إلكتروني", "صالون أو سبا أو ملاعب أو حجوزات أخرى", "فندق أو منتجع", "أكاديمية أو حصص", "تجارة أو توزيع (فريق مبيعات)"],
+    types: ["سوبرماركت أو بقالة أو ميني ماركت", "مطعم أو مقهى أو مطبخ سحابي", "تموين أو فعاليات", "متجر أو متجر إلكتروني", "صالون أو سبا أو ملاعب أو حجوزات أخرى", "فندق أو منتجع", "أكاديمية أو حصص", "عيادة أو مركز طبي", "تجارة أو توزيع (فريق مبيعات)", "شحن أو توريد صناعي أو نفطي", "عقارات", "إدارة مرافق أو تنظيف", "تأسيس شركات أو استشارات"],
   },
 };
 function enquiryForm(lang) {
