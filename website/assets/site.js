@@ -207,3 +207,63 @@
 document.querySelectorAll('a[href*="wa.me/971501122420"]').forEach((a) => a.addEventListener("click", () => {
   if (typeof window.plausible === "function") window.plausible("Book a demo", { props: { page: location.pathname } });
 }));
+
+// The enquiry form at the end of each page. On a phone the answers are written into a WhatsApp message to the
+// team's number and the visitor presses send there. On a computer, where WhatsApp may not be installed, they
+// are posted to the app, which saves the enquiry and emails the team; if that fails, WhatsApp opens instead.
+document.querySelectorAll("form.enquiry").forEach((form) => {
+  const onPhone = navigator.userAgentData ? navigator.userAgentData.mobile : /Android|iPhone|iPod|Mobile/i.test(navigator.userAgent);
+  const button = form.querySelector(".enquiry-send");
+  const buttonText = button.querySelector("span");
+  const whatsappLabel = buttonText.textContent;
+  const fields = [...form.querySelectorAll(".enquiry-field")].map((field) => ({
+    key: field.dataset.key,
+    label: field.querySelector("span").firstChild.textContent.trim().replace(/[?؟]$/, ""),
+    input: field.querySelector("input, select, textarea"),
+  }));
+  const page = `${location.host}${location.pathname}`;
+  const show = (name) => form.querySelectorAll("[data-note]").forEach((note) => { note.hidden = note.dataset.note !== name; });
+  const goal = (how) => { if (typeof window.plausible === "function") window.plausible("Enquiry form", { props: { page: location.pathname, how } }); };
+  const openWhatsApp = () => {
+    const lines = [form.dataset.intro, ""];
+    fields.forEach((f) => { if (f.input.value.trim()) lines.push(`${f.label}: ${f.input.value.trim()}`); });
+    lines.push(`${form.dataset.page}: ${page}`);
+    const url = `${form.action}?text=${encodeURIComponent(lines.join("\n"))}`;
+    if (!window.open(url, "_blank", "noopener")) location.href = url;
+  };
+  if (!onPhone) {
+    buttonText.textContent = form.dataset.send;
+    button.classList.add("plain");
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (onPhone) {
+      openWhatsApp();
+      show("whatsapp");
+      goal("whatsapp");
+      return;
+    }
+    const body = { page, lang: form.dataset.lang, website: form.elements.website.value };
+    fields.forEach((f) => { body[f.key] = f.input.value.trim(); });
+    button.disabled = true;
+    buttonText.textContent = form.dataset.sending;
+    try {
+      const res = await fetch(form.dataset.api, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) });
+      if (res.status === 429) show("wait");
+      else if (!res.ok) throw new Error(String(res.status));
+      else {
+        show("sent");
+        goal("form");
+        form.reset();
+      }
+    } catch {
+      // The app is unreachable or refused it: do not lose the enquiry, hand it to WhatsApp as on a phone.
+      openWhatsApp();
+      show("failed");
+      goal("whatsapp");
+    }
+    button.disabled = false;
+    buttonText.textContent = form.dataset.send;
+  });
+});
