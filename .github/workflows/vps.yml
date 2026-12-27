@@ -18,7 +18,8 @@
 #
 # Website enquiries are forwarded by email once three secrets are set: SMTP_USER (the sending mailbox's
 # address), SMTP_PASSWORD (its password) and ENQUIRY_EMAIL_TO (who receives them). The addresses are secrets
-# so they stay out of the public run logs. The mail server is smtp.hostinger.com on port 465 unless the
+# so they stay out of the public run logs (a repository variable of the same name also works, but shows
+# there). The mail server is smtp.hostinger.com on port 465 unless the
 # repository variables SMTP_HOST or SMTP_PORT say otherwise; ENQUIRY_EMAIL_FROM is an optional variable.
 #
 # The seed input switches the demo tenant between verticals: it writes SEED_BLUEPRINT_ID (and a
@@ -238,9 +239,9 @@ jobs:
           AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
           SMTP_HOST: ${{ vars.SMTP_HOST || 'smtp.hostinger.com' }}
           SMTP_PORT: ${{ vars.SMTP_PORT }}
-          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_USER: ${{ secrets.SMTP_USER || vars.SMTP_USER }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
-          ENQUIRY_EMAIL_TO: ${{ secrets.ENQUIRY_EMAIL_TO }}
+          ENQUIRY_EMAIL_TO: ${{ secrets.ENQUIRY_EMAIL_TO || vars.ENQUIRY_EMAIL_TO }}
           ENQUIRY_EMAIL_FROM: ${{ vars.ENQUIRY_EMAIL_FROM }}
         run: |
           set -euo pipefail
