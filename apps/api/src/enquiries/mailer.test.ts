@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SmtpEnquiryMailer } from "./mailer";
 import type { WebsiteEnquiry } from "./types";
 
-const ENQUIRY: WebsiteEnquiry = { id: "e1", name: "Mariam", company: "Corner Grocery", phone: "+971 50 000 0000", email: "mariam@corner.test", businessType: "Supermarket", city: "Sharjah", message: null, page: "ordr.ae/whatsapp-automation/", lang: "en", handledAt: null, handledBy: null, createdAt: new Date("2026-12-27T08:00:00Z") };
+const ENQUIRY: WebsiteEnquiry = { name: "Mariam", company: "Corner Grocery", phone: "+971 50 000 0000", email: "mariam@corner.test", businessType: "Supermarket", city: "Sharjah", message: null, page: "ordr.ae/whatsapp-automation/", lang: "en" };
 
 describe("the enquiry email", () => {
   it("goes from the sending mailbox to the team, and a reply goes to the visitor", async () => {

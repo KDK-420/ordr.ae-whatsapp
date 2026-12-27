@@ -1334,25 +1334,3 @@ model LoyaltyCounter {
   tenantId String @id
   value    Int    @default(1000)
 }
-
-/// An enquiry sent from the form on the marketing website (ordr.ae). It belongs to the platform,
-/// not to a merchant, so it has no tenant; platform admins read it under Admin.
-model WebsiteEnquiry {
-  id           String    @id @default(cuid())
-  name         String
-  company      String
-  phone        String
-  email        String?
-  businessType String
-  city         String
-  message      String?
-  /// The page the form was on, as "ordr.ae/guides/…".
-  page         String
-  lang         String
-  handledAt    DateTime?
-  handledBy    String?
-  createdAt    DateTime  @default(now())
-
-  @@index([createdAt])
-  @@index([handledAt])
-}

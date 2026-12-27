@@ -48,8 +48,8 @@ const EnvSchema = z.object({
   WEB_PUSH_PRIVATE_KEY: z.string().min(1).optional(),
   WEB_PUSH_SUBJECT: z.string().regex(/^(mailto:|https:)/, "mailto: or https: URL").default("mailto:hello@ordr.ae"),
   /**
-   * Website enquiries are emailed to ENQUIRY_EMAIL_TO through the mailbox SMTP_USER on SMTP_HOST. Without the
-   * host, user, password and recipient, an enquiry is only saved and shown under Admin. Port 465 is TLS from
+   * Website enquiries are emailed to ENQUIRY_EMAIL_TO through the mailbox SMTP_USER on SMTP_HOST. Nothing is stored. Without
+   * the host, user, password and recipient the endpoint answers 503 and the website opens WhatsApp instead. Port 465 is TLS from
    * the start; any other port upgrades with STARTTLS. ENQUIRY_EMAIL_FROM defaults to SMTP_USER.
    */
   SMTP_HOST: z.string().min(1).optional(),

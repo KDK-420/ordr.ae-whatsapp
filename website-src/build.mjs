@@ -102,8 +102,8 @@ const iconOf = (slug) => ICONS[PAGE_ICON[slug] ?? byId(slug).icon ?? "spark"];
 // The WhatsApp number and the email, as links. The number always reads left to right.
 // The enquiry form at the end of every page (the script is at the end of assets/site.js). On a phone it writes
 // the answers into a WhatsApp message to the team's number and the visitor presses send. On a computer, where
-// WhatsApp may not be installed, it posts them to the app (ENQUIRY_API), which saves the enquiry for
-// Admin › Website enquiries and emails the team. If that fails, or without JavaScript, it opens the WhatsApp chat.
+// WhatsApp may not be installed, it posts them to the app (ENQUIRY_API), which forwards the enquiry to the team
+// by email and stores nothing. If that fails, or without JavaScript, it opens the WhatsApp chat.
 const ENQUIRY_API = "https://api.ordr.ae/v1/website/enquiries";
 const FORM = {
   en: {

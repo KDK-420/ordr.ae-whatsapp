@@ -210,7 +210,7 @@ document.querySelectorAll('a[href*="wa.me/971501122420"]').forEach((a) => a.addE
 
 // The enquiry form at the end of each page. On a phone the answers are written into a WhatsApp message to the
 // team's number and the visitor presses send there. On a computer, where WhatsApp may not be installed, they
-// are posted to the app, which saves the enquiry and emails the team; if that fails, WhatsApp opens instead.
+// are posted to the app, which forwards them to the team by email; if that fails, WhatsApp opens instead.
 document.querySelectorAll("form.enquiry").forEach((form) => {
   const onPhone = navigator.userAgentData ? navigator.userAgentData.mobile : /Android|iPhone|iPod|Mobile/i.test(navigator.userAgent);
   const button = form.querySelector(".enquiry-send");

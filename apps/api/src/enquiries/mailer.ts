@@ -1,8 +1,7 @@
-import { Logger } from "@nestjs/common";
 import { createTransport, type Transporter } from "nodemailer";
 import type { WebsiteEnquiry } from "./types";
 
-/** Tells the team by email that a visitor sent the website form. */
+/** Forwards what a visitor sent on the website form to the team by email. */
 export interface EnquiryMailer {
   send(enquiry: WebsiteEnquiry): Promise<void>;
 }
@@ -24,8 +23,6 @@ export function enquiryEmail(e: WebsiteEnquiry): { subject: string; text: string
     "",
     ...rows.filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`),
     ...(e.message ? ["", "Message:", e.message] : []),
-    "",
-    "It is also listed under Admin › Website enquiries.",
   ].join("\n");
   return { subject: `Website enquiry: ${e.company} (${e.city})`, text };
 }
@@ -37,11 +34,10 @@ export interface SmtpMailbox {
   password: string;
 }
 
-/** Used until the mailbox and ENQUIRY_EMAIL_TO are set: the enquiry is saved, and nothing is sent. */
+/** Used until the mailbox and ENQUIRY_EMAIL_TO are set: it refuses, so the website hands the enquiry to WhatsApp. */
 export class NoEnquiryMailer implements EnquiryMailer {
-  private readonly logger = new Logger("EnquiryMailer");
-  async send(enquiry: WebsiteEnquiry): Promise<void> {
-    this.logger.log(`enquiry ${enquiry.id} saved; no email sent (SMTP_HOST, SMTP_USER, SMTP_PASSWORD and ENQUIRY_EMAIL_TO are not all set)`);
+  async send(): Promise<void> {
+    throw new Error("SMTP_HOST, SMTP_USER, SMTP_PASSWORD and ENQUIRY_EMAIL_TO are not all set");
   }
 }
 

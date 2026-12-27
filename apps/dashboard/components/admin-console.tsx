@@ -10,7 +10,6 @@ import {
   createTenant,
   type CreateTenantResult,
   getAdminOverview,
-  getWebsiteEnquiries,
   type PooledNumber,
   releasePooledNumber,
   resetTenantOwnerPassword,
@@ -39,13 +38,10 @@ export function AdminConsole() {
   const [reveal, setReveal] = useState<{ title: string; email: string; password: string; signIn?: string } | null>(null);
   const [creating, setCreating] = useState(false);
   const [addingNumber, setAddingNumber] = useState(false);
-  const [enquiries, setEnquiries] = useState(0);
 
   const refresh = useCallback(async () => {
     try {
       setData(await getAdminOverview());
-      // The count beside "Website enquiries"; the page itself says when it cannot be read.
-      void getWebsiteEnquiries().then((r) => setEnquiries(r.open)).catch(() => setEnquiries(0));
       setError(null);
     } catch (err) {
       if (err instanceof ApiError && err.status === 403) setForbidden(true);
@@ -76,9 +72,6 @@ export function AdminConsole() {
           <p className="mt-1 text-sm text-slate-600">Merchants, their WhatsApp numbers and what they sell.</p>
         </div>
         <div className="flex gap-2">
-          <Link href="/admin/enquiries" className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50">
-            Website enquiries{enquiries ? <span className="ms-2 rounded-full bg-brand px-2 py-0.5 text-xs text-white">{enquiries}</span> : null}
-          </Link>
           <Link href="/admin/stores" className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50">
             Store setup
           </Link>

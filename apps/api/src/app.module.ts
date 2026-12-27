@@ -123,13 +123,10 @@ import { SalesRemindersService } from "./sales/reminders.service";
 import { SalesController, SalesFileLinkController } from "./sales/sales.controller";
 import { SalesService } from "./sales/sales.service";
 import type { SalesRepository } from "./sales/types";
-import { InMemoryEnquiryRepository } from "./adapters/memory-enquiries";
 import { InMemoryLoyaltyRepository } from "./adapters/memory-loyalty";
-import { PrismaEnquiryRepository } from "./adapters/prisma-enquiries";
 import { PrismaLoyaltyRepository } from "./adapters/prisma-loyalty";
-import { AdminEnquiryController, WebsiteEnquiryController } from "./enquiries/enquiry.controller";
+import { WebsiteEnquiryController } from "./enquiries/enquiry.controller";
 import { type EnquiryMailer, NoEnquiryMailer, SmtpEnquiryMailer } from "./enquiries/mailer";
-import type { EnquiryRepository } from "./enquiries/types";
 import { LoyaltyController } from "./loyalty/loyalty.controller";
 import { LoyaltyService } from "./loyalty/loyalty.service";
 import type { LoyaltyRepository } from "./loyalty/types";
@@ -223,7 +220,6 @@ export interface AppOptions {
     staffing: StaffingRepository;
     sales: SalesRepository;
     loyalty: LoyaltyRepository;
-    enquiries: EnquiryRepository;
     enquiryMailer: EnquiryMailer;
     backOffice: BackOfficeAgent;
   }>;
@@ -434,7 +430,6 @@ export class AppModule {
         { provide: TOKENS.StaffingRepository, useValue: overrides.staffing ?? new InMemoryStaffingRepository(demo.events?.staff ?? []) },
         { provide: TOKENS.SalesRepository, useValue: overrides.sales ?? new InMemorySalesRepository(demo.sales?.seed) },
         { provide: TOKENS.LoyaltyRepository, useValue: overrides.loyalty ?? new InMemoryLoyaltyRepository() },
-        { provide: TOKENS.EnquiryRepository, useValue: overrides.enquiries ?? new InMemoryEnquiryRepository() },
         { provide: TOKENS.PropertyRepository, useValue: overrides.properties ?? new InMemoryPropertyRepository(demo.properties) },
         { provide: TOKENS.StayRepository, useValue: new InMemoryStayRepository(memoryOrders, holds) },
         { provide: TOKENS.MediaRepository, useValue: overrides.media ?? new InMemoryMediaRepository() },
@@ -524,9 +519,6 @@ export class AppModule {
         overrides.loyalty
           ? { provide: TOKENS.LoyaltyRepository, useValue: overrides.loyalty }
           : { provide: TOKENS.LoyaltyRepository, useFactory: (p: PrismaService) => new PrismaLoyaltyRepository(p), inject: [PrismaService] },
-        overrides.enquiries
-          ? { provide: TOKENS.EnquiryRepository, useValue: overrides.enquiries }
-          : { provide: TOKENS.EnquiryRepository, useFactory: (p: PrismaService) => new PrismaEnquiryRepository(p), inject: [PrismaService] },
         overrides.handoffRequests
           ? { provide: TOKENS.HandoffRequestRepository, useValue: overrides.handoffRequests }
           : { provide: TOKENS.HandoffRequestRepository, useFactory: (p: PrismaService) => new PrismaHandoffRequestRepository(p), inject: [PrismaService] },
@@ -599,7 +591,6 @@ export class AppModule {
               SalesFileLinkController,
               LoyaltyController,
               WebsiteEnquiryController,
-              AdminEnquiryController,
               StoreController,
               ShopController,
               StoreEventsController,

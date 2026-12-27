@@ -26,10 +26,10 @@ when they are empty; read the generated password with `grep SEED_ADMIN /opt/ordr
 on the server.
 
 The `SMTP_PASSWORD` secret with the `SMTP_HOST`, `SMTP_USER` and `ENQUIRY_EMAIL_TO` repository
-variables turn on the email for website enquiries: the form on ordr.ae posts to
-`/v1/website/enquiries`, the enquiry is saved for Admin › Website enquiries, and a copy is emailed
-to `ENQUIRY_EMAIL_TO` from the mailbox `SMTP_USER`. `SMTP_PORT` (465) and `ENQUIRY_EMAIL_FROM` are
-optional. Without them enquiries are only saved.
+variables turn on the website enquiry form on a computer: the form on ordr.ae posts to
+`/v1/website/enquiries` and the enquiry is forwarded by email to `ENQUIRY_EMAIL_TO` from the mailbox
+`SMTP_USER`. Nothing is stored. `SMTP_PORT` (465) and `ENQUIRY_EMAIL_FROM` are optional. Without
+them, or when the mail server refuses, the request fails and the website opens WhatsApp instead.
 
 `ANTHROPIC_API_KEY` turns on the Claude assistant (free-text understanding, matching typed
 answers to the options shown, "Draft with AI" in the inbox). Without it every flow still works,

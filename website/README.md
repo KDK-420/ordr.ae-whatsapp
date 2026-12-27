@@ -60,9 +60,9 @@ others. They name no business, real or made up, give no figures and promise no r
 Under "Talk to us" every page has an enquiry form (`FORM` and `enquiryForm` in `build.mjs`, the script at the
 end of `assets/site.js`). On a phone it writes the answers into a WhatsApp message to the team's number
 and the visitor presses send. On a computer, where WhatsApp may not be installed, it posts them to the app at
-`https://api.ordr.ae/v1/website/enquiries`, which saves the enquiry (Admin › Website enquiries in the dashboard)
-and emails the team when the mailbox (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`) and `ENQUIRY_EMAIL_TO` are set on the server. If the app does not answer,
-the form opens WhatsApp instead, so the website can be published before the app is deployed.
+`https://api.ordr.ae/v1/website/enquiries`, which forwards the enquiry to the team by email (the mailbox and
+`ENQUIRY_EMAIL_TO` are set on the server) and stores nothing. If the app does not answer or cannot send the
+email, the form opens WhatsApp instead, so the website can be published before the app is deployed.
 
 Visitor analytics are off until `ANALYTICS.plausibleDomain` is set in `website-src/build.mjs`.
 With it set, every page loads Plausible and "Book a demo" clicks are counted as a goal.

@@ -37,7 +37,6 @@ export const AR: Record<string, string> = {
   "Your ordering website for pickup and delivery.": "موقعك لتلقّي طلبات الاستلام والتوصيل.",
   "Orders and customer chat on WhatsApp.": "الطلبات ومحادثات العملاء عبر واتساب.",
   "Store setup": "إعداد المتجر",
-  "Website enquiries": "استفسارات الموقع",
   "Table QR codes": "رموز QR للطاولات",
   ...AR_HOME,
   ...AR_REPORTS,

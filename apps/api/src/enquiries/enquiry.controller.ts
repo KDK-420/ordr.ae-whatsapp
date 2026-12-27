@@ -1,12 +1,9 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, Inject, Logger, NotFoundException, Param, Post, Req, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, HttpCode, Inject, Logger, Post, Req, ServiceUnavailableException } from "@nestjs/common";
 import type { Request } from "express";
 import { z } from "zod";
-import { AuthGuard, CurrentUser } from "../auth/auth.guard";
-import type { AuthUser } from "../auth/auth.service";
 import { RateLimiter } from "../suite/rate-limit";
 import { TOKENS } from "../tokens";
 import type { EnquiryMailer } from "./mailer";
-import type { EnquiryRepository, WebsiteEnquiry } from "./types";
 
 const line = (max: number) => z.string().trim().min(1).max(max).regex(/^[^\r\n]*$/, "one line only");
 
@@ -25,35 +22,18 @@ const EnquirySchema = z.object({
   website: z.string().max(200).optional(),
 });
 
-const HandledSchema = z.object({ handled: z.boolean() });
-
-const view = (e: WebsiteEnquiry) => ({
-  id: e.id,
-  name: e.name,
-  company: e.company,
-  phone: e.phone,
-  email: e.email,
-  businessType: e.businessType,
-  city: e.city,
-  message: e.message,
-  page: e.page,
-  lang: e.lang,
-  handledAt: e.handledAt?.toISOString() ?? null,
-  handledBy: e.handledBy,
-  createdAt: e.createdAt.toISOString(),
-});
-
 /**
- * The form on the marketing website posts here. Public and unauthenticated, so it is limited per
- * visitor and takes plain text only. The website calls it on the developer host (api.<domain>),
- * which already answers cross-origin requests; it carries no cookie and returns nothing private.
+ * The form on the marketing website posts here, and the enquiry is forwarded to the team by email.
+ * Nothing is stored, so the answer is 201 only once the mail server has taken the message; on any
+ * other answer the website hands the enquiry to WhatsApp instead. Public and unauthenticated, so
+ * it is limited per visitor and takes plain text only. The website calls it on the developer host
+ * (api.<domain>), which already answers cross-origin requests; it carries no cookie.
  */
 @Controller("v1/website/enquiries")
 export class WebsiteEnquiryController {
   private readonly logger = new Logger(WebsiteEnquiryController.name);
 
   constructor(
-    @Inject(TOKENS.EnquiryRepository) private readonly enquiries: EnquiryRepository,
     @Inject(TOKENS.EnquiryMailer) private readonly mailer: EnquiryMailer,
     @Inject(RateLimiter) private readonly limiter: RateLimiter,
   ) {}
@@ -65,36 +45,14 @@ export class WebsiteEnquiryController {
     const parsed = EnquirySchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "));
     const { website, message, page, email, ...rest } = parsed.data;
-    // Answer a program the same way as a person, and keep nothing.
+    // Answer a program the same way as a person, and send nothing.
     if (website) return { ok: true };
-    const saved = await this.enquiries.create({ ...rest, email: email || null, message: message || null, page: page ?? "" });
-    // The enquiry is saved either way: a mail server that is down must not lose it or fail the form.
-    void this.mailer.send(saved).catch((err: unknown) => this.logger.error(`could not email enquiry ${saved.id}: ${err instanceof Error ? err.message : String(err)}`));
+    try {
+      await this.mailer.send({ ...rest, email: email || null, message: message || null, page: page ?? "" });
+    } catch (err) {
+      this.logger.error(`could not forward a website enquiry: ${err instanceof Error ? err.message : String(err)}`);
+      throw new ServiceUnavailableException("the enquiry could not be sent");
+    }
     return { ok: true };
-  }
-}
-
-/** Admin › Website enquiries: platform admins read them and tick them off. */
-@Controller("merchant/admin/enquiries")
-@UseGuards(AuthGuard)
-export class AdminEnquiryController {
-  constructor(@Inject(TOKENS.EnquiryRepository) private readonly enquiries: EnquiryRepository) {}
-
-  @Get()
-  async list(@CurrentUser() user: AuthUser) {
-    if (!user.platformAdmin) throw new ForbiddenException("platform admins only");
-    const [rows, open] = await Promise.all([this.enquiries.list(200), this.enquiries.countOpen()]);
-    return { open, enquiries: rows.map(view) };
-  }
-
-  @Post(":id/handled")
-  @HttpCode(200)
-  async handled(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
-    if (!user.platformAdmin) throw new ForbiddenException("platform admins only");
-    const parsed = HandledSchema.safeParse(body);
-    if (!parsed.success) throw new BadRequestException("handled must be true or false");
-    const row = await this.enquiries.setHandled(id, parsed.data.handled ? user.name || user.email : null);
-    if (!row) throw new NotFoundException("no such enquiry");
-    return view(row);
   }
 }
