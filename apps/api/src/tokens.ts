@@ -41,6 +41,8 @@ export const TOKENS = {
   StaffingRepository: Symbol("StaffingRepository"),
   SalesRepository: Symbol("SalesRepository"),
   LoyaltyRepository: Symbol("LoyaltyRepository"),
+  EnquiryRepository: Symbol("EnquiryRepository"),
+  EnquiryMailer: Symbol("EnquiryMailer"),
   BackOfficeAgent: Symbol("BackOfficeAgent"),
   ListReader: Symbol("ListReader"),
 } as const;

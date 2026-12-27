@@ -395,6 +395,27 @@ export interface CreateTenantResult {
   channel: { id: string; displayPhone: string } | null;
 }
 export const getAdminOverview = () => call<AdminOverview>("/merchant/admin/overview");
+
+/** An enquiry sent from the form on the marketing website. Platform operators only. */
+export interface WebsiteEnquiry {
+  id: string;
+  name: string;
+  company: string;
+  phone: string;
+  email: string | null;
+  businessType: string;
+  city: string;
+  message: string | null;
+  /** Host and path of the page the form was on. */
+  page: string;
+  lang: "en" | "ar";
+  handledAt: string | null;
+  handledBy: string | null;
+  createdAt: string;
+}
+export const getWebsiteEnquiries = () => call<{ open: number; enquiries: WebsiteEnquiry[] }>("/merchant/admin/enquiries");
+export const setWebsiteEnquiryHandled = (id: string, handled: boolean) =>
+  call<WebsiteEnquiry>(`/merchant/admin/enquiries/${encodeURIComponent(id)}/handled`, { method: "POST", body: JSON.stringify({ handled }) });
 export const createTenant = (input: { name: string; blueprintId: string; ownerEmail: string; ownerName: string; defaultLanguage?: string; numberId?: string; seedDemo?: boolean; modules?: string[]; swatch?: string; demoSet?: "coffee" | "asas"; sampleBookings?: boolean }) =>
   call<CreateTenantResult>("/merchant/admin/tenants", { method: "POST", body: JSON.stringify(input) });
 export const resetTenantOwnerPassword = (tenantId: string, userId: string) =>

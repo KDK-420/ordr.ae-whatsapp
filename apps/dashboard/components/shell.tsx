@@ -229,7 +229,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   const fill = FILL_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`)) && !DOCUMENT_PAGES.includes(pathname);
   const board = pathname === "/orders" || pathname === "/shop-orders";
-  const child = pathname === "/admin/stores" ? "Store setup" : settingsSections(session?.tenant ?? null).find((s) => s.href === pathname && s.href !== parent?.href)?.title;
+  const child = pathname === "/admin/stores" ? "Store setup" : pathname === "/admin/enquiries" ? "Website enquiries" : settingsSections(session?.tenant ?? null).find((s) => s.href === pathname && s.href !== parent?.href)?.title;
   const root = parent?.admin ? "ordr.ae" : brandText;
   const trail = session && parent && root ? (
     <nav aria-label={t("Breadcrumb")} className="min-w-0 text-sm text-slate-600 print:hidden">

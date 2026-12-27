@@ -25,6 +25,12 @@ value already on the server. The bootstrap generates `AUTH_SECRET` and a `SEED_A
 when they are empty; read the generated password with `grep SEED_ADMIN /opt/ordr/deploy/.env`
 on the server.
 
+`SMTP_URL` and `ENQUIRY_EMAIL_TO` (optional secrets) turn on the email for website enquiries: the
+form on ordr.ae posts to `/v1/website/enquiries`, the enquiry is saved for Admin › Website enquiries,
+and a copy is emailed to `ENQUIRY_EMAIL_TO` through the mailbox in `SMTP_URL`
+(`smtps://user:password@host:465`, user and password URL-encoded). `ENQUIRY_EMAIL_FROM` is optional.
+Without them enquiries are only saved.
+
 `ANTHROPIC_API_KEY` turns on the Claude assistant (free-text understanding, matching typed
 answers to the options shown, "Draft with AI" in the inbox). Without it every flow still works,
 just menu-driven. The model is `ANTHROPIC_MODEL` in `deploy/.env` (default `claude-opus-5-5`).

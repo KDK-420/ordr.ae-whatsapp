@@ -47,6 +47,14 @@ const EnvSchema = z.object({
   WEB_PUSH_PUBLIC_KEY: z.string().min(1).optional(),
   WEB_PUSH_PRIVATE_KEY: z.string().min(1).optional(),
   WEB_PUSH_SUBJECT: z.string().regex(/^(mailto:|https:)/, "mailto: or https: URL").default("mailto:hello@ordr.ae"),
+  /**
+   * Website enquiries are emailed to ENQUIRY_EMAIL_TO through the mailbox in SMTP_URL
+   * (smtps://user:password@host:465, with the user and password URL-encoded). Without both, an
+   * enquiry is only saved and shown under Admin. ENQUIRY_EMAIL_FROM defaults to the SMTP user.
+   */
+  SMTP_URL: z.string().regex(/^smtps?:\/\/.+@.+/, "smtps://user:password@host:port").optional(),
+  ENQUIRY_EMAIL_TO: z.string().email().optional(),
+  ENQUIRY_EMAIL_FROM: z.string().email().optional(),
   /** Customer pages live on <tenant slug>.<this>. */
   SITE_BASE_DOMAIN: z.string().default("ordr.ae"),
   /** The developer host for mobile apps: answers cross-origin requests and serves /docs. Defaults to api.<SITE_BASE_DOMAIN>. */
