@@ -5,6 +5,12 @@
 import { cities } from "./cities.mjs";
 import { hubs } from "./hubs.mjs";
 import { posts } from "./posts.mjs";
+import { posts as aiStart } from "./ai/start.mjs";
+import { posts as aiTrust } from "./ai/trust.mjs";
+import { posts as aiGrowth } from "./ai/growth.mjs";
+import { posts as aiOperate } from "./ai/operate.mjs";
+import { posts as aiOrdering } from "./ai/usecases-ordering.mjs";
+import { posts as aiSales } from "./ai/usecases-sales.mjs";
 import academy from "./verticals/academy.mjs";
 import cafe from "./verticals/cafe.mjs";
 import events from "./verticals/events.mjs";
@@ -17,6 +23,11 @@ import salon from "./verticals/salon.mjs";
 import sports from "./verticals/sports.mjs";
 
 export const PUBLISHED = "2026-12-21";
+// The "WhatsApp automation in the AI era" series (ai/*.mjs): six groups of articles under their own hub page.
+// They are how-to guides with no named businesses and no figures; keep it that way when adding to them.
+const AI_PUBLISHED = "2026-12-27";
+const AI_HUB = "whatsapp-automation";
+const aiGroups = [["start", aiStart], ["trust", aiTrust], ["growth", aiGrowth], ["operate", aiOperate], ["ordering", aiOrdering], ["sales", aiSales]];
 export const verticals = [restaurant, cafe, grocery, retail, salon, sports, hotel, academy, events, sales];
 export { cities };
 
@@ -94,6 +105,17 @@ function articlePage(a, v) {
   };
 }
 
+function aiPage(a, key, list) {
+  const at = list.indexOf(a);
+  const next = [1, 2].map((step) => articleSlug(list[(at + step) % list.length]));
+  return {
+    slug: articleSlug(a), host: "main", path: `/${articleSlug(a)}/`, parent: AI_HUB, guide: true,
+    icon: "spark", demos: key === "sales" ? [] : ["store", "chat"], updated: AI_PUBLISHED, published: AI_PUBLISHED,
+    label: both((lang) => a[lang].label),
+    ...both((lang) => ({ ...a[lang], related: [a.related ?? "whatsapp-chatbot", ...next] })),
+  };
+}
+
 function hubPage(id, icon, groups) {
   return {
     slug: id, host: "main", path: `/${id}/`, icon, demos: ["store", "coffee", "chat"], updated: PUBLISHED, published: PUBLISHED,
@@ -104,10 +126,12 @@ function hubPage(id, icon, groups) {
 
 const ofType = (type) => (lang) => [
   { h: hubs[lang].general, cards: [...(type === "guide" ? ["guides/whatsapp-business-api-uae"] : []), ...posts.filter((a) => a.type === type).map(articleSlug)] },
+  ...aiGroups.map(([key, list]) => ({ h: hubs[lang][AI_HUB].groups[key], cards: list.filter((a) => a.type === type).map(articleSlug) })),
   ...verticals.map((v) => ({ h: v[lang].name, cards: v.articles.filter((a) => a.type === type).map(articleSlug) })),
 ].filter((group) => group.cards.length);
 
 export const libraryPages = [
+  { ...hubPage(AI_HUB, "spark", (lang) => aiGroups.map(([key, list]) => ({ h: hubs[lang][AI_HUB].groups[key], cards: list.map(articleSlug) }))), updated: AI_PUBLISHED, published: AI_PUBLISHED },
   hubPage("guides", "book", ofType("guide")),
   hubPage("blog", "pen", ofType("blog")),
   hubPage("uae", "pin", (lang) => cities.map((city) => ({ h: city[lang].name, href: citySlug(city), links: verticals.map((v) => localSlug(city, v)) }))),
@@ -115,8 +139,9 @@ export const libraryPages = [
   ...cities.flatMap((city, i) => verticals.map((v, j) => localPage(city, v, i, j))),
   ...verticals.flatMap((v) => v.articles.map((a) => articlePage(a, v))),
   ...posts.map((a) => articlePage(a, null)),
+  ...aiGroups.flatMap(([key, list]) => list.map((a) => aiPage(a, key, list))),
 ];
 
 // What the home page and the footer link to.
-export const libraryLinks = { hubs: ["guides", "blog", "uae"], cities: cities.map(citySlug) };
+export const libraryLinks = { hubs: [AI_HUB, "guides", "blog", "uae"], cities: cities.map(citySlug) };
 export const libraryText = both((lang) => hubs[lang].home);

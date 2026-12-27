@@ -52,5 +52,17 @@ Every page ends with "Talk to us": the team's WhatsApp (+971 50 11 22 420), hell
 live demos (`CONTACT` and `DEMOS` in `build.mjs`). The floating WhatsApp button on every page opens the same
 chat. Demo links point only at the made-up Daybreak businesses and the demo salon, never at a customer's site.
 
+`/whatsapp-automation/` is the hub of the series "WhatsApp automation in the AI era": 36 how-to articles in
+`library/ai/*.mjs`, six files of six, each in the same shape as `posts.mjs` and checked the same way
+(`node website-src/library/check.mjs ai/start.mjs`). The articles live under `/guides/` and `/blog/` like the
+others. They name no business, real or made up, give no figures and promise no results; keep it that way.
+
+Under "Talk to us" every page has an enquiry form (`FORM` and `enquiryForm` in `build.mjs`, the script at the
+end of `assets/site.js`). On a phone it writes the answers into a WhatsApp message to the team's number
+and the visitor presses send. On a computer, where WhatsApp may not be installed, it posts them to the app at
+`https://api.ordr.ae/v1/website/enquiries`, which saves the enquiry (Admin › Website enquiries in the dashboard)
+and emails the team when the mailbox (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`) and `ENQUIRY_EMAIL_TO` are set on the server. If the app does not answer,
+the form opens WhatsApp instead, so the website can be published before the app is deployed.
+
 Visitor analytics are off until `ANALYTICS.plausibleDomain` is set in `website-src/build.mjs`.
 With it set, every page loads Plausible and "Book a demo" clicks are counted as a goal.

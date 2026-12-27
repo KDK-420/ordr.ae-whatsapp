@@ -65,11 +65,33 @@ export const hubs = {
         ],
       },
     },
+    "whatsapp-automation": {
+      label: "AI and WhatsApp automation",
+      related: ["whatsapp-chatbot", "guides", "industries"],
+      groups: { start: "Start here", trust: "Use AI with confidence", growth: "Gain more customers", operate: "Run it day to day", ordering: "Use cases: orders and bookings", sales: "Use cases: sales teams" },
+      page: {
+        title: "WhatsApp Automation in the AI Era: Guides for UAE Businesses",
+        description: "How UAE businesses use WhatsApp automation and AI assistants to answer faster, take orders and bookings, and gain customers with confidence. Plain guides.",
+        h1: "WhatsApp automation in the AI era, <em>with confidence.</em>",
+        lead: "Your customers already message you. An AI assistant can now answer them properly, take the order or the booking, and pass the hard questions to your team. These guides show how to use it well, and how to stay in control while you do.",
+        sections: [
+          { h: "What this series covers", p: "Each guide answers one question an owner asks before trusting software with customers: what an assistant can really do, how it stays accurate, how to test it, how to bring customers to your number, and what it changes for your team. Start with <a href=\"{{guides/whatsapp-automation-in-the-ai-era}}\">WhatsApp automation in the AI era</a>, then pick the guides that match where you are." },
+          { h: "Written for owners, not engineers", p: "You do not need a technical background to follow these guides. We describe what we see when we set businesses up on ordr, we name the limits as plainly as the benefits, and we leave out figures we cannot stand behind. Most of the advice applies whichever provider you choose." },
+          { h: "Use cases by type of business", p: "The last two groups walk through how the same idea works in a supermarket, a restaurant, a catering company, a salon and a trading company with a sales team. If your trade is not listed, read the one closest to it, or see <a href=\"{{industries}}\">all industries</a>." },
+        ],
+        faq: [
+          ["What is WhatsApp automation?", "It is software that answers on your WhatsApp Business number for you. With an AI assistant it can hold a normal conversation, complete an order or a booking in the chat, and hand over to your team when a person is needed."],
+          ["Do I need technical staff to use it?", "No. You provide your menu, services or price list and decide what the assistant may handle. Setup is done for you, and your team replies from a shared inbox when they need to step in."],
+          ["How do I see it with my own business details?", "Use the form at the end of this page or message us on WhatsApp. We will show you a preview built with your own details within 48 hours, and most businesses go live within days."],
+        ],
+      },
+    },
     home: {
       label: "Guides and blog",
       h2: "Learn how it works for a business like yours.",
       intro: "Step-by-step guides and short articles for every business type, and a page for your city.",
       cards: [
+        ["whatsapp-automation", "spark", "AI and automation", "How to use WhatsApp automation in the AI era and gain customers with confidence."],
         ["guides", "book", "Guides", "How to set up WhatsApp ordering, booking and sales, one task at a time."],
         ["blog", "pen", "Blog", "What changes when customers order and book by message."],
         ["uae", "pin", "UAE cities", "How ordr fits your business in each emirate."],
@@ -140,11 +162,33 @@ export const hubs = {
         ],
       },
     },
+    "whatsapp-automation": {
+      label: "الذكاء الاصطناعي وأتمتة واتساب",
+      related: ["whatsapp-chatbot", "guides", "industries"],
+      groups: { start: "ابدأ من هنا", trust: "استخدم الذكاء الاصطناعي بثقة", growth: "اكسب عملاء أكثر", operate: "التشغيل اليومي", ordering: "حالات استخدام: الطلبات والحجوزات", sales: "حالات استخدام: فرق المبيعات" },
+      page: {
+        title: "أتمتة واتساب في عصر الذكاء الاصطناعي: أدلة لأنشطة الإمارات",
+        description: "كيف تستخدم أنشطة الإمارات أتمتة واتساب والمساعد الذكي للرد أسرع واستقبال الطلبات والحجوزات وكسب العملاء بثقة. أدلة واضحة لأصحاب الأعمال.",
+        h1: "أتمتة واتساب في عصر الذكاء الاصطناعي، <em>بثقة.</em>",
+        lead: "عملاؤك يراسلونك أصلاً. وصار بإمكان مساعد يعمل بالذكاء الاصطناعي أن يرد عليهم رداً سليماً، وأن يستقبل الطلب أو الحجز، وأن يحيل الأسئلة الصعبة إلى فريقك. تشرح هذه الأدلة كيف تستخدمه جيداً وكيف تبقى ممسكاً بزمام الأمور.",
+        sections: [
+          { h: "ما الذي تغطيه هذه السلسلة", p: "يجيب كل دليل عن سؤال واحد يطرحه صاحب العمل قبل أن يأتمن برنامجاً على عملائه: ما الذي يستطيعه المساعد فعلاً، وكيف يبقى دقيقاً، وكيف تختبره، وكيف تجلب العملاء إلى رقمك، وما الذي يتغير على فريقك. ابدأ بدليل <a href=\"{{guides/whatsapp-automation-in-the-ai-era}}\">أتمتة واتساب في عصر الذكاء الاصطناعي</a>، ثم اختر ما يناسب مرحلتك." },
+          { h: "مكتوبة لأصحاب الأعمال لا للمهندسين", p: "لا تحتاج إلى خلفية تقنية لتتابع هذه الأدلة. نصف ما نراه حين نجهز الأنشطة على ordr، ونذكر الحدود بالوضوح نفسه الذي نذكر به الفوائد، ونترك الأرقام التي لا نستطيع الدفاع عنها. وأغلب النصائح تصلح أياً كان المزود الذي تختاره." },
+          { h: "حالات استخدام حسب نوع النشاط", p: "تشرح المجموعتان الأخيرتان كيف تعمل الفكرة نفسها في سوبرماركت ومطعم وشركة تموين وصالون وشركة تجارية لديها فريق مبيعات. إذا لم تجد نشاطك فاقرأ الأقرب إليه، أو اطلع على <a href=\"{{industries}}\">جميع القطاعات</a>." },
+        ],
+        faq: [
+          ["ما المقصود بأتمتة واتساب؟", "هي برنامج يرد عنك على رقم واتساب للأعمال. ومع مساعد يعمل بالذكاء الاصطناعي يستطيع أن يجري محادثة عادية، وأن يكمل الطلب أو الحجز داخل المحادثة، وأن يحوّلها إلى فريقك حين يلزم شخص."],
+          ["هل أحتاج إلى موظفين تقنيين لاستخدامها؟", "لا. تزودنا بقائمتك أو خدماتك أو قائمة أسعارك وتحدد ما يتولاه المساعد. نتولى نحن التجهيز، ويرد فريقك من صندوق وارد مشترك حين يحتاج إلى التدخل."],
+          ["كيف أراها ببيانات نشاطي؟", "استخدم النموذج في آخر هذه الصفحة أو راسلنا عبر واتساب. سنعرض عليك نسخة أولية مبنية ببياناتك خلال 48 ساعة، وتبدأ أغلب الأنشطة العمل خلال أيام."],
+        ],
+      },
+    },
     home: {
       label: "الأدلة والمدونة",
       h2: "تعرّف كيف يعمل لنشاط مثل نشاطك.",
       intro: "أدلة خطوة بخطوة ومقالات قصيرة لكل نوع من الأنشطة، وصفحة لمدينتك.",
       cards: [
+        ["whatsapp-automation", "spark", "الذكاء الاصطناعي والأتمتة", "كيف تستخدم أتمتة واتساب في عصر الذكاء الاصطناعي وتكسب العملاء بثقة."],
         ["guides", "book", "الأدلة", "كيف تجهز الطلبات والحجوزات والمبيعات عبر واتساب، مهمة بعد مهمة."],
         ["blog", "pen", "المدونة", "ما الذي يتغير حين يطلب العملاء ويحجزون بالرسائل."],
         ["uae", "pin", "مدن الإمارات", "كيف يناسب ordr نشاطك في كل إمارة."],
