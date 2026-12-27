@@ -277,7 +277,7 @@ export class AppModule {
       RateLimiter,
       {
         provide: TOKENS.EnquiryMailer,
-        useValue: overrides.enquiryMailer ?? (config.SMTP_URL && config.ENQUIRY_EMAIL_TO ? new SmtpEnquiryMailer(config.SMTP_URL, config.ENQUIRY_EMAIL_TO, config.ENQUIRY_EMAIL_FROM) : new NoEnquiryMailer()),
+        useValue: overrides.enquiryMailer ?? (config.SMTP_HOST && config.SMTP_USER && config.SMTP_PASSWORD && config.ENQUIRY_EMAIL_TO ? new SmtpEnquiryMailer({ host: config.SMTP_HOST, port: config.SMTP_PORT, user: config.SMTP_USER, password: config.SMTP_PASSWORD }, config.ENQUIRY_EMAIL_TO, config.ENQUIRY_EMAIL_FROM) : new NoEnquiryMailer()),
       },
       SuiteRouting,
       SuiteService,

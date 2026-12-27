@@ -30,11 +30,18 @@ export function enquiryEmail(e: WebsiteEnquiry): { subject: string; text: string
   return { subject: `Website enquiry: ${e.company} (${e.city})`, text };
 }
 
-/** Used until SMTP_URL and ENQUIRY_EMAIL_TO are both set: the enquiry is saved, and nothing is sent. */
+export interface SmtpMailbox {
+  host: string;
+  port: number;
+  user: string;
+  password: string;
+}
+
+/** Used until the mailbox and ENQUIRY_EMAIL_TO are set: the enquiry is saved, and nothing is sent. */
 export class NoEnquiryMailer implements EnquiryMailer {
   private readonly logger = new Logger("EnquiryMailer");
   async send(enquiry: WebsiteEnquiry): Promise<void> {
-    this.logger.log(`enquiry ${enquiry.id} saved; no email sent (SMTP_URL and ENQUIRY_EMAIL_TO are not both set)`);
+    this.logger.log(`enquiry ${enquiry.id} saved; no email sent (SMTP_HOST, SMTP_USER, SMTP_PASSWORD and ENQUIRY_EMAIL_TO are not all set)`);
   }
 }
 
@@ -42,9 +49,9 @@ export class SmtpEnquiryMailer implements EnquiryMailer {
   private readonly transport: Transporter;
   private readonly from: string;
 
-  constructor(smtpUrl: string, private readonly to: string, from?: string) {
-    this.transport = createTransport(smtpUrl);
-    this.from = from ?? decodeURIComponent(new URL(smtpUrl).username);
+  constructor(mailbox: SmtpMailbox, private readonly to: string, from?: string) {
+    this.transport = createTransport({ host: mailbox.host, port: mailbox.port, secure: mailbox.port === 465, auth: { user: mailbox.user, pass: mailbox.password } });
+    this.from = from ?? mailbox.user;
   }
 
   async send(enquiry: WebsiteEnquiry): Promise<void> {

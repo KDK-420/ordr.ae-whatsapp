@@ -48,11 +48,14 @@ const EnvSchema = z.object({
   WEB_PUSH_PRIVATE_KEY: z.string().min(1).optional(),
   WEB_PUSH_SUBJECT: z.string().regex(/^(mailto:|https:)/, "mailto: or https: URL").default("mailto:hello@ordr.ae"),
   /**
-   * Website enquiries are emailed to ENQUIRY_EMAIL_TO through the mailbox in SMTP_URL
-   * (smtps://user:password@host:465, with the user and password URL-encoded). Without both, an
-   * enquiry is only saved and shown under Admin. ENQUIRY_EMAIL_FROM defaults to the SMTP user.
+   * Website enquiries are emailed to ENQUIRY_EMAIL_TO through the mailbox SMTP_USER on SMTP_HOST. Without the
+   * host, user, password and recipient, an enquiry is only saved and shown under Admin. Port 465 is TLS from
+   * the start; any other port upgrades with STARTTLS. ENQUIRY_EMAIL_FROM defaults to SMTP_USER.
    */
-  SMTP_URL: z.string().regex(/^smtps?:\/\/.+@.+/, "smtps://user:password@host:port").optional(),
+  SMTP_HOST: z.string().min(1).optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(465),
+  SMTP_USER: z.string().min(1).optional(),
+  SMTP_PASSWORD: z.string().min(1).optional(),
   ENQUIRY_EMAIL_TO: z.string().email().optional(),
   ENQUIRY_EMAIL_FROM: z.string().email().optional(),
   /** Customer pages live on <tenant slug>.<this>. */

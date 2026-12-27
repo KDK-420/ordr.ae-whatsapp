@@ -61,7 +61,7 @@ Under "Talk to us" every page has an enquiry form (`FORM` and `enquiryForm` in `
 end of `assets/site.js`). On a phone it writes the answers into a WhatsApp message to the team's number
 and the visitor presses send. On a computer, where WhatsApp may not be installed, it posts them to the app at
 `https://api.ordr.ae/v1/website/enquiries`, which saves the enquiry (Admin › Website enquiries in the dashboard)
-and emails the team when `SMTP_URL` and `ENQUIRY_EMAIL_TO` are set on the server. If the app does not answer,
+and emails the team when the mailbox (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`) and `ENQUIRY_EMAIL_TO` are set on the server. If the app does not answer,
 the form opens WhatsApp instead, so the website can be published before the app is deployed.
 
 Visitor analytics are off until `ANALYTICS.plausibleDomain` is set in `website-src/build.mjs`.

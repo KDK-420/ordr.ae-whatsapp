@@ -14,7 +14,11 @@
 # never blank a value already there):
 #   META_APP_SECRET, META_VERIFY_TOKEN, AUTH_SECRET, ANTHROPIC_API_KEY, SEED_PHONE_NUMBER_ID,
 #   SEED_WABA_ID, SEED_DISPLAY_PHONE, SEED_ACCESS_TOKEN, SEED_TENANT_NAME, SEED_ADMIN_EMAIL,
-#   SEED_ADMIN_PASSWORD, SMTP_URL, ENQUIRY_EMAIL_TO, ENQUIRY_EMAIL_FROM
+#   SEED_ADMIN_PASSWORD, SMTP_PASSWORD
+#
+# Website enquiries are emailed when the SMTP_PASSWORD secret and these repository variables are set:
+#   vars.SMTP_HOST, vars.SMTP_PORT (optional, 465), vars.SMTP_USER, vars.ENQUIRY_EMAIL_TO,
+#   vars.ENQUIRY_EMAIL_FROM (optional)
 #
 # The seed input switches the demo tenant between verticals: it writes SEED_BLUEPRINT_ID (and a
 # matching SEED_TENANT_NAME unless the secret sets one) and reseeds, moving the WhatsApp number
@@ -231,9 +235,12 @@ jobs:
           SEED_ADMIN_EMAIL: ${{ secrets.SEED_ADMIN_EMAIL }}
           SEED_ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD }}
           AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
-          SMTP_URL: ${{ secrets.SMTP_URL }}
-          ENQUIRY_EMAIL_TO: ${{ secrets.ENQUIRY_EMAIL_TO }}
-          ENQUIRY_EMAIL_FROM: ${{ secrets.ENQUIRY_EMAIL_FROM }}
+          SMTP_HOST: ${{ vars.SMTP_HOST }}
+          SMTP_PORT: ${{ vars.SMTP_PORT }}
+          SMTP_USER: ${{ vars.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          ENQUIRY_EMAIL_TO: ${{ vars.ENQUIRY_EMAIL_TO }}
+          ENQUIRY_EMAIL_FROM: ${{ vars.ENQUIRY_EMAIL_FROM }}
         run: |
           set -euo pipefail
           # Build a script for the server. setkv replaces or appends KEY="value" in deploy/.env,
@@ -260,7 +267,10 @@ jobs:
           add WEB_PUSH_PRIVATE_KEY "$WEB_PUSH_PRIVATE_KEY"
           add WEB_PUSH_SUBJECT "$WEB_PUSH_SUBJECT"
           add ANTHROPIC_API_KEY "$ANTHROPIC_API_KEY"
-          add SMTP_URL "$SMTP_URL"
+          add SMTP_HOST "$SMTP_HOST"
+          add SMTP_PORT "$SMTP_PORT"
+          add SMTP_USER "$SMTP_USER"
+          add SMTP_PASSWORD "$SMTP_PASSWORD"
           add ENQUIRY_EMAIL_TO "$ENQUIRY_EMAIL_TO"
           add ENQUIRY_EMAIL_FROM "$ENQUIRY_EMAIL_FROM"
           if [ -n "$TRANSCRIPTION_API_KEY" ]; then

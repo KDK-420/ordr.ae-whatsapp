@@ -39,9 +39,9 @@ function fakeSmtp(): Promise<{ port: number; seen: string[]; message: () => stri
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve({ port: (server.address() as net.AddressInfo).port, seen, message: () => data, close: () => server.close() })));
 }
 
-it("signs in to the mailbox in SMTP_URL and delivers the enquiry, Arabic included", async () => {
+it("signs in to the sending mailbox and delivers the enquiry, Arabic included", async () => {
   const smtp = await fakeSmtp();
-  const mailer = new SmtpEnquiryMailer(`smtp://hello%40shop.test:p%40ss%3Aword@127.0.0.1:${smtp.port}`, "team@shop.test");
+  const mailer = new SmtpEnquiryMailer({ host: "127.0.0.1", port: smtp.port, user: "hello@shop.test", password: "p@ss:word" }, "team@shop.test");
   await mailer.send({ id: "e1", name: "مريم", company: "Corner Grocery", phone: "+971 50 000 0000", email: "mariam@corner.test", businessType: "Supermarket", city: "Sharjah", message: "قوائم التسوق", page: "ordr.ae/whatsapp-automation/", lang: "ar", handledAt: null, handledBy: null, createdAt: new Date() });
   smtp.close();
   expect(smtp.seen).toEqual(["login hello@shop.test / p@ss:word", "MAIL FROM:<hello@shop.test>", "RCPT TO:<team@shop.test>"]);
