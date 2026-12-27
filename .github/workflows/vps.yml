@@ -55,12 +55,6 @@ on:
         type: choice
         options: ["no", restaurant, salon, retail, resort, sports]
         default: "no"
-      enquiry_mail_from:
-        description: Mailbox that sends website enquiries (kept on the server; empty = leave as it is). The SMTP_USER secret wins.
-        default: ""
-      enquiry_mail_to:
-        description: Address that receives website enquiries (kept on the server; empty = leave as it is). The ENQUIRY_EMAIL_TO secret wins.
-        default: ""
       demo_merchant:
         description: Name of an extra demo merchant to create with sample data, e.g. RAZAT Cafe (empty = none; an existing one is left alone)
         default: ""
@@ -222,21 +216,6 @@ jobs:
         run: |
           $SSH "root@$HOST" "BRANCH='$BRANCH' bash -s" < deploy/bootstrap.sh
 
-      # The two addresses for website enquiries may be given to a run instead of saved as secrets. They are
-      # read from the event file and masked before anything prints them, so they stay out of the public log.
-      - name: Read the enquiry mail addresses given to this run
-        run: |
-          set -euo pipefail
-          for pair in enquiry_mail_from:GIVEN_SMTP_USER enquiry_mail_to:GIVEN_ENQUIRY_EMAIL_TO; do
-            value="$(jq -r --arg k "${pair%%:*}" '.inputs[$k] // ""' "$GITHUB_EVENT_PATH")"
-            case "$value" in
-              "") continue ;;
-              *[!A-Za-z0-9@._+-]*) echo "::error::${pair%%:*} is not an email address"; exit 1 ;;
-            esac
-            echo "::add-mask::$value"
-            echo "${pair##*:}=$value" >> "$GITHUB_ENV"
-          done
-
       # Runs in both modes so a secret added or changed in GitHub reaches the server on the next deploy.
       # Empty secrets are skipped, so values already on the server are never blanked.
       - name: Write deploy/.env on the server
@@ -292,9 +271,9 @@ jobs:
           add ANTHROPIC_API_KEY "$ANTHROPIC_API_KEY"
           add SMTP_HOST "$SMTP_HOST"
           add SMTP_PORT "$SMTP_PORT"
-          add SMTP_USER "${SMTP_USER:-${GIVEN_SMTP_USER:-}}"
+          add SMTP_USER "$SMTP_USER"
           add SMTP_PASSWORD "$SMTP_PASSWORD"
-          add ENQUIRY_EMAIL_TO "${ENQUIRY_EMAIL_TO:-${GIVEN_ENQUIRY_EMAIL_TO:-}}"
+          add ENQUIRY_EMAIL_TO "$ENQUIRY_EMAIL_TO"
           add ENQUIRY_EMAIL_FROM "$ENQUIRY_EMAIL_FROM"
           if [ -n "$TRANSCRIPTION_API_KEY" ]; then
             add TRANSCRIPTION_API_KEY "$TRANSCRIPTION_API_KEY"
