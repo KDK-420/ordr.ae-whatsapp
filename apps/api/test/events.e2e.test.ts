@@ -332,7 +332,8 @@ describe("events: requests, the team and the advance payment", () => {
     expect(await staffing.tick()).toMatchObject({ reminded: 1 });
     expect(await staffing.tick()).toMatchObject({ reminded: 0 });
     // The customer's reminder names the event and gives no address to come to: the event is at their own venue.
-    await app.get(BookingReminderNotifier).onReminder({ id: "r1", type: BOOKING_REMINDER_EVENT, tenantId: TENANT, occurredAt: new Date().toISOString(), subject: { kind: "order", id: order.id }, payload: { leadMinutes: 1440, scheduledAt: moved.scheduledAt } });
+    // It runs on the story's clock, the day before: on the real clock these dates pass, and a reminder for a booking that has started is skipped.
+    await app.get(BookingReminderNotifier).onReminder({ id: "r1", type: BOOKING_REMINDER_EVENT, tenantId: TENANT, occurredAt: clock.toISOString(), subject: { kind: "order", id: order.id }, payload: { leadMinutes: 1440, scheduledAt: moved.scheduledAt } }, clock);
     expect(body(sender.to(customer.from).at(-1))).toBe("Reminder: your event with Demo Coffee Events is on *Tue 22 Dec, 19:00*. Reply here if anything changes.");
 
     await post(`/merchant/orders/${order.id}/transition`, { event: "cancel" }).expect(200);

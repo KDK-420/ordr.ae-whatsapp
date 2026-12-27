@@ -53,10 +53,13 @@ describe("resort tenant", () => {
 
     // The new resort is bookable right away through the stay engine, and the board shows the stay with its resort.
     const stays = app.get(StayService);
-    const options = await stays.search("tenant_seed", { checkIn: "2027-01-10", checkOut: "2027-01-12", guests: 3 });
+    // Two nights a month from today: fixed dates would fall into the past, and a stay cannot begin there.
+    const day = (ahead: number) => new Date(Date.now() + ahead * 86_400_000).toISOString().slice(0, 10);
+    const [checkIn, checkOut] = [day(30), day(32)];
+    const options = await stays.search("tenant_seed", { checkIn, checkOut, guests: 3 });
     expect(options.map((o) => o.offering.id)).toContain(room.body.id);
     const customer = await conversations.upsertCustomer("tenant_seed", "971500000009", "Lina");
-    const { hold } = await stays.hold({ tenantId: "tenant_seed", customerId: customer.id, offeringId: room.body.id, checkIn: "2027-01-10", checkOut: "2027-01-12", guests: 3 });
+    const { hold } = await stays.hold({ tenantId: "tenant_seed", customerId: customer.id, offeringId: room.body.id, checkIn, checkOut, guests: 3 });
     await stays.confirmHold({ tenantId: "tenant_seed", customerId: customer.id, holdId: hold.id, guests: 3, guestName: "Lina H.", language: "en" });
     const board = await request(server).get("/merchant/orders?scope=board").set(auth).expect(200);
     expect(board.body.states.states).toContain("checked_out");
