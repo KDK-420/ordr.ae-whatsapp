@@ -25,10 +25,11 @@ value already on the server. The bootstrap generates `AUTH_SECRET` and a `SEED_A
 when they are empty; read the generated password with `grep SEED_ADMIN /opt/ordr/deploy/.env`
 on the server.
 
-The `SMTP_PASSWORD` secret with the `SMTP_HOST`, `SMTP_USER` and `ENQUIRY_EMAIL_TO` repository
-variables turn on the website enquiry form on a computer: the form on ordr.ae posts to
-`/v1/website/enquiries` and the enquiry is forwarded by email to `ENQUIRY_EMAIL_TO` from the mailbox
-`SMTP_USER`. Nothing is stored. `SMTP_PORT` (465) and `ENQUIRY_EMAIL_FROM` are optional. Without
+The `SMTP_PASSWORD` and `ENQUIRY_EMAIL_TO` secrets turn on the website enquiry form on a computer:
+the form on ordr.ae posts to `/v1/website/enquiries` and the enquiry is forwarded by email to
+`ENQUIRY_EMAIL_TO` from the sending mailbox, whose password is `SMTP_PASSWORD`. That mailbox is
+hello@ordr.ae on smtp.hostinger.com unless the `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` or
+`ENQUIRY_EMAIL_FROM` repository variables say otherwise. Nothing is stored. Without
 them, or when the mail server refuses, the request fails and the website opens WhatsApp instead.
 
 `ANTHROPIC_API_KEY` turns on the Claude assistant (free-text understanding, matching typed

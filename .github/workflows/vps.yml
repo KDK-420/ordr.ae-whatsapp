@@ -16,9 +16,10 @@
 #   SEED_WABA_ID, SEED_DISPLAY_PHONE, SEED_ACCESS_TOKEN, SEED_TENANT_NAME, SEED_ADMIN_EMAIL,
 #   SEED_ADMIN_PASSWORD, SMTP_PASSWORD
 #
-# Website enquiries are emailed when the SMTP_PASSWORD secret and these repository variables are set:
-#   vars.SMTP_HOST, vars.SMTP_PORT (optional, 465), vars.SMTP_USER, vars.ENQUIRY_EMAIL_TO,
-#   vars.ENQUIRY_EMAIL_FROM (optional)
+# Website enquiries are forwarded by email once two secrets are set: SMTP_PASSWORD (the password of the
+# sending mailbox) and ENQUIRY_EMAIL_TO (who receives them; a secret so the address stays out of the logs).
+# The sending mailbox is hello@ordr.ae on smtp.hostinger.com unless the repository variables SMTP_HOST,
+# SMTP_PORT, SMTP_USER or ENQUIRY_EMAIL_FROM say otherwise.
 #
 # The seed input switches the demo tenant between verticals: it writes SEED_BLUEPRINT_ID (and a
 # matching SEED_TENANT_NAME unless the secret sets one) and reseeds, moving the WhatsApp number
@@ -235,11 +236,11 @@ jobs:
           SEED_ADMIN_EMAIL: ${{ secrets.SEED_ADMIN_EMAIL }}
           SEED_ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD }}
           AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
-          SMTP_HOST: ${{ vars.SMTP_HOST }}
+          SMTP_HOST: ${{ vars.SMTP_HOST || 'smtp.hostinger.com' }}
           SMTP_PORT: ${{ vars.SMTP_PORT }}
-          SMTP_USER: ${{ vars.SMTP_USER }}
+          SMTP_USER: ${{ vars.SMTP_USER || 'hello@ordr.ae' }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
-          ENQUIRY_EMAIL_TO: ${{ vars.ENQUIRY_EMAIL_TO }}
+          ENQUIRY_EMAIL_TO: ${{ secrets.ENQUIRY_EMAIL_TO }}
           ENQUIRY_EMAIL_FROM: ${{ vars.ENQUIRY_EMAIL_FROM }}
         run: |
           set -euo pipefail
