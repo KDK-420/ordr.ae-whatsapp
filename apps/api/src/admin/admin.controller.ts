@@ -98,7 +98,7 @@ export class AdminController {
     return {
       tenants,
       numbers: numbers.map(publicNumber),
-      verticals: Object.values(blueprints).map((b) => ({ id: b.id, name: b.description ?? b.id, languages: b.languages })),
+      verticals: Object.values(blueprints).map((b) => ({ id: b.id, name: b.description ?? b.id, label: b.name, group: b.productGroup, languages: b.languages })),
     };
   }
 

@@ -173,6 +173,8 @@ export const BlueprintSchema = z
     globalCommands: z.array(GlobalCommandSchema).default([]),
     flows: z.array(FlowDefinitionSchema).min(1),
     dashboardModules: z.array(z.string()).default([]),
+    /** Which of ordr's two product groups this business type is sold under: ready-made tools for small businesses, or a service set up for a larger company. */
+    productGroup: z.enum(["small_business", "enterprise"]).default("small_business"),
     settings: z.record(z.string(), z.unknown()).default({}),
   })
   .superRefine((bp, ctx) => {

@@ -44,6 +44,8 @@ docker compose exec api node dist/cli/operator.js create-owner <email> <name>
 
 ## Merchants
 
+Business types are sold in two product groups, the same two as on ordr.ae: **Small business** (restaurants, grocery, retail, salons, courts, resorts, academies, events) and **Enterprise services** (Sales Desk and Distributors). "New merchant" lists the business types under these two headings, and the merchants list shows each merchant's group, counts the open merchants in each, and can be filtered by a group or by one type. The group comes from `productGroup` in the business type's blueprint; nothing is stored on the merchant.
+
 The merchant page shows the profile, contact, account status, logins, WhatsApp number, apps, team notes and recent activity.
 
 - **Suspend** (needs a reason): the public site and store stop being served, staff cannot sign in and open sessions end within seconds, the assistant stops answering on WhatsApp, and the daily summary, sales reminders and template checks skip the merchant. Nothing is deleted. **Reactivate** brings it all back.

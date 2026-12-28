@@ -1,5 +1,5 @@
 /** Client for the admin area (platform operators). Same origin; the operator's own cookie travels with each call. */
-import { call } from "./api";
+import { call, type ProductGroup } from "./api";
 
 export const OPERATOR_ROLES = ["owner", "support", "finance", "readonly"] as const;
 export type OperatorRole = (typeof OPERATOR_ROLES)[number];
@@ -91,6 +91,8 @@ export interface MerchantLine {
   name: string;
   slug: string;
   blueprintId: string;
+  blueprintName: string;
+  group: ProductGroup;
   status: AccountStatus;
   isDemo: boolean;
   number: string | null;

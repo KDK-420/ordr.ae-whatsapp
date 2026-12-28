@@ -384,6 +384,11 @@ export interface PooledNumber {
   tenantId: string | null;
   createdAt: string;
 }
+/** ordr's two product groups: ready-made tools for small businesses, and services set up for larger companies. */
+export type ProductGroup = "small_business" | "enterprise";
+export const PRODUCT_GROUPS: ProductGroup[] = ["small_business", "enterprise"];
+export const PRODUCT_GROUP_LABELS: Record<ProductGroup, string> = { small_business: "Small business", enterprise: "Enterprise services" };
+
 export interface AdminOverview {
   tenants: Array<{
     tenant: { id: string; name: string; slug: string; blueprintId: string; defaultLanguage: string; timezone: string; settings?: Record<string, unknown> };
@@ -393,7 +398,8 @@ export interface AdminOverview {
     templates?: { approved: number; waiting: number; refused: number };
   }>;
   numbers: PooledNumber[];
-  verticals: Array<{ id: string; name: string; languages: string[] }>;
+  /** `label` is the business type as people read it; `group` is which of the two product groups it is sold under. */
+  verticals: Array<{ id: string; name: string; label: string; group: ProductGroup; languages: string[] }>;
 }
 export interface CreateTenantResult {
   tenant: { id: string; name: string; slug: string; blueprintId: string };

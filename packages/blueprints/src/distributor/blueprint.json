@@ -24,6 +24,7 @@
     { "keywords": ["language", "lang", "اللغة", "لغة"], "flow": "language" }
   ],
   "dashboardModules": ["orderdesk"],
+  "productGroup": "enterprise",
   "settings": {
     "currency": "AED",
     "vatRate": 0.05,

@@ -12,6 +12,8 @@ import {
   getAdminOverview,
   type PooledNumber,
   releasePooledNumber,
+  PRODUCT_GROUP_LABELS,
+  PRODUCT_GROUPS,
 } from "@/lib/api";
 import { NumberSetupPanel } from "./admin/number-setup";
 import type { SuiteModule } from "@/lib/suite";
@@ -282,14 +284,21 @@ export function NewTenantDrawer({ overview, onClose, onCreated }: { overview: Ad
           </label>
           <div className="grid grid-cols-2 gap-3">
             <label className="block text-sm font-medium">
-              Vertical
+              Business type
               <select value={form.blueprintId} onChange={(e) => setForm({ ...form, blueprintId: e.target.value })} className={`${inputCls} mt-1`}>
-                {overview.verticals.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.id}
-                  </option>
+                {PRODUCT_GROUPS.map((group) => (
+                  <optgroup key={group} label={PRODUCT_GROUP_LABELS[group]}>
+                    {overview.verticals
+                      .filter((v) => v.group === group)
+                      .map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.label}
+                        </option>
+                      ))}
+                  </optgroup>
                 ))}
               </select>
+              <span className="mt-1 block text-xs font-normal text-slate-500">{PRODUCT_GROUP_LABELS[overview.verticals.find((v) => v.id === form.blueprintId)?.group ?? "small_business"]}</span>
             </label>
             <label className="block text-sm font-medium">
               Default language

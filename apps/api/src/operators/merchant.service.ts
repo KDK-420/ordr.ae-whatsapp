@@ -32,6 +32,9 @@ export interface MerchantLine {
   name: string;
   slug: string;
   blueprintId: string;
+  /** The business type as people read it, and which of the two product groups it is sold under. */
+  blueprintName: string;
+  group: "small_business" | "enterprise";
   status: AccountStatus;
   isDemo: boolean;
   number: string | null;
@@ -84,11 +87,14 @@ export class MerchantService {
       rows.map(async ({ tenant, channel, createdAt }) => {
         const users = await this.users.listByTenant(tenant.id);
         const pooled = pool.find((n) => n.tenantId === tenant.id);
+        const blueprint = this.blueprints.get(tenant.blueprintId);
         return {
           id: tenant.id,
           name: tenant.name,
           slug: tenant.slug,
           blueprintId: tenant.blueprintId,
+          blueprintName: blueprint?.name ?? tenant.blueprintId,
+          group: blueprint?.productGroup ?? "small_business",
           status: accountState(tenant.settings).status,
           isDemo: demoSettings(tenant.settings).isDemo,
           number: pooled?.displayPhone ?? (channel && channel.provider !== "web" ? channel.displayPhone : null),
