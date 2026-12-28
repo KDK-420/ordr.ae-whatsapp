@@ -345,7 +345,8 @@ function page(p, lang) {
 ` : "";
   // Rows of cards a page can place above its modules ("top") or under its feature rows ("bottom"): a problem,
   // the steps to start, what is measured. A card is [icon, title, line]; `numbered` shows 1, 2, 3 for the icon.
-  const block = (b) => `<section class="section block-section${b.wash ? " block-wash" : ""}"${b.id ? ` id="${b.id}"` : ""}><div class="shell"><div class="section-header"><div><p class="section-label">${b.label}</p><h2>${b.title}</h2></div>${b.intro ? `<p class="section-intro">${b.intro}</p>` : ""}</div><div class="module-cards block-cards cols-${b.cards.length}">${b.cards.map(([icon, h, line], i) => `<div class="module-card module-plain">${b.numbered ? `<span class="block-step">${i + 1}</span>` : ICONS[icon]}<h3>${h}</h3><p>${line}</p></div>`).join("")}</div></div></section>
+  // `names` is a row of product names as plain text (no logos), with `foot` and `small` lines under it.
+  const block = (b) => `<section class="section block-section${b.wash ? " block-wash" : ""}"${b.id ? ` id="${b.id}"` : ""}><div class="shell"><div class="section-header"><div><p class="section-label">${b.label}</p><h2>${b.title}</h2></div>${b.intro ? `<p class="section-intro">${b.intro}</p>` : ""}</div>${b.names ? `<ul class="system-names" dir="ltr">${b.names.map((n) => `<li>${text(n)}</li>`).join("")}</ul>` : ""}${b.cards ? `<div class="module-cards block-cards cols-${b.cards.length}">${b.cards.map(([icon, h, line], i) => `<div class="module-card module-plain">${b.numbered ? `<span class="block-step">${i + 1}</span>` : ICONS[icon]}<h3>${h}</h3><p>${line}</p></div>`).join("")}</div>` : ""}${b.foot ? `<p class="block-foot">${b.foot}</p>` : ""}${b.small ? `<p class="block-small">${b.small}</p>` : ""}</div></section>
 `;
   const blocksAt = (at) => (c.blocks ?? []).filter((b) => b.at === at).map(block).join("");
   // Hub pages list their pages: cards for a short list, plain links for a long one.

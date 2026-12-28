@@ -5,7 +5,8 @@
 // distributor's own past orders and says where the product stands. Keep it that way until a release changes
 // it: no screenshots (every picture is a drawing and says so), no prices, no figures or results, no customer
 // names, logos or quotes, no competitor names, no claim of a direct ERP connection, of two-step sign-in or of
-// encryption at rest. The drawings carry no totals or rates either, so none can be read as a result.
+// encryption at rest. The company systems are named as plain text, never with their logos, and only as systems
+// whose file import the export is made for. The drawings carry no totals or rates either, so none can be read as a result.
 
 const UPDATED = "2026-12-28";
 
@@ -56,14 +57,19 @@ export const distributors = {
           ["users", "Knowledge in a few heads", "Customers mix languages, abbreviations and units. Only the staff who know each customer can read their orders."],
           ["booking", "Orders that wait", "A message sent after hours, or in the morning rush, sits unread until somebody is free to type it."],
         ] },
-      { at: "bottom", numbered: true, id: "start", label: "How we start", title: "Three steps, and you decide after each one.",
+      { at: "bottom", id: "systems", label: "Your system", title: "Built for the system you already run.",
+        intro: "Approved orders leave as a file made for your system's own import. A direct connection is built after the pilot, for the system you use.",
+        names: ["NetSuite", "QuickBooks", "Microsoft Dynamics", "Sage", "Odoo", "NCR", "entrée (NECS)", "Target Data Systems"],
+        foot: "On another system? Tell us which one. If it can import orders from a file, the pilot can work with it.",
+        small: "These names belong to their owners. Listing them does not mean a partnership." },
+      { at: "bottom", wash: true, numbered: true, id: "start", label: "How we start", title: "Three steps, and you decide after each one.",
         intro: "Each step is small enough to judge before you commit to the next.",
         cards: [
           ["", "A test on your past orders", "You send your product list and a sample of orders as your customers really sent them. You get a report of the lines matched, the lines flagged and the lines read wrong."],
           ["", "A pilot with one team", "One of your teams handles live orders this way. We agree the targets first and measure against your own figures. Approved orders leave as a file your system imports."],
           ["", "The full product", "Built after a pilot that met its targets: a direct connection to your system, more branches, teams and numbers, and an order confirmation to the customer on WhatsApp."],
         ] },
-      { at: "bottom", wash: true, label: "What we measure", title: "The pilot is judged on your numbers.",
+      { at: "bottom", label: "What we measure", title: "The pilot is judged on your numbers.",
         intro: "We take your own figures in the first week, agree the targets with you, and report against them.",
         cards: [
           ["booking", "Handling time per order", "Against the time your team takes today, measured before the pilot starts."],
@@ -71,7 +77,7 @@ export const distributors = {
           ["search", "Errors in approved orders", "Compared with the errors you have today, on the same kind of orders."],
           ["users", "Orders approved by a person", "All of them. No order goes to your system without one."],
         ] },
-      { at: "bottom", label: "Who it helps", title: "One change, seen from five desks.",
+      { at: "bottom", wash: true, label: "Who it helps", title: "One change, seen from five desks.",
         cards: [
           ["approve", "Order coordinator", "Checks and approves drafts, and no longer types every line."],
           ["grow", "Head of sales operations", "Sees handling time, edits and errors on one report page."],
@@ -141,7 +147,7 @@ export const distributors = {
     faq: [
       ["Do our customers have to change how they order?", "No. They keep sending orders the way they do today, by WhatsApp message, PDF or Excel sheet. They install nothing. Only your order team works differently."],
       ["Which languages does it read?", "English, Arabic and messages that mix the two. If your orders arrive in other languages as well, include some in your sample and we will tell you what we find."],
-      ["Does it connect to our ERP?", "Not in the pilot. Approved orders are exported as a file in the format your system imports. A direct connection is built after the pilot, for the system you use."],
+      ["Does it connect to our ERP?", "Not in the pilot. Approved orders are exported as a file in the format your system imports, for systems such as NetSuite, QuickBooks, Microsoft Dynamics, Sage and Odoo. A direct connection is built after the pilot, for the system you use."],
       ["What if it reads a line wrong?", "A line that is not clear is flagged, not guessed, and every draft is checked by your coordinator with the original order beside it. Nothing is sent to your system until a person approves it."],
       ["Our orders come in WhatsApp groups. Does that work?", "Group chats cannot be received automatically. Messages sent to the connected business number are. For groups, your staff forward the order to that number. Tell us how your orders arrive and we will say plainly whether it fits."],
       ["What do we send for the test?", "Your product list from Excel or CSV, and a sample of past orders as they arrived: messages, PDFs or sheets. You can remove customer names first if you prefer."],
@@ -190,14 +196,19 @@ export const distributors = {
           ["users", "معرفة في رؤوس قليلة", "يخلط العملاء بين اللغات والاختصارات والوحدات. ولا يقرأ طلباتهم إلا الموظفون الذين يعرفون كل عميل."],
           ["booking", "طلبات تنتظر", "الرسالة التي تصل بعد الدوام، أو في زحمة الصباح، تبقى غير مقروءة حتى يتفرغ أحد لكتابتها."],
         ] },
-      { at: "bottom", numbered: true, id: "start", label: "كيف نبدأ", title: "ثلاث خطوات، والقرار لك بعد كل خطوة.",
+      { at: "bottom", id: "systems", label: "نظامك", title: "مصمم للنظام الذي تعمل عليه اليوم.",
+        intro: "تخرج الطلبات المعتمدة في ملف معدّ لخاصية الاستيراد في نظامك. أما الربط المباشر فيُبنى بعد المرحلة التجريبية، للنظام الذي تستخدمه.",
+        names: ["NetSuite", "QuickBooks", "Microsoft Dynamics", "Sage", "Odoo", "NCR", "entrée (NECS)", "Target Data Systems"],
+        foot: "تعمل على نظام آخر؟ أخبرنا باسمه. إن كان يستورد الطلبات من ملف، فالتجربة تعمل معه.",
+        small: "هذه الأسماء ملك لأصحابها، وذكرها لا يعني وجود شراكة." },
+      { at: "bottom", wash: true, numbered: true, id: "start", label: "كيف نبدأ", title: "ثلاث خطوات، والقرار لك بعد كل خطوة.",
         intro: "كل خطوة صغيرة بما يكفي لتحكم عليها قبل أن تلتزم بالتي بعدها.",
         cards: [
           ["", "اختبار على طلباتك السابقة", "ترسل قائمة منتجاتك وعيّنة من الطلبات كما أرسلها عملاؤك فعلاً. ويصلك تقرير بالأسطر المطابقة والأسطر التي عليها علامة والأسطر التي قُرئت خطأ."],
           ["", "تجربة مع فريق واحد", "يعالج أحد فرقك الطلبات الحية بهذه الطريقة. نتفق على الأهداف أولاً ونقيس مقارنة بأرقامك أنت. وتخرج الطلبات المعتمدة في ملف يستورده نظامك."],
           ["", "المنتج الكامل", "يُبنى بعد تجربة حققت أهدافها: ربط مباشر بنظامك، وفروع وفرق وأرقام أكثر، وتأكيد للطلب يصل العميل عبر واتساب."],
         ] },
-      { at: "bottom", wash: true, label: "ما الذي نقيسه", title: "التجربة تُحاسَب بأرقامك أنت.",
+      { at: "bottom", label: "ما الذي نقيسه", title: "التجربة تُحاسَب بأرقامك أنت.",
         intro: "نأخذ أرقامك في الأسبوع الأول، ونتفق معك على الأهداف، ونرفع التقارير قياساً عليها.",
         cards: [
           ["booking", "زمن معالجة الطلب", "مقارنة بالزمن الذي يستغرقه فريقك اليوم، ويُقاس قبل بدء التجربة."],
@@ -205,7 +216,7 @@ export const distributors = {
           ["search", "أخطاء في الطلبات المعتمدة", "مقارنة بالأخطاء التي تقع اليوم، في النوع نفسه من الطلبات."],
           ["users", "طلبات اعتمدها موظف", "كلها. لا يذهب طلب إلى نظامك دون موظف يعتمده."],
         ] },
-      { at: "bottom", label: "من يستفيد", title: "تغيير واحد، يُرى من خمسة مكاتب.",
+      { at: "bottom", wash: true, label: "من يستفيد", title: "تغيير واحد، يُرى من خمسة مكاتب.",
         cards: [
           ["approve", "منسق الطلبات", "يراجع المسودات ويعتمدها، ولا يكتب كل سطر بيده."],
           ["grow", "مدير عمليات المبيعات", "يرى زمن المعالجة والتعديلات والأخطاء في صفحة تقرير واحدة."],
@@ -275,7 +286,7 @@ export const distributors = {
     faq: [
       ["هل يحتاج عملاؤنا إلى تغيير طريقة الطلب؟", "لا. يواصلون إرسال الطلبات كما يفعلون اليوم، في رسالة واتساب أو ملف PDF أو جدول Excel. ولا يثبّتون شيئاً. فريق الطلبات عندك وحده يعمل بطريقة مختلفة."],
       ["ما اللغات التي يقرؤها؟", "العربية والإنجليزية والرسائل التي تجمع بينهما. وإن كانت طلباتكم تصل بلغات أخرى أيضاً فضعوا بعضها في العيّنة وسنخبركم بما نجد."],
-      ["هل يرتبط بنظام تخطيط الموارد عندنا؟", "ليس في المرحلة التجريبية. تُصدَّر الطلبات المعتمدة في ملف بالصيغة التي يستوردها نظامكم. والربط المباشر يُبنى بعد المرحلة التجريبية، للنظام الذي تستخدمونه."],
+      ["هل يرتبط بنظام تخطيط الموارد عندنا؟", "ليس في المرحلة التجريبية. تُصدَّر الطلبات المعتمدة في ملف بالصيغة التي يستوردها نظامكم، لأنظمة مثل NetSuite و QuickBooks و Microsoft Dynamics و Sage و Odoo. والربط المباشر يُبنى بعد المرحلة التجريبية، للنظام الذي تستخدمونه."],
       ["ماذا لو قرأ سطراً خطأ؟", "السطر غير الواضح توضع عليه علامة ولا يُخمَّن، وكل مسودة يراجعها المنسق والطلب الأصلي بجانبها. ولا يُرسل شيء إلى نظامكم حتى يعتمده موظف."],
       ["طلباتنا تصل في مجموعات واتساب. هل ينفع ذلك؟", "لا تُستقبل محادثات المجموعات تلقائياً. أما الرسائل المرسلة إلى رقم الأعمال المربوط فتُستقبل. وفي حالة المجموعات يحوّل موظفوكم الطلب إلى ذلك الرقم. أخبرونا كيف تصلكم الطلبات وسنقول لكم بصراحة هل يناسبكم."],
       ["ماذا نرسل للاختبار؟", "قائمة منتجاتكم من Excel أو CSV، وعيّنة من طلبات سابقة كما وصلت: رسائل أو ملفات PDF أو جداول. ويمكنكم حذف أسماء العملاء أولاً إن شئتم."],
