@@ -164,6 +164,14 @@ function draftMock(d) {
   return `<div class="draft-wrap"><figure class="shot draft-mock" role="img" aria-label="${attr(d.alt)}"><div class="shot-bar" aria-hidden="true"><i></i><i></i><i></i></div><div class="draft-panes"><div class="draft-source"><p class="draft-label">${d.sourceLabel}</p><div class="draft-message">${d.message.map((line) => `<span dir="auto">${text(line)}</span>`).join("")}</div></div><div class="draft-order"><p class="draft-label">${d.draftLabel}</p><table><thead><tr>${d.head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table><div class="draft-actions"><span class="draft-approve">${d.approve}</span><span>${d.ask}</span></div></div></div></figure><p class="draft-caption">${d.caption}</p></div>`;
 }
 
+// A short list drawn the same way, for the feature rows of a product without screenshots. A cell is a text or
+// [text, kind] for a chip; `cols` is the grid of one row. The caption says that it is a drawing.
+function listMock(d) {
+  const cell = (c) => (Array.isArray(c) ? `<span class="mock-chip mock-${c[1]}">${text(c[0])}</span>` : `<span>${text(c)}</span>`);
+  const rows = d.rows.map((r) => `<div class="mock-row" style="grid-template-columns:${d.cols}">${r.map(cell).join("")}</div>`).join("");
+  return `<div class="draft-wrap"><figure class="shot draft-mock list-mock" role="img" aria-label="${attr(d.alt)}"><div class="shot-bar" aria-hidden="true"><i></i><i></i><i></i></div><div class="mock-body"><p class="draft-label">${d.label}</p>${rows}${d.foot ? `<p class="mock-foot">${d.foot}</p>` : ""}</div></figure><p class="draft-caption">${d.caption}</p></div>`;
+}
+
 function clock(start, minutes) {
   const [h, m] = start.split(":").map(Number);
   const total = (h * 60 + m + minutes) % 1440;
@@ -333,8 +341,13 @@ function page(p, lang) {
     ? `<a class="module-card" href="${urlOf(slug, lang)}">${ICONS[icon ?? PAGE_ICON[slug]]}<h3>${title ?? byId(slug).label[lang]}</h3><p>${line}</p></a>`
     : `<div class="module-card module-plain">${ICONS[icon]}<h3>${title}</h3><p>${line}</p></div>`).join("")}</div></div></section>
 ` : "";
-  const showcase = c.showcase ? `<section class="section showcase"><div class="shell">${c.showcase.map((r) => `<div class="show-row"><div class="show-copy"><p class="section-label">${r.label ?? byId(r.slug).label[lang]}</p><h2>${r.h}</h2><p>${r.p}</p>${ticks(r.ticks)}${r.slug ? `<a class="text-link" href="${urlOf(r.slug, lang)}">${ui.learnMore} <span>${ui.next}</span></a>` : ""}</div>${shot(r.img, r.alt)}</div>`).join("")}</div></section>
+  const showcase = c.showcase ? `<section class="section showcase"><div class="shell">${c.showcase.map((r) => `<div class="show-row"><div class="show-copy"><p class="section-label">${r.label ?? byId(r.slug).label[lang]}</p><h2>${r.h}</h2><p>${r.p}</p>${ticks(r.ticks)}${r.slug ? `<a class="text-link" href="${urlOf(r.slug, lang)}">${ui.learnMore} <span>${ui.next}</span></a>` : ""}</div>${r.draw ? listMock(r.draw) : shot(r.img, r.alt)}</div>`).join("")}</div></section>
 ` : "";
+  // Rows of cards a page can place above its modules ("top") or under its feature rows ("bottom"): a problem,
+  // the steps to start, what is measured. A card is [icon, title, line]; `numbered` shows 1, 2, 3 for the icon.
+  const block = (b) => `<section class="section block-section${b.wash ? " block-wash" : ""}"${b.id ? ` id="${b.id}"` : ""}><div class="shell"><div class="section-header"><div><p class="section-label">${b.label}</p><h2>${b.title}</h2></div>${b.intro ? `<p class="section-intro">${b.intro}</p>` : ""}</div><div class="module-cards block-cards cols-${b.cards.length}">${b.cards.map(([icon, h, line], i) => `<div class="module-card module-plain">${b.numbered ? `<span class="block-step">${i + 1}</span>` : ICONS[icon]}<h3>${h}</h3><p>${line}</p></div>`).join("")}</div></div></section>
+`;
+  const blocksAt = (at) => (c.blocks ?? []).filter((b) => b.at === at).map(block).join("");
   // Hub pages list their pages: cards for a short list, plain links for a long one.
   const index = c.index ? `<section class="section index-section"><div class="shell">${c.index.map((g) => `<div class="index-group"><h2>${g.href ? `<a href="${urlOf(g.href, lang)}">${g.h} <span>${ui.next}</span></a>` : g.h}</h2>${g.cards ? `<div class="industry-cards">${g.cards.map(card).join("")}</div>` : `<div class="link-grid">${g.links.map((slug) => `<a href="${urlOf(slug, lang)}">${byId(slug).label[lang]}</a>`).join("")}</div>`}</div>`).join("")}</div></section>
 ` : "";
@@ -348,7 +361,7 @@ function page(p, lang) {
   const second = libraryDemo ? libraryDemo : c.second ? `<a class="watch" href="${c.second.href}"><span class="watch-icon">▶</span> <span>${c.second.text}</span></a>` : p.app || p.suite ? `<a class="watch" href="${STORE_DEMO}" target="_blank" rel="noopener"><span class="watch-icon">▶</span> <span>${ui.liveStore}</span></a>` : `<a class="watch" href="${BROWSER_DEMO}"><span class="watch-icon">▶</span> <span>${ui.browser}</span></a>`;
   const body = `<section class="hero hero-page" id="home"><div class="shell">${topbar(lang, { base, logoHref: base, otherHref: urlOf(p.slug, other) })}<div class="stage ${c.hero || c.draft ? "stage-shot" : c.chat ? "stage-page" : "stage-text"}"><div class="hero-copy"><nav class="crumbs" aria-label="${ui.crumbs}"><a href="${base}">${ui.home}</a> <span aria-hidden="true">/</span> ${parent ? `<a href="${urlOf(parent.slug, lang)}">${parent.label[lang]}</a> <span aria-hidden="true">/</span> ` : ""}<span aria-current="page">${p.label[lang]}</span></nav><h1>${c.h1}</h1><p>${c.lead}</p><div class="cta-row">${mainButton}${second}</div><p class="hero-note">${c.note ?? ui.note}</p></div>${heroVisual}</div></div></section>
 <main>
-${modules}${showcase}${index}${children ? `<section class="section products-section"><div class="shell"><div class="section-header"><div><p class="section-label">${ui.industries}</p><h2>${c.childrenTitle}</h2></div></div><div class="industry-cards${p.children.length === 4 ? " cols-4" : ""}">${children}</div><p class="also"><strong>${ui.alsoFor}</strong> ${c.also} <a href="${urlOf("industries", lang)}">${ui.allIndustries}</a></p></div></section>
+${blocksAt("top")}${modules}${showcase}${blocksAt("bottom")}${index}${children ? `<section class="section products-section"><div class="shell"><div class="section-header"><div><p class="section-label">${ui.industries}</p><h2>${c.childrenTitle}</h2></div></div><div class="industry-cards${p.children.length === 4 ? " cols-4" : ""}">${children}</div><p class="also"><strong>${ui.alsoFor}</strong> ${c.also} <a href="${urlOf("industries", lang)}">${ui.allIndustries}</a></p></div></section>
 ` : ""}<section class="section"><div class="shell faq-grid"><div class="article-side"><p class="section-label">${ui.detail}</p><p class="article-title">${p.label[lang]}</p></div><div class="article">${sections}${talk}</div></div></section>
 <section class="section faq" id="faq"><div class="shell faq-grid"><div><p class="section-label">${ui.faqLabel}</p><h2>${ui.faqTitle}</h2><p class="section-intro">${ui.faqIntro}</p></div><div class="faq-list">${faqItems(c.faq, lang)}</div></div></section>
 <section class="section section-related"><div class="shell"><div class="section-header"><div><p class="section-label">${ui.related}</p><h2>${ui.relatedTitle}</h2></div></div><div class="industry-cards">${related}</div></div></section>
