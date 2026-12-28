@@ -1,6 +1,7 @@
-import { type CanActivate, createParamDecorator, type ExecutionContext, ForbiddenException, Inject, Injectable, SetMetadata, UnauthorizedException } from "@nestjs/common";
+import { type CanActivate, createParamDecorator, type ExecutionContext, ForbiddenException, Inject, Injectable, Optional, SetMetadata, UnauthorizedException } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import type { Request } from "express";
+import { AuditService } from "../operators/audit.service";
 import { AuthService, type AuthUser } from "./auth.service";
 
 /** Cookie set by the login endpoint; the dashboard relies on it, API clients may send a Bearer token instead. */
@@ -33,6 +34,7 @@ export class AuthGuard implements CanActivate {
   constructor(
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(Reflector) private readonly reflector: Reflector,
+    @Optional() @Inject(AuditService) private readonly audit?: AuditService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -40,6 +42,11 @@ export class AuthGuard implements CanActivate {
     const token = extractToken(req);
     const user = token ? await this.auth.authenticate(token) : null;
     if (!user) throw new UnauthorizedException("sign in required");
+    // An operator inside a merchant's dashboard: whatever they change there is written down under their own name.
+    if (user.support && req.method !== "GET" && !req.path.startsWith("/merchant/auth/")) {
+      const route = (req.route as { path?: string } | undefined)?.path ?? req.path;
+      await this.audit?.record({ id: user.support.operatorId, email: user.support.operatorEmail }, "support.change", `In a support session: ${req.method} ${route}`, { tenantId: user.tenantId, detail: (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>, ip: req.ip ?? null });
+    }
     if (user.role === "crew" && !this.reflector.getAllAndOverride<boolean>(CREW_ALLOWED, [context.getHandler(), context.getClass()])) throw new ForbiddenException("this login only shows your roster");
     if (user.role === "agent" && !this.reflector.getAllAndOverride<boolean>(AGENT_ALLOWED, [context.getHandler(), context.getClass()])) throw new ForbiddenException("this login only shows the sales desk");
     req.user = user;

@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Inject, NotFoundException, Param, Post, Req, Res, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, Post, Req, Res, UseGuards } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { z } from "zod";
 import type { AppConfig } from "../config";
@@ -55,6 +55,8 @@ export class AuthController {
   @AgentAllowed()
   @UseGuards(AuthGuard)
   async refresh(@CurrentUser() user: AuthUser, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    // A support session ends when it ends. Refreshing it would turn it into the owner's own login.
+    if (user.support) throw new ForbiddenException("a support session cannot be extended; open the merchant again from the admin area");
     const session = await this.auth.refresh(user.id);
     if (!req.headers.authorization?.startsWith("Bearer ")) {
       res.cookie(SESSION_COOKIE, session.token, { httpOnly: true, sameSite: "lax", secure: isSecure(req), path: "/", maxAge: this.config.AUTH_TOKEN_TTL_SECONDS * 1000 });

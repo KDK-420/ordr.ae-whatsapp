@@ -7,6 +7,17 @@ export interface TokenClaims {
   tenantId: string;
   role: string;
   email: string;
+  /**
+   * What the token is for. Absent on an ordinary dashboard session. "operator" is a platform
+   * operator's session and "operator-mfa" the few minutes between their password and their code;
+   * "support" is an operator looking at a merchant's dashboard as its owner. A token is only ever
+   * accepted where its audience is expected.
+   */
+  aud?: "operator" | "operator-mfa" | "support";
+  /** Operator tokens: the operator's session version when the token was made. */
+  ver?: number;
+  /** Support sessions: the operator behind the session. */
+  act?: string;
   /** Unix seconds. */
   iat: number;
   exp: number;

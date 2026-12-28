@@ -13,6 +13,7 @@ import { loadConfig } from "../src/config";
 import { OrderService } from "../src/orders/order.service";
 import { DailySummaryService } from "../src/reports/daily-summary.service";
 import { SchedulingService } from "../src/scheduling/scheduling.service";
+import { operatorAuth } from "./helpers/operator";
 
 const EMAIL = "owner@academy.test";
 const PASSWORD = "very-secret-password";
@@ -194,10 +195,13 @@ describe("money records and financial reports", () => {
     await request(server()).get("/merchant/reports/financial").set(desk).expect(403);
     await request(server()).get("/merchant/reports/export?kind=sales").set(desk).expect(403);
     await request(server()).get("/merchant/money/expenses?from=2026-12-01&to=2026-12-31").set(desk).expect(403);
-    await request(server()).get("/merchant/reports/merchants").set(desk).expect(403);
+    // The all-merchants report belongs to the admin area now; a shop login cannot reach it, owner or not.
+    await request(server()).get("/merchant/admin/reports/merchants").set(desk).expect(401);
+    await request(server()).get("/merchant/admin/reports/merchants").set(auth).expect(401);
     await request(server()).get("/merchant/reports/financial").expect(401);
 
-    const all = (await get("/merchant/reports/merchants").expect(200)).body;
+    const all = (await request(server()).get("/merchant/admin/reports/merchants").set("authorization", (await operatorAuth(app, "finance")).auth).expect(200)).body;
+    await request(server()).get("/merchant/admin/reports/merchants").set("authorization", (await operatorAuth(app, "support")).auth).expect(403);
     expect(all.tenants).toHaveLength(1);
     expect(all.tenants[0]).toMatchObject({ slug: "demo-academy", blueprintId: "academy", currency: "AED", totals: { salesMinor: 20000, collectedMinor: 20000, unpaidMinor: 0 } });
   });

@@ -5,6 +5,7 @@ import type { ConversationRepository, TenantRepository } from "../ports";
 import { DAILY_SUMMARY_PURPOSE, TemplateService } from "../templates/template.service";
 import { TOKENS } from "../tokens";
 import { ReportsService } from "./reports.service";
+import { accountActive } from "../operators/types";
 
 /** Meta allows free-form messages only within 24 hours of the recipient's last message. */
 const SERVICE_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -59,6 +60,7 @@ export class DailySummaryService {
   async tick(now = new Date()): Promise<number> {
     let sent = 0;
     for (const { tenant } of await this.tenants.list()) {
+      if (!accountActive(tenant.settings)) continue;
       const s = dailySummarySettings(tenant.settings);
       if (!s.enabled || s.numbers.length === 0) continue;
       const tz = tenant.timezone || "Asia/Dubai";

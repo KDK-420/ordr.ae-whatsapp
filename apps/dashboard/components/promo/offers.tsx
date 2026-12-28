@@ -66,7 +66,7 @@ export function Offers() {
     return () => window.clearInterval(id);
   }, [live, refresh]);
 
-  const owner = session?.user.role === "owner" || !!session?.user.platformAdmin;
+  const owner = session?.user.role === "owner";
 
   return (
     <div className="max-w-5xl">

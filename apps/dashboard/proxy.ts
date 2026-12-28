@@ -2,7 +2,9 @@ import { type NextRequest, NextResponse } from "next/server";
 import { customerSlug, SITE_BASE_DOMAINS } from "./lib/hosts";
 
 const SESSION_COOKIE = "ordr_session";
-const APP_PREFIXES = ["/roster", "/home", "/orders", "/shop-orders", "/calendar", "/classes", "/team", "/properties", "/inbox", "/catalog", "/flyers", "/reports", "/financials", "/settings", "/sales", "/demo", "/admin", "/r"];
+/** ordr.ae's own operators, in the admin area on our own host. A business's session never opens it. */
+const OPERATOR_COOKIE = "ordr_admin";
+const APP_PREFIXES = ["/roster", "/home", "/orders", "/shop-orders", "/calendar", "/classes", "/team", "/properties", "/inbox", "/catalog", "/flyers", "/reports", "/financials", "/settings", "/sales", "/demo", "/r"];
 
 /** Ordering-site pages a restaurant's host serves besides its front page. */
 const STORE_PREFIXES = ["/menu", "/checkout", "/o", "/events"];
@@ -68,6 +70,19 @@ export function proxy(request: NextRequest) {
     // The dashboard works on the company's host too, for whoever signed in there.
     if (isApp && !signedIn) {
       url.pathname = "/login";
+      return NextResponse.redirect(url);
+    }
+    return NextResponse.next();
+  }
+
+  // Our own host: /admin is the operators' area, with its own sign-in. (On a company's host /admin is its staff apps, handled above.)
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    const operator = request.cookies.has(OPERATOR_COOKIE);
+    const atLogin = pathname === "/admin/login";
+    if (operator === atLogin) {
+      const url = request.nextUrl.clone();
+      url.pathname = operator ? "/admin" : "/admin/login";
+      url.search = "";
       return NextResponse.redirect(url);
     }
     return NextResponse.next();

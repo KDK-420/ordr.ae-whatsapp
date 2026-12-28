@@ -61,8 +61,10 @@ export class InMemoryTenantRepository implements TenantRepository {
 
   /** Tenants without a number live here until a channel is attached. */
   private readonly tenants = new Map<string, Tenant>();
+  /** When each tenant was first seen here (the database keeps this itself). */
+  private readonly since = new Map<string, Date>();
 
-  async list(): Promise<Array<{ tenant: Tenant; channel: Channel | null }>> {
+  async list(): Promise<Array<{ tenant: Tenant; channel: Channel | null; createdAt?: Date }>> {
     // Seeded tenants were there first; created ones follow in creation order. Newest first, like the Prisma adapter.
     const out = new Map<string, { tenant: Tenant; channel: Channel | null }>();
     for (const ctx of this.byPhone.values()) if (!this.tenants.has(ctx.tenant.id)) out.set(ctx.tenant.id, { tenant: ctx.tenant, channel: null });
@@ -71,13 +73,15 @@ export class InMemoryTenantRepository implements TenantRepository {
       const row = out.get(ctx.tenant.id);
       if (row && ctx.channel.status === "active" && !row.channel) row.channel = ctx.channel;
     }
-    return [...out.values()].reverse();
+    for (const id of out.keys()) if (!this.since.has(id)) this.since.set(id, new Date());
+    return [...out.values()].reverse().map((row) => ({ ...row, createdAt: this.since.get(row.tenant.id) }));
   }
 
   async create(input: CreateTenantInput): Promise<Tenant> {
     for (const t of await this.list()) if (t.tenant.slug === input.slug) throw new Error(`slug ${input.slug} already exists`);
     const tenant: Tenant = { id: nextId("tenant"), name: input.name, slug: input.slug, blueprintId: input.blueprintId, defaultLanguage: input.defaultLanguage ?? "en", timezone: input.timezone ?? "Asia/Dubai", settings: input.settings ?? {} };
     this.tenants.set(tenant.id, tenant);
+    this.since.set(tenant.id, new Date());
     return tenant;
   }
 
@@ -110,6 +114,16 @@ export class InMemoryTenantRepository implements TenantRepository {
   async findBySlug(slug: string): Promise<Tenant | null> {
     for (const t of await this.list()) if (t.tenant.slug === slug) return t.tenant;
     return null;
+  }
+
+  async updateProfile(tenantId: string, patch: { name?: string; defaultLanguage?: string; timezone?: string }): Promise<Tenant | null> {
+    const tenant = this.tenants.get(tenantId) ?? (await this.findById(tenantId));
+    if (!tenant) return null;
+    // The same object is referenced from every context, so it is changed in place.
+    if (patch.name !== undefined) tenant.name = patch.name;
+    if (patch.defaultLanguage !== undefined) tenant.defaultLanguage = patch.defaultLanguage;
+    if (patch.timezone !== undefined) tenant.timezone = patch.timezone;
+    return tenant;
   }
 
   async updateSettings(tenantId: string, patch: Record<string, unknown>): Promise<Tenant | null> {
@@ -177,6 +191,8 @@ export class InMemoryUserRepository implements UserRepository {
 
   async touchLogin(id: string, at: Date): Promise<void> {
     this.logins.set(id, at);
+    const u = this.users.find((x) => x.id === id);
+    if (u) u.lastLoginAt = at;
   }
 
   async listByTenant(tenantId: string): Promise<UserRecord[]> {

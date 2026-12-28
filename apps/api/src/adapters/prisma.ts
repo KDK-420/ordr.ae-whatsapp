@@ -103,12 +103,20 @@ export class PrismaTenantRepository implements TenantRepository {
     return t ? toTenant(t) : null;
   }
 
-  async list(): Promise<Array<{ tenant: Tenant; channel: Channel | null }>> {
+  async list(): Promise<Array<{ tenant: Tenant; channel: Channel | null; createdAt?: Date }>> {
     const rows = await this.prisma.tenant.findMany({ orderBy: { createdAt: "desc" }, include: { channels: { where: { status: "active" }, orderBy: { createdAt: "asc" }, take: 1 } } });
     return rows.map((t) => {
       const c = t.channels[0];
-      return { tenant: toTenant(t), channel: c ? toContext({ ...c, tenant: t }).channel : null };
+      return { tenant: toTenant(t), channel: c ? toContext({ ...c, tenant: t }).channel : null, createdAt: t.createdAt };
     });
+  }
+
+  async updateProfile(tenantId: string, patch: { name?: string; defaultLanguage?: string; timezone?: string }): Promise<Tenant | null> {
+    const existing = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
+    if (!existing) return null;
+    const updated = await this.prisma.tenant.update({ where: { id: tenantId }, data: { name: patch.name, defaultLanguage: patch.defaultLanguage, timezone: patch.timezone } });
+    this.cache.clear(); // contexts carry the name, language and time zone
+    return toTenant(updated);
   }
 
   async create(input: CreateTenantInput): Promise<Tenant> {
@@ -410,7 +418,7 @@ export class PrismaUserRepository implements UserRepository {
   }
 }
 
-const toUser = (u: { id: string; tenantId: string; email: string; name: string; role: string; passwordHash: string; isActive: boolean; isPlatformAdmin: boolean }): UserRecord => ({
+const toUser = (u: { id: string; tenantId: string; email: string; name: string; role: string; passwordHash: string; isActive: boolean; isPlatformAdmin: boolean; lastLoginAt?: Date | null }): UserRecord => ({
   id: u.id,
   tenantId: u.tenantId,
   email: u.email,
@@ -420,6 +428,7 @@ const toUser = (u: { id: string; tenantId: string; email: string; name: string; 
   passwordHash: u.passwordHash,
   isActive: u.isActive,
   isPlatformAdmin: u.isPlatformAdmin,
+  lastLoginAt: u.lastLoginAt ?? null,
 });
 
 export class PrismaSessionStore implements SessionStore {

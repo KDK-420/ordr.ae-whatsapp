@@ -2,6 +2,7 @@ import { BadRequestException, Controller, ForbiddenException, Get, Header, Injec
 import type { Response } from "express";
 import { AuthGuard, CurrentUser } from "../auth/auth.guard";
 import type { AuthUser } from "../auth/auth.service";
+import { OperatorArea, Requires } from "../operators/operator.guard";
 import { ReportError, ReportsService } from "./reports.service";
 
 function rethrow(err: unknown): never {
@@ -32,13 +33,6 @@ export class ReportsController {
     return this.reports.payments(user.tenantId, { from: from || undefined, to: to || undefined, branchId: branchId || undefined }).catch(rethrow);
   }
 
-  /** Every business's totals for a period, largest sales first. Platform admins only. */
-  @Get("merchants")
-  merchants(@CurrentUser() user: AuthUser, @Query("from") from?: string, @Query("to") to?: string) {
-    if (!user.platformAdmin) throw new ForbiddenException("platform admins only");
-    return this.reports.allMerchants(from || undefined, to || undefined).catch(rethrow);
-  }
-
   /** The period as a spreadsheet: `kind` is sales, payments or expenses. */
   @Get("export")
   @Header("Cache-Control", "no-store")
@@ -50,5 +44,18 @@ export class ReportsController {
     res.setHeader("Content-Disposition", `attachment; filename="${file.filename.replace(/[^a-zA-Z0-9._-]/g, "_")}"`);
     // The byte order mark makes Excel read Arabic names correctly.
     res.send(`﻿${file.body}`);
+  }
+}
+
+/** Every business's totals for a period, largest sales first. For operators who may see sales. */
+@Controller("merchant/admin/reports")
+@OperatorArea()
+export class ReportsAdminController {
+  constructor(@Inject(ReportsService) private readonly reports: ReportsService) {}
+
+  @Get("merchants")
+  @Requires("sales.read")
+  merchants(@Query("from") from?: string, @Query("to") to?: string) {
+    return this.reports.allMerchants(from || undefined, to || undefined).catch(rethrow);
   }
 }

@@ -25,6 +25,10 @@ const EnvSchema = z.object({
   /** Signs dashboard session tokens. Falls back to META_APP_SECRET when unset. */
   AUTH_SECRET: z.string().min(16).optional(),
   AUTH_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(7 * 24 * 60 * 60),
+  /** How long a platform operator stays signed in at /admin. Shorter than a shop session on purpose. */
+  OPERATOR_SESSION_TTL_SECONDS: z.coerce.number().int().positive().default(12 * 60 * 60),
+  /** How long an operator may look at a merchant's dashboard before opening it again. */
+  SUPPORT_SESSION_TTL_SECONDS: z.coerce.number().int().positive().default(60 * 60),
   /** First dashboard login for the seed tenant; created by `pnpm db:seed` and in memory mode. */
   SEED_ADMIN_EMAIL: z.string().email().optional(),
   SEED_ADMIN_PASSWORD: z.string().min(8).optional(),

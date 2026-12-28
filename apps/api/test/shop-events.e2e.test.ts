@@ -12,8 +12,8 @@ import { AppModule, seedTenantFromConfig } from "../src/app.module";
 import { hashPassword } from "../src/auth/password";
 import { loadConfig } from "../src/config";
 import { ConversationService } from "../src/conversation/conversation.service";
+import { operatorAuth } from "./helpers/operator";
 
-const ADMIN = { email: "ops@ordr.test", password: "platform-password-1" };
 const STAFF = { email: "staff@demo.test", password: "staff-password-123" };
 
 describe("an events business with a shop", () => {
@@ -25,7 +25,6 @@ describe("an events business with a shop", () => {
     const seed = seedTenantFromConfig(config);
     sender = new FakeSender();
     const users = new InMemoryUserRepository([
-      { tenantId: seed.tenant.id, email: ADMIN.email, name: "Ops", role: "owner", isPlatformAdmin: true, passwordHash: hashPassword(ADMIN.password) },
       { tenantId: seed.tenant.id, email: STAFF.email, name: "Staff", role: "owner", passwordHash: hashPassword(STAFF.password) },
     ]);
     const moduleRef = await Test.createTestingModule({
@@ -64,7 +63,7 @@ describe("an events business with a shop", () => {
 
 
   it("runs a coffee shop beside the events: packages stay off the menu, shop orders have their own flow, events keep theirs", async () => {
-    const { auth } = await login(ADMIN.email, ADMIN.password);
+    const { auth } = await operatorAuth(app);
     const created = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Razat Cafe", blueprintId: "events", ownerEmail: "owner@razat.test", ownerName: "Sami", demoSet: "coffee", sampleBookings: true });
     expect(created.status).toBe(201);
     expect(created.body.tenant.settings.modules).toEqual(["storefront", "pos", "kds", "inventory", "whatsapp"]);
@@ -119,7 +118,7 @@ describe("an events business with a shop", () => {
   });
 
   it("takes an event request from the public site: packages, free days and times, then a request the office confirms", async () => {
-    const { auth } = await login(ADMIN.email, ADMIN.password);
+    const { auth } = await operatorAuth(app);
     const created = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Razat Cafe", blueprintId: "events", ownerEmail: "owner@razat.test", ownerName: "Sami", demoSet: "coffee" });
     const owner = await login("owner@razat.test", created.body.owner.temporaryPassword);
     const info = (await request(server()).get("/v1/store/razat-cafe/events").expect(200)).body;
@@ -146,14 +145,14 @@ describe("an events business with a shop", () => {
     await request(server()).get("/v1/store/nobody/events").expect(404);
   });
   it("Admin can add the coffee shop to an events business that already exists, once, without touching its page or colours", async () => {
-    const { auth } = await login(ADMIN.email, ADMIN.password);
+    const { auth } = await operatorAuth(app);
     const created = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Old Razat", blueprintId: "events", ownerEmail: "owner@old.test", ownerName: "Sami" });
     expect(created.body.tenant.settings.modules).toBeUndefined();
     const before = created.body.tenant.settings as Record<string, unknown>;
     const owner = await login("owner@old.test", created.body.owner.temporaryPassword);
     expect((await request(server()).get("/merchant/suite").set("authorization", owner.auth).expect(200)).body.modules).toEqual(["whatsapp"]);
     const id = created.body.tenant.id as string;
-    await request(server()).post(`/merchant/admin/tenants/${id}/shop`).set("authorization", owner.auth).send({}).expect(403);
+    await request(server()).post(`/merchant/admin/tenants/${id}/shop`).set("authorization", owner.auth).send({}).expect(401);
     const added = (await request(server()).post(`/merchant/admin/tenants/${id}/shop`).set("authorization", auth).send({}).expect(200)).body;
     expect(added.modules).toEqual(["storefront", "pos", "kds", "inventory", "whatsapp"]);
     const menu = (await request(server()).get("/merchant/catalog").set("authorization", owner.auth).expect(200)).body.offerings as Array<{ type: string }>;
@@ -168,11 +167,11 @@ describe("an events business with a shop", () => {
     await request(server()).post(`/merchant/admin/tenants/${id}/shop`).set("authorization", auth).send({}).expect(409);
   });
   it("Admin loads RAZAT's own menu: the example items are switched off, the new menu is on the store and the kitchen stations, a second time is refused", async () => {
-    const { auth } = await login(ADMIN.email, ADMIN.password);
+    const { auth } = await operatorAuth(app);
     const created = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "RAZAT Cafe", blueprintId: "events", ownerEmail: "owner@razat.test", ownerName: "Sami", demoSet: "coffee" });
     const id = created.body.tenant.id as string;
     const owner = await login("owner@razat.test", created.body.owner.temporaryPassword);
-    await request(server()).post(`/merchant/admin/tenants/${id}/menu`).set("authorization", owner.auth).send({ menu: "razat" }).expect(403);
+    await request(server()).post(`/merchant/admin/tenants/${id}/menu`).set("authorization", owner.auth).send({ menu: "razat" }).expect(401);
     const loaded = (await request(server()).post(`/merchant/admin/tenants/${id}/menu`).set("authorization", auth).send({ menu: "razat" }).expect(200)).body;
     expect(loaded).toEqual({ categories: 5, items: 52 });
     const store = (await request(server()).get("/v1/store/razat-cafe").expect(200)).body as { categories: Array<{ name: string; items: Array<{ name: string; price: string }> }> };
@@ -194,7 +193,7 @@ describe("an events business with a shop", () => {
     await request(server()).post(`/merchant/admin/tenants/${id}/menu`).set("authorization", auth).send({ menu: "razat" }).expect(409);
   });
   it("a guest scans the code on a table: a dine-in order for that table reaches the kitchen", async () => {
-    const { auth } = await login(ADMIN.email, ADMIN.password);
+    const { auth } = await operatorAuth(app);
     const created = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Razat Cafe", blueprintId: "events", ownerEmail: "owner@razat.test", ownerName: "Sami", demoSet: "coffee" });
     const owner = await login("owner@razat.test", created.body.owner.temporaryPassword);
     const store = (await request(server()).get("/v1/store/razat-cafe").expect(200)).body;

@@ -1,10 +1,9 @@
-import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, PayloadTooLargeException, Post, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Inject, NotFoundException, Param, PayloadTooLargeException, Post } from "@nestjs/common";
 import { blueprints } from "@ordr/blueprints";
 import { z } from "zod";
 import { DEMO_SETS } from "../actions/demo";
 import { SUITE_MODULES, SWATCHES } from "../suite/types";
-import { AuthGuard, CurrentUser } from "../auth/auth.guard";
-import type { AuthUser } from "../auth/auth.service";
+import { Audit, OperatorArea, Requires } from "../operators/operator.guard";
 import { AdminError, AdminService } from "./admin.service";
 import { NumberSetupService } from "./number-setup.service";
 import { IMAGE_TYPES, MAX_IMAGE_BYTES } from "../media/media.controller";
@@ -68,10 +67,6 @@ const PictureSchema = z.object({
   dataUrl: z.string().min(30).max(Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 64),
 });
 
-function requirePlatformAdmin(user: AuthUser): void {
-  if (!user.platformAdmin) throw new ForbiddenException("platform admins only");
-}
-
 function rethrow(err: unknown): never {
   if (err instanceof AdminError) {
     if (err.code === "not_found") throw new NotFoundException(err.message);
@@ -89,7 +84,7 @@ function parse<T>(schema: z.ZodType<T>, body: unknown): T {
 
 /** Platform operator console: tenants and the WhatsApp number pool. */
 @Controller("merchant/admin")
-@UseGuards(AuthGuard)
+@OperatorArea()
 export class AdminController {
   constructor(
     @Inject(AdminService) private readonly admin: AdminService,
@@ -97,8 +92,8 @@ export class AdminController {
   ) {}
 
   @Get("overview")
-  async overview(@CurrentUser() user: AuthUser) {
-    requirePlatformAdmin(user);
+  @Requires("merchants.read")
+  async overview() {
     const [tenants, numbers] = await Promise.all([this.admin.listTenants(), this.admin.listNumbers()]);
     return {
       tenants,
@@ -109,8 +104,9 @@ export class AdminController {
 
   @Post("tenants")
   @HttpCode(201)
-  createTenant(@CurrentUser() user: AuthUser, @Body() body: unknown) {
-    requirePlatformAdmin(user);
+  @Requires("merchants.write")
+  @Audit("merchant.create", (_p, b) => `Created merchant ${String(b.name)} (${String(b.blueprintId)}) for ${String(b.ownerEmail)}`)
+  createTenant(@Body() body: unknown) {
     return this.admin.createTenant(parse(CreateTenantSchema, body)).catch(rethrow);
   }
 
@@ -121,8 +117,9 @@ export class AdminController {
    */
   @Post("tenants/:tenantId/demo")
   @HttpCode(200)
-  async setDemo(@CurrentUser() user: AuthUser, @Param("tenantId") tenantId: string, @Body() body: unknown) {
-    requirePlatformAdmin(user);
+  @Requires("merchants.write")
+  @Audit("merchant.demo", (_p, b) => `Demo settings: ${JSON.stringify(b)}`)
+  async setDemo(@Param("tenantId") tenantId: string, @Body() body: unknown) {
     const demo = await this.admin.setDemo(tenantId, parse(DemoSchema, body ?? {})).catch(rethrow);
     return { demo };
   }
@@ -130,8 +127,9 @@ export class AdminController {
   /** Adds the example coffee shop (menu, stations, stock) to an existing events or restaurant business. */
   @Post("tenants/:tenantId/shop")
   @HttpCode(200)
-  async addShop(@CurrentUser() user: AuthUser, @Param("tenantId") tenantId: string, @Body() body: unknown) {
-    requirePlatformAdmin(user);
+  @Requires("merchants.write")
+  @Audit("merchant.add_shop", () => "Added the example shop")
+  async addShop(@Param("tenantId") tenantId: string, @Body() body: unknown) {
     const { modules } = parse(z.object({ modules: z.array(z.enum(SUITE_MODULES)).max(SUITE_MODULES.length).optional() }), body ?? {});
     const tenant = await this.admin.addShop(tenantId, modules).catch(rethrow);
     return { modules: (tenant.settings.modules as string[] | undefined) ?? [] };
@@ -140,38 +138,42 @@ export class AdminController {
   /** Replaces the example coffee menu with RAZAT Cafe's own (copied from its Talabat page). */
   @Post("tenants/:tenantId/menu")
   @HttpCode(200)
-  async loadMenu(@CurrentUser() user: AuthUser, @Param("tenantId") tenantId: string, @Body() body: unknown) {
-    requirePlatformAdmin(user);
+  @Requires("merchants.write")
+  @Audit("merchant.load_menu", () => "Loaded a ready-made menu")
+  async loadMenu(@Param("tenantId") tenantId: string, @Body() body: unknown) {
     parse(z.object({ menu: z.literal("razat") }), body ?? {});
     return this.admin.loadRazatMenu(tenantId).catch(rethrow);
   }
 
   @Post("tenants/:tenantId/owners/:userId/reset-password")
   @HttpCode(200)
-  resetOwnerPassword(@CurrentUser() user: AuthUser, @Param("tenantId") tenantId: string, @Param("userId") userId: string) {
-    requirePlatformAdmin(user);
+  @Requires("merchants.write")
+  @Audit("merchant.user_reset_password", (p) => `Reset the password of user ${p.userId}`)
+  resetOwnerPassword(@Param("tenantId") tenantId: string, @Param("userId") userId: string) {
     return this.admin.resetOwnerPassword(tenantId, userId).catch(rethrow);
   }
 
   /** The merchant's WhatsApp templates and their review status at Meta. */
   @Get("tenants/:tenantId/templates")
-  templates(@CurrentUser() user: AuthUser, @Param("tenantId") tenantId: string) {
-    requirePlatformAdmin(user);
+  @Requires("merchants.read")
+  templates(@Param("tenantId") tenantId: string) {
     return this.admin.templatesOf(tenantId).catch(rethrow);
   }
 
   /** Sends Meta the templates it does not have yet and reads back the review status of all of them. */
   @Post("tenants/:tenantId/templates")
   @HttpCode(200)
-  sendTemplates(@CurrentUser() user: AuthUser, @Param("tenantId") tenantId: string) {
-    requirePlatformAdmin(user);
+  @Requires("merchants.write")
+  @Audit("merchant.send_templates", () => "Sent the WhatsApp templates to Meta")
+  sendTemplates(@Param("tenantId") tenantId: string) {
     return this.admin.sendTemplates(tenantId).catch(rethrow);
   }
 
   @Post("numbers")
   @HttpCode(201)
-  addNumber(@CurrentUser() user: AuthUser, @Body() body: unknown) {
-    requirePlatformAdmin(user);
+  @Requires("numbers.write")
+  @Audit("number.add", (_p, b) => `Added WhatsApp number ${String(b.displayPhone)}`)
+  addNumber(@Body() body: unknown) {
     return this.admin
       .addNumber(parse(AddNumberSchema, body))
       .then(publicNumber)
@@ -180,8 +182,9 @@ export class AdminController {
 
   @Post("numbers/:id/assign")
   @HttpCode(200)
-  assign(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
-    requirePlatformAdmin(user);
+  @Requires("numbers.write")
+  @Audit("number.assign", (p, b) => `Assigned number ${p.id} to merchant ${String(b.tenantId)}`)
+  assign(@Param("id") id: string, @Body() body: unknown) {
     return this.admin
       .assignNumber(id, parse(AssignSchema, body).tenantId)
       .then(publicNumber)
@@ -190,58 +193,65 @@ export class AdminController {
 
   @Post("numbers/:id/release")
   @HttpCode(200)
-  release(@CurrentUser() user: AuthUser, @Param("id") id: string) {
-    requirePlatformAdmin(user);
+  @Requires("numbers.write")
+  @Audit("number.release", (p) => `Released number ${p.id}`)
+  release(@Param("id") id: string) {
     return this.admin.releaseNumber(id).then(publicNumber).catch(rethrow);
   }
 
   /** How the number stands with Meta right now, and the profile customers see. */
   @Get("numbers/:id/whatsapp")
-  whatsapp(@CurrentUser() user: AuthUser, @Param("id") id: string) {
-    requirePlatformAdmin(user);
+  @Requires("numbers.read")
+  whatsapp(@Param("id") id: string) {
     return this.setup.overview(id).catch(rethrow);
   }
 
   @Post("numbers/:id/whatsapp/request-code")
   @HttpCode(204)
-  async requestCode(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
-    requirePlatformAdmin(user);
+  @Requires("numbers.write")
+  @Audit("number.request_code", (p) => `Asked Meta for a verification code for number ${p.id}`)
+  async requestCode(@Param("id") id: string, @Body() body: unknown) {
     const { method, language } = parse(RequestCodeSchema, body);
     await this.setup.requestCode(id, method, language).catch(rethrow);
   }
 
   @Post("numbers/:id/whatsapp/verify-code")
   @HttpCode(200)
-  verifyCode(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
-    requirePlatformAdmin(user);
+  @Requires("numbers.write")
+  @Audit("number.verify_code", (p) => `Verified number ${p.id} with Meta`)
+  verifyCode(@Param("id") id: string, @Body() body: unknown) {
     return this.setup.verifyCode(id, parse(VerifyCodeSchema, body).code).catch(rethrow);
   }
 
   @Post("numbers/:id/whatsapp/register")
   @HttpCode(200)
-  register(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
-    requirePlatformAdmin(user);
+  @Requires("numbers.write")
+  @Audit("number.register", (p) => `Registered number ${p.id} with WhatsApp`)
+  register(@Param("id") id: string, @Body() body: unknown) {
     return this.setup.register(id, parse(RegisterSchema, body).pin).catch(rethrow);
   }
 
   @Post("numbers/:id/whatsapp/display-name")
   @HttpCode(200)
-  displayName(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
-    requirePlatformAdmin(user);
+  @Requires("numbers.write")
+  @Audit("number.display_name", (p, b) => `Asked for the display name "${String(b.name)}" on number ${p.id}`)
+  displayName(@Param("id") id: string, @Body() body: unknown) {
     return this.setup.setDisplayName(id, parse(DisplayNameSchema, body).name).catch(rethrow);
   }
 
   @Post("numbers/:id/whatsapp/profile")
   @HttpCode(200)
-  profile(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
-    requirePlatformAdmin(user);
+  @Requires("numbers.write")
+  @Audit("number.profile", (p) => `Changed the WhatsApp profile of number ${p.id}`)
+  profile(@Param("id") id: string, @Body() body: unknown) {
     return this.setup.updateProfile(id, parse(ProfileSchema, body)).catch(rethrow);
   }
 
   @Post("numbers/:id/whatsapp/picture")
   @HttpCode(200)
-  picture(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
-    requirePlatformAdmin(user);
+  @Requires("numbers.write")
+  @Audit("number.picture", (p) => `Changed the WhatsApp picture of number ${p.id}`)
+  picture(@Param("id") id: string, @Body() body: unknown) {
     const m = /^data:([a-z0-9.+/-]+);base64,(.+)$/is.exec(parse(PictureSchema, body).dataUrl);
     if (!m) throw new BadRequestException("dataUrl must be a base64 data: URL");
     const mimeType = m[1]!.toLowerCase();

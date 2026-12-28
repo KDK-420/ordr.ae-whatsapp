@@ -3,6 +3,7 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 import { AuthGuard, CurrentUser } from "../auth/auth.guard";
 import type { AuthUser } from "../auth/auth.service";
+import { Audit, OperatorArea, Requires } from "../operators/operator.guard";
 import { TOKENS } from "../tokens";
 import { InventoryService } from "./inventory.service";
 import { KdsService } from "./kds.service";
@@ -83,32 +84,34 @@ export class SuiteController {
 
 /** Platform operator: which modules a restaurant has and how it looks. */
 @Controller("merchant/admin/tenants")
-@UseGuards(AuthGuard)
+@OperatorArea()
 export class SuiteAdminController {
   constructor(@Inject(SuiteService) private readonly suite: SuiteService, @Inject(StoreService) private readonly stores: StoreService) {}
 
-  @Get(":id/homepage")
-  homepage(@CurrentUser() user: AuthUser, @Param("id") id: string) {
-    if (!user.platformAdmin) throw new ForbiddenException("platform admins only");
+  @Get(":tenantId/homepage")
+  @Requires("merchants.read")
+  homepage(@Param("tenantId") id: string) {
     return this.stores.editHomepage(id);
   }
 
-  @Patch(":id/homepage")
-  publish(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
-    if (!user.platformAdmin) throw new ForbiddenException("platform admins only");
+  @Patch(":tenantId/homepage")
+  @Requires("merchants.write")
+  @Audit("merchant.homepage", () => "Published the store's front page")
+  publish(@Param("tenantId") id: string, @Body() body: unknown) {
     return this.stores.publishHomepage(id, parse(homepageSchema, body));
   }
 
-  @Get(":id/suite")
-  async get(@CurrentUser() user: AuthUser, @Param("id") id: string) {
-    if (!user.platformAdmin) throw new ForbiddenException("platform admins only");
+  @Get(":tenantId/suite")
+  @Requires("merchants.read")
+  async get(@Param("tenantId") id: string) {
     const view = await this.suite.view(id);
     return { modules: view.modules, theme: view.theme, available: SUITE_MODULES, listInSearch: await this.suite.listedInSearch(id) };
   }
 
-  @Patch(":id/suite")
-  configure(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: unknown) {
-    if (!user.platformAdmin) throw new ForbiddenException("platform admins only");
+  @Patch(":tenantId/suite")
+  @Requires("merchants.write")
+  @Audit("merchant.store_setup", (_p, b) => `Store setup changed: ${Object.keys(b).join(", ")}`)
+  configure(@Param("tenantId") id: string, @Body() body: unknown) {
     const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
     const input = parse(
       z.object({

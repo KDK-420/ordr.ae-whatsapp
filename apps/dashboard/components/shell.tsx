@@ -36,7 +36,6 @@ const NAV: Array<{ href: string; label: string; module?: string; admin?: boolean
   { href: "/settings", label: "Settings" },
   { href: "/settings/password", label: "Your password", agent: true },
   { href: "/demo", label: "Demo" },
-  { href: "/admin", label: "Admin", admin: true },
 ];
 
 /** Pages that size themselves to the screen (a chat app), instead of scrolling as a document. */
@@ -49,11 +48,11 @@ const DOCUMENT_PAGES = ["/sales/team"];
 /** App chrome: a sidebar (a drawer on phones) with the business, the pages, language, theme and sign out. */
 export function Shell({ children }: { children: ReactNode }) {
   // Renew the sign-in while a page is open, so a device in daily use is never signed out mid-shift.
-  useKeepSignedIn();
   const { lang, setLang, theme, setTheme, t } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
   const [session, setSession] = useState<Me | null>(null);
+  useKeepSignedIn(!!session && !session.user.support);
   const [waiting, setWaiting] = useState(0);
   const [approvals, setApprovals] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -149,7 +148,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const links = [
     { label: "Operations", pages: ["/roster", "/home", "/r", "/sales", "/sales/customers", "/sales/quotations", "/sales/team", "/orders", "/shop-orders", "/calendar", "/team", "/classes", "/properties"] },
     { label: "Business", pages: ["/inbox", "/catalog", "/flyers", "/financials"] },
-    { label: "Administration", pages: ["/settings", "/settings/password", "/admin", "/demo"] },
+    { label: "Administration", pages: ["/settings", "/settings/password", "/demo"] },
   ].map(({ label, pages }) => {
     const group = items.filter((item) => pages.includes(item.href));
     return group.length ? (
@@ -232,7 +231,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   const fill = FILL_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`)) && !DOCUMENT_PAGES.includes(pathname);
   const board = pathname === "/orders" || pathname === "/shop-orders";
-  const child = pathname === "/admin/stores" ? "Store setup" : settingsSections(session?.tenant ?? null).find((s) => s.href === pathname && s.href !== parent?.href)?.title;
+  const child = settingsSections(session?.tenant ?? null).find((s) => s.href === pathname && s.href !== parent?.href)?.title;
   const root = parent?.admin ? "ordr.ae" : brandText;
   const trail = session && parent && root ? (
     <nav aria-label={t("Breadcrumb")} className="min-w-0 text-sm text-slate-600 print:hidden">
@@ -253,6 +252,7 @@ export function Shell({ children }: { children: ReactNode }) {
   ) : null;
   return (
     <div className={`app-shell flex bg-slate-50 ${fill ? "h-dvh overflow-hidden" : "min-h-screen"}`}>
+      {session?.user.support && session.tenant ? <SupportBar operator={session.user.support.operatorName} tenant={session.tenant} /> : null}
       {/* Wide screens: a fixed sidebar with the business, the pages and the account controls. */}
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-e border-slate-200 bg-[var(--sidebar)] print:hidden md:flex">
         <div className="px-5 pb-4 pt-5">{logo}</div>
@@ -331,5 +331,29 @@ function NavIcon({ href, active }: { href: string; active: boolean }) {
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth={active ? 2.2 : 1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`shrink-0 ${active ? "text-brand" : "text-slate-400 group-hover:text-slate-600"}`}>
       <path d={ICONS[href] ?? ICONS["/orders"]} />
     </svg>
+  );
+}
+
+/**
+ * Shown the whole time an ordr.ae operator is looking at a business as its owner, so nobody
+ * mistakes the session for their own. Leaving ends it and goes back to the merchant's admin page.
+ */
+function SupportBar({ operator, tenant }: { operator: string; tenant: { id: string; name: string } }) {
+  const [leaving, setLeaving] = useState(false);
+  async function leave() {
+    setLeaving(true);
+    await logout().catch(() => undefined);
+    window.location.assign(`/admin/merchants/${encodeURIComponent(tenant.id)}`);
+  }
+  return (
+    <div role="status" dir="ltr" className="fixed bottom-4 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-full bg-[#111827] py-2 pl-4 pr-2 text-sm text-[#ffffff] shadow-xl print:hidden">
+      <span className="h-2 w-2 shrink-0 rounded-full bg-[#fbbf24]" aria-hidden="true" />
+      <span className="truncate">
+        Support session: {operator} is viewing <strong className="font-semibold">{tenant.name}</strong> as its owner. Changes are recorded.
+      </span>
+      <button type="button" onClick={leave} disabled={leaving} className="shrink-0 rounded-full bg-[#ffffff] px-3 py-1 text-xs font-semibold text-[#111827] hover:bg-[#e5e7eb] disabled:opacity-60">
+        {leaving ? "Leaving…" : "Leave"}
+      </button>
+    </div>
   );
 }

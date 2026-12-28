@@ -1,3 +1,4 @@
+import { accountActive } from "../operators/types";
 /**
  * Restaurant suite: types and repository ports shared by the Storefront, POS, KDS and Inventory
  * modules. See docs/MODULES_PLAN.md. Modules never call each other; they read and write through
@@ -355,5 +356,6 @@ export function demoSettings(settings: Record<string, unknown>): DemoSettings {
  * at all, so leaving one out would quietly keep a retired demo on the web.
  */
 export function servesPublicPages(settings: Record<string, unknown>): boolean {
-  return !demoSettings(settings).retired;
+  // A business the platform suspended or archived is off the web for the same reason, and by the same switch.
+  return !demoSettings(settings).retired && accountActive(settings);
 }

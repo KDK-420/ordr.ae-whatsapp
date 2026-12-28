@@ -9,6 +9,7 @@ import { hashPassword } from "../src/auth/password";
 import { loadConfig } from "../src/config";
 import type { TenantRepository } from "../src/ports";
 import { TOKENS } from "../src/tokens";
+import { operatorAuth } from "./helpers/operator";
 
 /**
  * A demo shop is one we built ourselves to show a business owner what theirs could look like. It
@@ -163,13 +164,12 @@ describe("a demo shop", () => {
         SEED_TENANT_SLUG: SLUG,
       });
       const users = new InMemoryUserRepository([
-        { tenantId: TENANT, email: ADMIN.email, name: "Ops", role: "owner", isPlatformAdmin: true, passwordHash: hashPassword(ADMIN.password) },
+        { tenantId: TENANT, email: ADMIN.email, name: "Ops", role: "owner", passwordHash: hashPassword(ADMIN.password) },
       ]);
       const moduleRef = await Test.createTestingModule({ imports: [AppModule.register({ config, overrides: { users } })] }).compile();
       app = moduleRef.createNestApplication({ rawBody: true, logger: false });
       await app.init();
-      const res = await http().post("/merchant/auth/login").send(ADMIN).expect(200);
-      return `Bearer ${res.body.token as string}`;
+      return (await operatorAuth(app)).auth;
     }
 
     it("marks a shop a demo, retires it and brings it back, all in one call each", async () => {

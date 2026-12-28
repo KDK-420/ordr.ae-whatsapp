@@ -11,6 +11,7 @@ import { loadConfig } from "../src/config";
 import { OrderService } from "../src/orders/order.service";
 import { TOKENS } from "../src/tokens";
 import { RealtimeHub, type RealtimeEvent } from "../src/suite/realtime";
+import { operatorAuth } from "./helpers/operator";
 
 const EMAIL = "owner@daybreak.test";
 const PASSWORD = "very-secret-password";
@@ -20,6 +21,8 @@ describe("restaurant suite", () => {
   let tenants: InMemoryTenantRepository;
   let sender: FakeSender;
   let auth: { authorization: string };
+  /** The platform operator. The restaurant's owner (auth) has no way into the admin area. */
+  let op: { authorization: string };
   const config = loadConfig({ META_APP_SECRET: "s", META_VERIFY_TOKEN: "v", STORAGE: "memory", WHATSAPP_SENDER: "log", SEED_PHONE_NUMBER_ID: "200000000000000", SEED_BLUEPRINT_ID: "restaurant", SEED_DEMO: "coffee", SEED_TENANT_NAME: "Daybreak Coffee", SEED_TENANT_SLUG: "daybreak", SEED_ADMIN_EMAIL: EMAIL, SEED_ADMIN_PASSWORD: PASSWORD });
   const server = () => app.getHttpServer();
   const stock = async (id: string): Promise<number> => (await request(server()).get("/merchant/inventory/overview").set(auth).expect(200)).body.items.find((i: { id: string }) => i.id === id).onHand;
@@ -34,6 +37,7 @@ describe("restaurant suite", () => {
     await app.init();
     const token = (await request(server()).post("/merchant/auth/login").send({ email: EMAIL, password: PASSWORD }).expect(200)).body.token as string;
     auth = { authorization: `Bearer ${token}` };
+    op = { authorization: (await operatorAuth(app)).auth };
   });
   afterEach(async () => {
     await app.close();
@@ -51,20 +55,20 @@ describe("restaurant suite", () => {
     const path = "/merchant/admin/tenants/tenant_seed/homepage";
     await request(server()).get(path).expect(401);
     await tenants.updateSettings("tenant_seed", { site: { published: true } });
-    const original = (await request(server()).get(path).set(auth).expect(200)).body;
+    const original = (await request(server()).get(path).set(op).expect(200)).body;
     expect(original.homepage.template).toBe("classic");
     const layout = { ...original.homepage, template: "cafe", sections: ["featured", "about"], featuredIds: ["cof_mocha", "cof_latte"] };
     const input = { layout, headline: "Morning coffee", about: "Our story", heroImageUrl: "" };
-    await request(server()).patch(path).set(auth).send({ ...input, layout: { ...layout, sections: ["about", "about"] } }).expect(400);
-    await request(server()).patch(path).set(auth).send({ ...input, layout: { ...layout, featuredIds: ["foreign"] } }).expect(400);
-    await request(server()).patch(path).set(auth).send(input).expect(200);
+    await request(server()).patch(path).set(op).send({ ...input, layout: { ...layout, sections: ["about", "about"] } }).expect(400);
+    await request(server()).patch(path).set(op).send({ ...input, layout: { ...layout, featuredIds: ["foreign"] } }).expect(400);
+    await request(server()).patch(path).set(op).send(input).expect(200);
     const live = (await request(server()).get("/v1/store/daybreak").expect(200)).body;
     expect(live).toMatchObject({ homepage: layout, headline: input.headline, featured: [{ id: "cof_mocha" }, { id: "cof_latte" }] });
     expect((await tenants.findById("tenant_seed"))?.settings.site).toMatchObject({ published: true, about: input.about });
     const design = { font: "serif", tone: "dark", palette: "plum", emphasis: "For everyone.", subtitle: "", mobileImage: "https://example.org/mobile.jpg", stationImage: "", stationTitle: "", featuredTitle: "" };
     const editorial = { ...layout, template: "editorial", design };
-    await request(server()).patch(path).set(auth).send({ ...input, layout: editorial }).expect(200);
-    await request(server()).patch(path).set(auth).send({ ...input, layout: { ...editorial, design: { ...design, mobileImage: "file:///bad" } } }).expect(400);
+    await request(server()).patch(path).set(op).send({ ...input, layout: editorial }).expect(200);
+    await request(server()).patch(path).set(op).send({ ...input, layout: { ...editorial, design: { ...design, mobileImage: "file:///bad" } } }).expect(400);
     expect((await request(server()).get("/v1/store/daybreak").expect(200)).body.homepage).toEqual(editorial);
   });
 
@@ -269,23 +273,24 @@ describe("restaurant suite", () => {
   });
 
   it("the operator switches modules and theme; owners cannot", async () => {
-    const got = (await request(server()).get("/merchant/admin/tenants/tenant_seed/suite").set(auth).expect(200)).body;
+    const got = (await request(server()).get("/merchant/admin/tenants/tenant_seed/suite").set(op).expect(200)).body;
     expect(got.available).toEqual(["storefront", "pos", "kds", "inventory", "whatsapp"]);
-    const set = (await request(server()).patch("/merchant/admin/tenants/tenant_seed/suite").set(auth).send({ modules: ["kds", "pos"], theme: { swatch: "ocean" } }).expect(200)).body;
+    const set = (await request(server()).patch("/merchant/admin/tenants/tenant_seed/suite").set(op).send({ modules: ["kds", "pos"], theme: { swatch: "ocean" } }).expect(200)).body;
     expect(set).toMatchObject({ modules: ["pos", "kds"], theme: { swatch: "ocean", primary: "#0E5E6F", ink: "#0F2A30" } });
     await request(server()).get("/merchant/inventory/overview").set(auth).expect(403);
-    const custom = (await request(server()).patch("/merchant/admin/tenants/tenant_seed/suite").set(auth).send({ theme: { swatch: "custom", primary: "#112233" } }).expect(200)).body;
+    const custom = (await request(server()).patch("/merchant/admin/tenants/tenant_seed/suite").set(op).send({ theme: { swatch: "custom", primary: "#112233" } }).expect(200)).body;
     expect(custom.theme).toMatchObject({ swatch: "custom", primary: "#112233", accent: "#E9B87A" });
-    await request(server()).patch("/merchant/admin/tenants/tenant_seed/suite").set(auth).send({ modules: ["teleport"] }).expect(400);
+    await request(server()).patch("/merchant/admin/tenants/tenant_seed/suite").set(op).send({ modules: ["teleport"] }).expect(400);
     // The staff apps wear ordr's look unless the shop keeps its own colours there too.
     expect(custom.theme.staffColors).toBe("ordr");
-    const own = (await request(server()).patch("/merchant/admin/tenants/tenant_seed/suite").set(auth).send({ theme: { staffColors: "store" } }).expect(200)).body;
+    const own = (await request(server()).patch("/merchant/admin/tenants/tenant_seed/suite").set(op).send({ theme: { staffColors: "store" } }).expect(200)).body;
     expect(own.theme).toMatchObject({ staffColors: "store", swatch: "custom", primary: "#112233" });
-    await request(server()).patch("/merchant/admin/tenants/tenant_seed/suite").set(auth).send({ theme: { staffColors: "purple" } }).expect(400);
+    await request(server()).patch("/merchant/admin/tenants/tenant_seed/suite").set(op).send({ theme: { staffColors: "purple" } }).expect(400);
 
     const staff = (await request(server()).post("/merchant/users").set(auth).send({ email: "cashier@daybreak.test", name: "Cashier", role: "staff" }).expect(201)).body;
     const staffToken = (await request(server()).post("/merchant/auth/login").send({ email: "cashier@daybreak.test", password: staff.temporaryPassword }).expect(200)).body.token as string;
-    await request(server()).patch("/merchant/admin/tenants/tenant_seed/suite").set({ authorization: `Bearer ${staffToken}` }).send({ modules: [] }).expect(403);
+    await request(server()).patch("/merchant/admin/tenants/tenant_seed/suite").set({ authorization: `Bearer ${staffToken}` }).send({ modules: [] }).expect(401);
+    await request(server()).patch("/merchant/admin/tenants/tenant_seed/suite").set(auth).send({ modules: [] }).expect(401);
     await request(server()).post("/merchant/suite/branches").set({ authorization: `Bearer ${staffToken}` }).send({ name: "Marina" }).expect(403);
     const branch = (await request(server()).post("/merchant/suite/branches").set(auth).send({ name: "Marina", address: "Marina Walk" }).expect(201)).body;
     expect(branch).toMatchObject({ name: "Marina", stations: [{ id: "st_kitchen", name: "Kitchen" }] });
@@ -298,9 +303,9 @@ describe("restaurant suite", () => {
   });
 
   it("the operator creates a restaurant with the modules and look it picked; the owner gets exactly those", async () => {
-    const created = (await request(server()).post("/merchant/admin/tenants").set(auth).send({ name: "Olive House", blueprintId: "restaurant", ownerEmail: "owner@olive.test", ownerName: "Nour", modules: ["kds", "pos"], swatch: "olive_grove" }).expect(201)).body;
+    const created = (await request(server()).post("/merchant/admin/tenants").set(op).send({ name: "Olive House", blueprintId: "restaurant", ownerEmail: "owner@olive.test", ownerName: "Nour", modules: ["kds", "pos"], swatch: "olive_grove" }).expect(201)).body;
     expect(created.tenant).toMatchObject({ slug: "olive-house", settings: { modules: ["pos", "kds"], theme: { swatch: "olive_grove" } } });
-    await request(server()).post("/merchant/admin/tenants").set(auth).send({ name: "Bad Cafe", blueprintId: "restaurant", ownerEmail: "bad@cafe.test", ownerName: "B", modules: ["teleport"] }).expect(400);
+    await request(server()).post("/merchant/admin/tenants").set(op).send({ name: "Bad Cafe", blueprintId: "restaurant", ownerEmail: "bad@cafe.test", ownerName: "B", modules: ["teleport"] }).expect(400);
 
     const token = (await request(server()).post("/merchant/auth/login").send({ email: "owner@olive.test", password: created.owner.temporaryPassword }).expect(200)).body.token as string;
     const owner = { authorization: `Bearer ${token}` };
@@ -313,7 +318,7 @@ describe("restaurant suite", () => {
     await request(server()).get("/merchant/kds/board").set(owner).expect(200);
 
     // A merchant created without a choice keeps WhatsApp only, as before the suite.
-    const plain = (await request(server()).post("/merchant/admin/tenants").set(auth).send({ name: "Plain Diner", blueprintId: "restaurant", ownerEmail: "owner@plain.test", ownerName: "P" }).expect(201)).body;
+    const plain = (await request(server()).post("/merchant/admin/tenants").set(op).send({ name: "Plain Diner", blueprintId: "restaurant", ownerEmail: "owner@plain.test", ownerName: "P" }).expect(201)).body;
     const plainToken = (await request(server()).post("/merchant/auth/login").send({ email: "owner@plain.test", password: plain.owner.temporaryPassword }).expect(200)).body.token as string;
     expect((await request(server()).get("/merchant/me").set({ authorization: `Bearer ${plainToken}` }).expect(200)).body.tenant.suite).toEqual(["whatsapp"]);
   });
@@ -358,9 +363,9 @@ describe("restaurant suite", () => {
   });
 
   it("the operator creates a coffee shop with the full demo: its own menu, stations, stock and recipes, ready to sell", async () => {
-    const created = (await request(server()).post("/merchant/admin/tenants").set(auth).send({ name: "Sunrise Coffee", blueprintId: "restaurant", ownerEmail: "owner@sunrise.test", ownerName: "Sam", demoSet: "coffee", swatch: "chili" }).expect(201)).body;
+    const created = (await request(server()).post("/merchant/admin/tenants").set(op).send({ name: "Sunrise Coffee", blueprintId: "restaurant", ownerEmail: "owner@sunrise.test", ownerName: "Sam", demoSet: "coffee", swatch: "chili" }).expect(201)).body;
     expect(created.tenant.settings).toMatchObject({ modules: ["storefront", "pos", "kds", "inventory", "whatsapp"], theme: { swatch: "chili", tagline: "Specialty coffee" }, vatInclusive: false });
-    await request(server()).post("/merchant/admin/tenants").set(auth).send({ name: "Sunrise Salon", blueprintId: "salon", ownerEmail: "owner@salon.test", ownerName: "S", demoSet: "coffee" }).expect(400);
+    await request(server()).post("/merchant/admin/tenants").set(op).send({ name: "Sunrise Salon", blueprintId: "salon", ownerEmail: "owner@salon.test", ownerName: "S", demoSet: "coffee" }).expect(400);
 
     const token = (await request(server()).post("/merchant/auth/login").send({ email: "owner@sunrise.test", password: created.owner.temporaryPassword }).expect(200)).body.token as string;
     const owner = { authorization: `Bearer ${token}` };
@@ -405,14 +410,14 @@ describe("restaurant suite", () => {
   it("a store stays out of search engines until the operator lists it", async () => {
     // A new or demo shop: the page data says "do not index".
     expect((await request(server()).get("/v1/store/daybreak").expect(200)).body.indexable).toBe(false);
-    expect((await request(server()).get("/merchant/admin/tenants/tenant_seed/suite").set(auth).expect(200)).body.listInSearch).toBe(false);
+    expect((await request(server()).get("/merchant/admin/tenants/tenant_seed/suite").set(op).expect(200)).body.listInSearch).toBe(false);
 
-    const set = (await request(server()).patch("/merchant/admin/tenants/tenant_seed/suite").set(auth).send({ listInSearch: true }).expect(200)).body;
+    const set = (await request(server()).patch("/merchant/admin/tenants/tenant_seed/suite").set(op).send({ listInSearch: true }).expect(200)).body;
     expect(set).toMatchObject({ listInSearch: true, modules: ["storefront", "pos", "kds", "inventory", "whatsapp"] });
     expect((await request(server()).get("/v1/store/daybreak").expect(200)).body.indexable).toBe(true);
 
-    await request(server()).patch("/merchant/admin/tenants/tenant_seed/suite").set(auth).send({ listInSearch: false }).expect(200);
+    await request(server()).patch("/merchant/admin/tenants/tenant_seed/suite").set(op).send({ listInSearch: false }).expect(200);
     expect((await request(server()).get("/v1/store/daybreak").expect(200)).body.indexable).toBe(false);
-    await request(server()).patch("/merchant/admin/tenants/tenant_seed/suite").set(auth).send({ listInSearch: "yes" }).expect(400);
+    await request(server()).patch("/merchant/admin/tenants/tenant_seed/suite").set(op).send({ listInSearch: "yes" }).expect(400);
   });
 });

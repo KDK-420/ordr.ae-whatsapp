@@ -58,7 +58,7 @@ export function Financials() {
       .then((s) => {
         const tz = s.tenant?.timezone || "Asia/Dubai";
         setTimezone(tz);
-        setAllowed(s.user.role === "owner" || s.user.platformAdmin);
+        setAllowed(s.user.role === "owner");
         setRange(rangeOf("month", todayIn(tz)));
       })
       .catch(() => setAllowed(false));

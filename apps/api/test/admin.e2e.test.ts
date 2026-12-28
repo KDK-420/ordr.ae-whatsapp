@@ -10,8 +10,8 @@ import { AppModule, seedTenantFromConfig } from "../src/app.module";
 import { hashPassword } from "../src/auth/password";
 import { loadConfig } from "../src/config";
 import { ConversationService } from "../src/conversation/conversation.service";
+import { operatorAuth } from "./helpers/operator";
 
-const ADMIN = { email: "ops@ordr.test", password: "platform-password-1" };
 const STAFF = { email: "staff@demo.test", password: "staff-password-123" };
 
 describe("platform admin: tenants and the number pool", () => {
@@ -23,7 +23,6 @@ describe("platform admin: tenants and the number pool", () => {
     const seed = seedTenantFromConfig(config);
     sender = new FakeSender();
     const users = new InMemoryUserRepository([
-      { tenantId: seed.tenant.id, email: ADMIN.email, name: "Ops", role: "owner", isPlatformAdmin: true, passwordHash: hashPassword(ADMIN.password) },
       { tenantId: seed.tenant.id, email: STAFF.email, name: "Staff", role: "owner", passwordHash: hashPassword(STAFF.password) },
     ]);
     const moduleRef = await Test.createTestingModule({
@@ -63,10 +62,10 @@ describe("platform admin: tenants and the number pool", () => {
   it("lets a platform admin add numbers, create a salon with an owner and a number, and route its messages", async () => {
     const staff = await login(STAFF.email, STAFF.password);
     expect(staff.user.platformAdmin).toBe(false);
-    expect((await request(server()).get("/merchant/admin/overview").set("authorization", staff.auth)).status).toBe(403);
+    // A shop login, even an owner's, is not an operator: the admin area does not know it.
+    expect((await request(server()).get("/merchant/admin/overview").set("authorization", staff.auth)).status).toBe(401);
 
-    const { auth, user } = await login(ADMIN.email, ADMIN.password);
-    expect(user.platformAdmin).toBe(true);
+    const { auth } = await operatorAuth(app);
     const before = await request(server()).get("/merchant/admin/overview").set("authorization", auth);
     expect(before.status).toBe(200);
     expect(before.body.tenants.map((t: { tenant: { slug: string } }) => t.tenant.slug)).toEqual(["seed"]);
@@ -176,8 +175,8 @@ describe("platform admin: tenants and the number pool", () => {
     expect(again.body.templates).toHaveLength(seeded.body.templates.length);
     expect(again.body.error).toBeUndefined();
     expect((await tpl("nope")).status).toBe(404);
-    expect((await request(server()).get("/merchant/admin/tenants/tenant_seed/templates").set("authorization", staff.auth)).status).toBe(403);
-    expect((await request(server()).post("/merchant/admin/tenants/tenant_seed/templates").set("authorization", staff.auth)).status).toBe(403);
+    expect((await request(server()).get("/merchant/admin/tenants/tenant_seed/templates").set("authorization", staff.auth)).status).toBe(401);
+    expect((await request(server()).post("/merchant/admin/tenants/tenant_seed/templates").set("authorization", staff.auth)).status).toBe(401);
 
     const reset = await request(server()).post(`/merchant/admin/tenants/${created.body.tenant.id}/owners/${created.body.owner.id}/reset-password`).set("authorization", auth);
     expect(reset.body).toMatchObject({ email: "owner@glow.test" });
@@ -188,7 +187,7 @@ describe("platform admin: tenants and the number pool", () => {
     expect(api.body.tenant.slug).toBe("api-2");
   });
   it("creates a grocery with the supermarket's own catalogue and delivery terms, and keeps that catalogue to groceries", async () => {
-    const { auth } = await login(ADMIN.email, ADMIN.password);
+    const { auth } = await operatorAuth(app);
     const wrong = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Not A Grocery", blueprintId: "salon", ownerEmail: "x@salon.test", ownerName: "X", demoSet: "asas" });
     expect(wrong.status).toBe(400);
 
@@ -219,7 +218,7 @@ describe("platform admin: tenants and the number pool", () => {
   });
 
   it("creates an academy with its timetable, coaches and passes under fresh ids", async () => {
-    const { auth } = await login(ADMIN.email, ADMIN.password);
+    const { auth } = await operatorAuth(app);
     const created = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Blade Academy", blueprintId: "academy", ownerEmail: "owner@blade.test", ownerName: "Sami" });
     expect(created.status).toBe(201);
     expect(created.body.tenant).toMatchObject({ slug: "blade-academy", blueprintId: "academy" });
@@ -268,7 +267,7 @@ describe("platform admin: tenants and the number pool", () => {
     expect(await defaults(salonOwner.auth)).not.toContain("ordr_class_update");
   });
   it("creates an events business with its packages, stations, team and head counts, and a busy fortnight when asked", async () => {
-    const { auth } = await login(ADMIN.email, ADMIN.password);
+    const { auth } = await operatorAuth(app);
     const created = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Bean Cart", blueprintId: "events", ownerEmail: "owner@beancart.test", ownerName: "Sami" });
     expect(created.status).toBe(201);
     expect(created.body.tenant).toMatchObject({ slug: "bean-cart", blueprintId: "events" });
@@ -324,7 +323,7 @@ describe("platform admin: tenants and the number pool", () => {
   });
 
   it("creates a sales company with its price list, and with the sample a team and a month of leads at different stages", async () => {
-    const { auth } = await login(ADMIN.email, ADMIN.password);
+    const { auth } = await operatorAuth(app);
     const plain = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Plain Materials", blueprintId: "sales", ownerEmail: "owner@plain.test", ownerName: "Owner" });
     expect(plain.status).toBe(201);
     const plainOwner = await login("owner@plain.test", plain.body.owner.temporaryPassword);

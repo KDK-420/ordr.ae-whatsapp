@@ -35,7 +35,9 @@ export interface TenantRepository {
   /** Tenant with one specific channel, if that channel is still active: notifications follow the channel the customer wrote on. */
   findContextByChannelId(channelId: string): Promise<TenantContext | null>;
   /** Every tenant with its active channel, if any; newest first. Platform admin only. */
-  list(): Promise<Array<{ tenant: Tenant; channel: Channel | null }>>;
+  list(): Promise<Array<{ tenant: Tenant; channel: Channel | null; createdAt?: Date }>>;
+  /** Changes the business's name, language or time zone. Its address (slug) and type never change here. */
+  updateProfile(tenantId: string, patch: { name?: string; defaultLanguage?: string; timezone?: string }): Promise<Tenant | null>;
   create(input: CreateTenantInput): Promise<Tenant>;
   /** Points a WhatsApp number at a tenant: creates the channel, or moves an existing one for that number. */
   attachChannel(tenantId: string, input: ChannelInput): Promise<Channel>;
@@ -76,8 +78,9 @@ export interface UserRecord {
   role: UserRole;
   passwordHash: string;
   isActive: boolean;
-  /** Platform operator: tenants and the number pool at /admin. */
+  /** No longer grants anything: the platform's operators have their own accounts. Kept because the column exists. */
   isPlatformAdmin: boolean;
+  lastLoginAt?: Date | null;
 }
 
 export interface CreateUserInput {

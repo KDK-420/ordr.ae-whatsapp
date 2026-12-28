@@ -13,13 +13,13 @@ export function session(): Promise<Me> {
   return cached;
 }
 
-/** True for the business's owners and for platform admins: the people who may see takings, refunds and expenses. */
+/** True for the business's owners: the people who may see takings, refunds and expenses. */
 export function useIsOwner(): boolean {
   const [owner, setOwner] = useState(false);
   useEffect(() => {
     let live = true;
     session()
-      .then((s) => live && setOwner(s.user.role === "owner" || s.user.platformAdmin))
+      .then((s) => live && setOwner(s.user.role === "owner"))
       .catch(() => undefined);
     return () => {
       live = false;

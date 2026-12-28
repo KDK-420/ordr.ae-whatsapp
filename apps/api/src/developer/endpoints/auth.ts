@@ -9,7 +9,7 @@ const User = obj({
   email: str(),
   name: nullable(str()),
   role: oneOf(["owner", "staff", "crew", "agent"], "owner: everything; staff: day-to-day work; crew: event staff, roster only; agent: a sales agent, sales desk only."),
-  platformAdmin: bool("True only for ordr.ae operators."),
+  platformAdmin: bool("Always false. Kept for apps that read it."),
 });
 
 const Session = obj({ token: str("Send as `Authorization: Bearer <token>`."), expiresAt: dateTime("When the token stops working."), user: ref("User") });

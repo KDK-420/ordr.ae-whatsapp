@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { type AdminOverview, ApiError, getAdminOverview } from "@/lib/api";
+import { type AdminOverview, getAdminOverview } from "@/lib/api";
 import { MODULE_LABELS, type SuiteModule } from "@/lib/suite";
+import { useOperator } from "./admin-area/shell";
 import { TenantSuiteDrawer } from "./admin-suite";
 import { HomepageEditor } from "./homepage-editor";
 
@@ -19,8 +20,8 @@ const STORE_TYPES = new Set(["restaurant", "events", "grocery"]);
  */
 export function AdminStores() {
   const [data, setData] = useState<AdminOverview | null>(null);
-  const [forbidden, setForbidden] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const write = useOperator().can("merchants.write");
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [open, setOpen] = useState<{ id: string; name: string; slug: string; blueprintId?: string } | null>(null);
@@ -30,22 +31,12 @@ export function AdminStores() {
       setData(await getAdminOverview());
       setError(null);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 403) setForbidden(true);
-      else setError(err instanceof Error ? err.message : "Could not load");
+      setError(err instanceof Error ? err.message : "Could not load");
     }
   }, []);
   useEffect(() => {
     void refresh();
   }, [refresh]);
-
-  if (forbidden) {
-    return (
-      <div className="max-w-2xl">
-        <h1 className="text-xl font-semibold">Store setup</h1>
-        <p className="mt-2 text-sm text-slate-600">This page is for platform operators only.</p>
-      </div>
-    );
-  }
 
   const stores = (data?.tenants ?? []).filter((t) => STORE_TYPES.has(t.tenant.blueprintId));
   const visible = stores.filter(({ tenant }) => `${tenant.name} ${tenant.slug}`.toLowerCase().includes(search.trim().toLowerCase()));
@@ -83,7 +74,7 @@ export function AdminStores() {
               {live && <a href={`https://${host}`} target="_blank" rel="noreferrer" className="mt-2 truncate font-mono text-xs text-slate-500 underline hover:text-slate-800">
                 {host}
               </a>}
-              <div className="mt-auto flex flex-wrap gap-2 pt-5">
+              <div className={`mt-auto flex-wrap gap-2 pt-5 ${write ? "flex" : "hidden"}`}>
                 {live && <button onClick={() => setEditing(t.tenant.id)} className="rounded-md bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark">Edit homepage</button>}
                 <button type="button" onClick={() => setOpen(t.tenant)} className="rounded-md border border-slate-300 px-4 py-2.5 text-sm font-medium hover:bg-slate-100">
                   {modules ? "Set up" : t.tenant.blueprintId === "events" ? "Add a shop" : "Set up"}

@@ -150,7 +150,7 @@ export interface MerchantSales {
   to: string;
   tenants: Array<{ tenantId: string; name: string; slug: string; blueprintId: string; currency: string; totals: ReportTotals }>;
 }
-export const getMerchantSales = (from: string, to: string) => call<MerchantSales>(`/merchant/reports/merchants?from=${from}&to=${to}`);
+export const getMerchantSales = (from: string, to: string) => call<MerchantSales>(`/merchant/admin/reports/merchants?from=${from}&to=${to}`);
 
 /** "150", "150.5" or "1,250.00" as minor units; null when it is not an amount. */
 export function toMinor(text: string): number | null {

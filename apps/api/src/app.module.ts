@@ -95,7 +95,7 @@ import { MoneyService } from "./money/money.service";
 import { DailySummaryService } from "./reports/daily-summary.service";
 import { HomeController } from "./home/home.controller";
 import { HomeService } from "./home/home.service";
-import { ReportsController } from "./reports/reports.controller";
+import { ReportsAdminController, ReportsController } from "./reports/reports.controller";
 import { ReportsService } from "./reports/reports.service";
 import { MerchantOrdersController } from "./merchant/orders.controller";
 import { MerchantTemplatesController } from "./merchant/templates.controller";
@@ -126,6 +126,15 @@ import type { SalesRepository } from "./sales/types";
 import { InMemoryLoyaltyRepository } from "./adapters/memory-loyalty";
 import { PrismaLoyaltyRepository } from "./adapters/prisma-loyalty";
 import { InMemoryPromoRepository } from "./adapters/memory-promo";
+import { InMemoryAuditRepository, InMemoryOperatorRepository, InMemoryTenantNoteRepository } from "./adapters/memory-operators";
+import { PrismaAuditRepository, PrismaOperatorRepository, PrismaTenantNoteRepository } from "./adapters/prisma-operators";
+import { AuditService } from "./operators/audit.service";
+import { MerchantController } from "./operators/merchant.controller";
+import { MerchantService } from "./operators/merchant.service";
+import { OperatorAuthController, OperatorController } from "./operators/operator.controller";
+import { AuditInterceptor, OperatorGuard } from "./operators/operator.guard";
+import { OperatorService } from "./operators/operator.service";
+import type { AuditRepository, OperatorRepository, TenantNoteRepository } from "./operators/types";
 import { PrismaPromoRepository } from "./adapters/prisma-promo";
 import { PromoAdminController, PromoController } from "./promo/promo.controller";
 import { PromoService } from "./promo/promo.service";
@@ -226,6 +235,9 @@ export interface AppOptions {
     sales: SalesRepository;
     loyalty: LoyaltyRepository;
     promo: PromoRepository;
+    operators: OperatorRepository;
+    audit: AuditRepository;
+    tenantNotes: TenantNoteRepository;
     enquiryMailer: EnquiryMailer;
     backOffice: BackOfficeAgent;
   }>;
@@ -235,7 +247,7 @@ export interface AppOptions {
 function seedUsersFromConfig(config: AppConfig, tenantId: string): InMemoryUserRepository {
   if (!config.SEED_ADMIN_EMAIL || !config.SEED_ADMIN_PASSWORD) return new InMemoryUserRepository();
   return new InMemoryUserRepository([
-    { tenantId, email: config.SEED_ADMIN_EMAIL, name: config.SEED_ADMIN_NAME, role: "owner", isPlatformAdmin: true, passwordHash: hashPassword(config.SEED_ADMIN_PASSWORD) },
+    { tenantId, email: config.SEED_ADMIN_EMAIL, name: config.SEED_ADMIN_NAME, role: "owner", passwordHash: hashPassword(config.SEED_ADMIN_PASSWORD) },
   ]);
 }
 
@@ -355,6 +367,11 @@ export class AppModule {
       InboxService,
       AdminService,
       NumberSetupService,
+      OperatorService,
+      AuditService,
+      OperatorGuard,
+      AuditInterceptor,
+      MerchantService,
       SimulatorService,
       AssistantService,
       {
@@ -438,6 +455,9 @@ export class AppModule {
         { provide: TOKENS.SalesRepository, useValue: overrides.sales ?? new InMemorySalesRepository(demo.sales?.seed) },
         { provide: TOKENS.LoyaltyRepository, useValue: overrides.loyalty ?? new InMemoryLoyaltyRepository() },
         { provide: TOKENS.PromoRepository, useValue: overrides.promo ?? new InMemoryPromoRepository() },
+        { provide: TOKENS.OperatorRepository, useValue: overrides.operators ?? new InMemoryOperatorRepository() },
+        { provide: TOKENS.AuditRepository, useValue: overrides.audit ?? new InMemoryAuditRepository() },
+        { provide: TOKENS.TenantNoteRepository, useValue: overrides.tenantNotes ?? new InMemoryTenantNoteRepository() },
         { provide: TOKENS.PropertyRepository, useValue: overrides.properties ?? new InMemoryPropertyRepository(demo.properties) },
         { provide: TOKENS.StayRepository, useValue: new InMemoryStayRepository(memoryOrders, holds) },
         { provide: TOKENS.MediaRepository, useValue: overrides.media ?? new InMemoryMediaRepository() },
@@ -530,6 +550,15 @@ export class AppModule {
         overrides.promo
           ? { provide: TOKENS.PromoRepository, useValue: overrides.promo }
           : { provide: TOKENS.PromoRepository, useFactory: (p: PrismaService) => new PrismaPromoRepository(p), inject: [PrismaService] },
+        overrides.operators
+          ? { provide: TOKENS.OperatorRepository, useValue: overrides.operators }
+          : { provide: TOKENS.OperatorRepository, useFactory: (p: PrismaService) => new PrismaOperatorRepository(p), inject: [PrismaService] },
+        overrides.audit
+          ? { provide: TOKENS.AuditRepository, useValue: overrides.audit }
+          : { provide: TOKENS.AuditRepository, useFactory: (p: PrismaService) => new PrismaAuditRepository(p), inject: [PrismaService] },
+        overrides.tenantNotes
+          ? { provide: TOKENS.TenantNoteRepository, useValue: overrides.tenantNotes }
+          : { provide: TOKENS.TenantNoteRepository, useFactory: (p: PrismaService) => new PrismaTenantNoteRepository(p), inject: [PrismaService] },
         overrides.handoffRequests
           ? { provide: TOKENS.HandoffRequestRepository, useValue: overrides.handoffRequests }
           : { provide: TOKENS.HandoffRequestRepository, useFactory: (p: PrismaService) => new PrismaHandoffRequestRepository(p), inject: [PrismaService] },
@@ -575,6 +604,10 @@ export class AppModule {
               MerchantOrdersController,
               MoneyController,
               ReportsController,
+              ReportsAdminController,
+              OperatorAuthController,
+              OperatorController,
+              MerchantController,
               HomeController,
               MerchantTemplatesController,
               MerchantConversationsController,

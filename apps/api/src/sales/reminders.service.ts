@@ -7,6 +7,7 @@ import { QuotationService } from "./quotation.service";
 import { workingHoursBetween } from "./quote";
 import { type SalesScope, SalesService } from "./sales.service";
 import type { SalesEnquiry, SalesMember, SalesQuotation, SalesRepository } from "./types";
+import { accountActive } from "../operators/types";
 
 const oneLine = (s: string, max: number): string => s.replace(/\s+/g, " ").trim().slice(0, max);
 const first = (name: string): string => name.trim().split(/\s+/)[0] ?? name;
@@ -43,6 +44,7 @@ export class SalesRemindersService {
     if (!opts.force && now.getTime() - this.lastRun < 5 * 60_000) return out;
     this.lastRun = now.getTime();
     for (const { tenant } of await this.tenants.list()) {
+      if (!accountActive(tenant.settings)) continue;
       const scope = this.sales.scopeOf(tenant);
       if (!scope) continue;
       try {

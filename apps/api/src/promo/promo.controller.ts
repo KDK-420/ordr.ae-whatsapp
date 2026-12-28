@@ -2,6 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, Forbi
 import { z } from "zod";
 import { AuthGuard, CurrentUser } from "../auth/auth.guard";
 import type { AuthUser } from "../auth/auth.service";
+import { Audit, OperatorArea, Requires } from "../operators/operator.guard";
 import type { TenantRepository } from "../ports";
 import { TemplateService } from "../templates/template.service";
 import { TOKENS } from "../tokens";
@@ -111,7 +112,7 @@ export class PromoController {
 
 /** The platform sets each shop's allowance: how many flyers a month it may send. Zero switches the add-on off. */
 @Controller("merchant/admin/tenants/:tenantId/promo")
-@UseGuards(AuthGuard)
+@OperatorArea()
 export class PromoAdminController {
   constructor(
     @Inject(TOKENS.TenantRepository) private readonly tenants: TenantRepository,
@@ -120,16 +121,17 @@ export class PromoAdminController {
   ) {}
 
   @Get()
-  async get(@CurrentUser() user: AuthUser, @Param("tenantId") tenantId: string) {
-    if (!user.platformAdmin) throw new ForbiddenException("platform admin only");
+  @Requires("merchants.read")
+  async get(@Param("tenantId") tenantId: string) {
     const o = await this.promo.overview(tenantId).catch(rethrow);
     return { monthlyLimit: o.monthlyLimit, usedThisMonth: o.usedThisMonth, subscribers: o.subscribers, template: o.template, slabs: PROMO_SLABS };
   }
 
   @Post()
   @HttpCode(200)
-  async set(@CurrentUser() user: AuthUser, @Param("tenantId") tenantId: string, @Body() body: unknown) {
-    if (!user.platformAdmin) throw new ForbiddenException("platform admin only");
+  @Requires("merchants.write")
+  @Audit("merchant.offers_pack", (_p, b) => `Offers flyer pack set to ${String(b.monthlyLimit)} a month`)
+  async set(@Param("tenantId") tenantId: string, @Body() body: unknown) {
     const { monthlyLimit } = parse(Slab, body);
     const saved = await this.tenants.updateSettings(tenantId, { promo: { monthlyLimit } });
     if (!saved) throw new NotFoundException("shop not found");

@@ -84,6 +84,7 @@ Deployed. Webhook settings for the Meta app dashboard (WhatsApp > Configuration)
   Verify token:  META_VERIFY_TOKEN in $DIR/.env (not printed; this output may land in CI logs)
 
 Dashboard:  https://$DOMAIN/login  (sign in with SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD from $DIR/.env)
+Admin:      https://$DOMAIN/admin/login  (same email and password the first time; then an authenticator app. See docs/ADMIN.md)
 Health:     https://$DOMAIN/health
 Logs:       cd $DIR && docker compose logs -f api dashboard
 DONE

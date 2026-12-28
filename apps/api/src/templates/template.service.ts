@@ -5,6 +5,7 @@ import type { BlueprintRegistry, MessageTemplateRecord, NumberSetupApi, RemoteTe
 import { sampleFlyer } from "../promo/sample-flyer";
 import { promoSettings, WEEKLY_OFFERS_PURPOSE } from "../promo/types";
 import { TOKENS } from "../tokens";
+import { accountActive } from "../operators/types";
 
 export const ORDER_STATUS_PURPOSE = "order_status";
 export const BOOKING_REMINDER_PURPOSE = "booking_reminder";
@@ -327,6 +328,7 @@ export class TemplateService {
   async tick(now = new Date()): Promise<number> {
     let looked = 0;
     for (const { tenant } of await this.tenants.list()) {
+      if (!accountActive(tenant.settings)) continue;
       // Asked per tenant: the list gives a tenant's oldest channel, which is often the website chat and not its WhatsApp number.
       if (!(await this.tenants.findContextById(tenant.id))) continue;
       const every = await this.dueEvery(tenant.id);

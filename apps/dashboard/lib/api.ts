@@ -56,7 +56,7 @@ export interface OrderList {
 }
 
 export interface Me {
-  user: { id: string; email: string; name: string; role: string; tenantId: string; platformAdmin: boolean };
+  user: { id: string; email: string; name: string; role: string; tenantId: string; platformAdmin: boolean; /** An ordr.ae operator is looking at this business as its owner. */ support?: { operatorId: string; operatorName: string } };
   tenant: { id: string; name: string; slug: string; blueprintId: string; defaultLanguage: string; timezone: string; modules: string[]; suite?: string[]; /** The shop has the offers flyer add-on. */ promo?: boolean; branding?: BrandingView } | null;
 }
 
@@ -96,8 +96,14 @@ export async function call<T>(path: string, init: RequestInit = {}): Promise<T> 
     headers: { "content-type": "application/json", ...(init.headers ?? {}) },
     cache: "no-store",
   });
-  if (res.status === 401 && typeof window !== "undefined" && !path.startsWith("/merchant/auth/")) {
-    window.location.assign("/login");
+  if (res.status === 401 && typeof window !== "undefined" && !path.startsWith("/merchant/auth/") && !path.startsWith("/merchant/admin/auth/")) {
+    // The admin area has its own sign-in; everything else belongs to a business's dashboard.
+    if (path.startsWith("/merchant/admin/")) {
+      // The cookie may outlive the session it names (a password reset, a sign-out elsewhere). It is
+      // removed first, or the sign-in page would send the browser straight back here.
+      await fetch("/merchant/admin/auth/sign-out", { method: "POST", credentials: "same-origin" }).catch(() => undefined);
+      window.location.assign("/admin/login");
+    } else window.location.assign("/login");
   }
   if (!res.ok) {
     let message = res.statusText;

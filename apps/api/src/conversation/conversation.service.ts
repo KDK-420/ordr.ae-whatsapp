@@ -17,6 +17,7 @@ import { InboundMediaService } from "./inbound-media.service";
 import { textOf } from "./inbound-text";
 import { previewOf } from "./preview";
 import { type ChatStartedPayload, startsChat, staffAlerts } from "./staff-alerts";
+import { accountActive } from "../operators/types";
 
 /** A flow result plus why the agent handed over, when it said. */
 type TurnResult = RunResult & { handoffReason?: string };
@@ -114,6 +115,11 @@ export class ConversationService {
     const ctx = await this.tenants.findByPhoneNumberId(event.phoneNumberId);
     if (!ctx) {
       this.logger.warn(`no tenant for phone_number_id ${event.phoneNumberId}; ignoring message ${event.messageId}`);
+      return;
+    }
+    // A suspended or archived business is not served: nothing is stored and nobody is answered.
+    if (!accountActive(ctx.tenant.settings)) {
+      this.logger.warn(`tenant ${ctx.tenant.id} is not active; ignoring message ${event.messageId}`);
       return;
     }
     if (!(await this.dedupe.claim(`wamid:${event.messageId}`, this.config.DEDUPE_TTL_SECONDS))) {

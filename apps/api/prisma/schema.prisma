@@ -1397,3 +1397,61 @@ model PromoSubscriber {
   @@id([tenantId, waId])
   @@index([tenantId, status, subscribedAt])
 }
+
+/// A person who runs the platform. Belongs to no tenant; signs in at /admin with a password and
+/// a code from an authenticator app.
+model Operator {
+  id                 String    @id @default(cuid())
+  email              String    @unique
+  name               String
+  passwordHash       String
+  /// owner, support, finance or readonly
+  role               String    @default("readonly")
+  isActive           Boolean   @default(true)
+  /// The authenticator secret, sealed with the server's own secret (never stored in the clear)
+  totpSecret         String?
+  totpEnabledAt      DateTime?
+  /// Last 30-second step a code was accepted for, so a code is never accepted twice
+  totpLastStep       Int?
+  /// SHA-256 of each unused recovery code
+  recoveryCodes      Json      @default("[]")
+  /// Raised to end every session of this operator at once
+  sessionVersion     Int       @default(1)
+  failedAttempts     Int       @default(0)
+  lockedUntil        DateTime?
+  mustChangePassword Boolean   @default(false)
+  lastLoginAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+}
+
+/// Everything operators do, one row per action. Rows are only ever added.
+model AdminAudit {
+  id            String   @id @default(cuid())
+  at            DateTime @default(now())
+  operatorId    String?
+  operatorEmail String
+  action        String
+  tenantId      String?
+  targetId      String?
+  summary       String
+  detail        Json     @default("{}")
+  ok            Boolean  @default(true)
+  ip            String?
+
+  @@index([at])
+  @@index([tenantId, at])
+  @@index([operatorId, at])
+}
+
+/// A note an operator leaves on a merchant for the rest of the team.
+model TenantNote {
+  id           String   @id @default(cuid())
+  tenantId     String
+  operatorId   String
+  operatorName String
+  body         String
+  createdAt    DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+}

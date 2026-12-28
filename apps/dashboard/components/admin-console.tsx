@@ -12,31 +12,21 @@ import {
   getAdminOverview,
   type PooledNumber,
   releasePooledNumber,
-  resetTenantOwnerPassword,
 } from "@/lib/api";
 import { NumberSetupPanel } from "./admin/number-setup";
-import { TemplatesPanel } from "./admin/templates";
-import { AdminSales } from "./admin-sales";
 import type { SuiteModule } from "@/lib/suite";
-import { companySignInUrl } from "@/lib/hosts";
+import { useOperator } from "./admin-area/shell";
 import { ALL_MODULES, ModulePicker, SwatchPicker } from "./admin-suite";
 
 const inputCls = "w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand";
 
-/** The merchant's WhatsApp templates in a few words: how many Meta approved, is reviewing, refused. */
-function templateSummary(c: { approved: number; waiting: number; refused: number } | undefined, hasNumber: boolean): string {
-  const parts = [c?.approved ? `${c.approved} approved` : "", c?.waiting ? `${c.waiting} waiting` : "", c?.refused ? `${c.refused} refused` : ""].filter(Boolean);
-  return parts.length ? parts.join(" · ") : hasNumber ? "not sent yet" : "no number";
-}
-
-export function AdminConsole() {
+/** The platform's WhatsApp numbers: add one, set it up with Meta, give it to a merchant or take it back. */
+export function AdminNumbers() {
+  const { can } = useOperator();
+  const write = can("numbers.write");
   const [data, setData] = useState<AdminOverview | null>(null);
-  const [forbidden, setForbidden] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [settingUp, setSettingUp] = useState<PooledNumber | null>(null);
-  const [templatesOf, setTemplatesOf] = useState<{ id: string; name: string } | null>(null);
-  const [reveal, setReveal] = useState<{ title: string; email: string; password: string; signIn?: string } | null>(null);
-  const [creating, setCreating] = useState(false);
   const [addingNumber, setAddingNumber] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -44,8 +34,7 @@ export function AdminConsole() {
       setData(await getAdminOverview());
       setError(null);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 403) setForbidden(true);
-      else setError(err instanceof Error ? err.message : "Could not load");
+      setError(err instanceof Error ? err.message : "Could not load");
     }
   }, []);
 
@@ -53,142 +42,31 @@ export function AdminConsole() {
     void refresh();
   }, [refresh]);
 
-  if (forbidden) {
-    return (
-      <div className="max-w-2xl">
-        <h1 className="text-xl font-semibold">Admin</h1>
-        <p className="mt-2 text-sm text-slate-600">This page is for platform operators only.</p>
-      </div>
-    );
-  }
-
   const tenantName = (id: string | null) => data?.tenants.find((t) => t.tenant.id === id)?.tenant.name ?? "";
 
   return (
-    <div className="max-w-6xl space-y-8">
+    <div className="max-w-6xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Admin</h1>
-          <p className="mt-1 text-sm text-slate-600">Merchants, their WhatsApp numbers and what they sell.</p>
+          <h1 className="text-xl font-semibold">WhatsApp numbers</h1>
+          <p className="mt-1 text-sm text-slate-600">{data ? `${data.numbers.filter((n) => !n.tenantId).length} free of ${data.numbers.length}. A number serves one merchant at a time.` : "Loading…"}</p>
         </div>
-        <div className="flex gap-2">
-          <Link href="/admin/stores" className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50">
-            Store setup
-          </Link>
-          <button type="button" onClick={() => setCreating(true)} className="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark">
-            New merchant
+        {write ? (
+          <button type="button" onClick={() => setAddingNumber((v) => !v)} aria-expanded={addingNumber} className="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark">
+            {addingNumber ? "Close" : "Add number"}
           </button>
-        </div>
+        ) : null}
       </div>
       {error ? (
-        <div role="alert" className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-xl items-start justify-between gap-3 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 shadow-lg">
+        <div role="alert" className="flex items-start justify-between gap-3 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="shrink-0 font-medium underline underline-offset-2">
-            Close
-          </button>
-        </div>
-      ) : null}
-
-      {reveal ? (
-        <div className="rounded-md border border-amber-300 bg-amber-50 p-4 text-sm">
-          <p className="font-medium">{reveal.title}</p>
-          <p className="mt-1">
-            Login <span className="font-mono">{reveal.email}</span> · temporary password <span className="font-mono text-base">{reveal.password}</span>
-          </p>
-          {reveal.signIn ? (
-            <p className="mt-1">
-              Their own sign-in page:{" "}
-              <a href={reveal.signIn} target="_blank" rel="noreferrer" className="font-mono underline underline-offset-2">
-                {reveal.signIn.replace(/^https?:\/\//, "")}
-              </a>
-            </p>
-          ) : null}
-          <p className="mt-1 text-xs text-amber-800">Shown once. Send it privately; they can change it under Settings › Your password.</p>
-          <button type="button" onClick={() => setReveal(null)} className="mt-2 text-xs underline">
             Dismiss
           </button>
         </div>
       ) : null}
 
       <section>
-        <h2 className="mb-2 font-semibold">
-          Merchants {data ? <span className="font-normal text-slate-400">({data.tenants.length})</span> : null}
-        </h2>
-        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-start text-xs uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="px-4 py-2 text-start">Name</th>
-                <th className="px-4 py-2 text-start">Vertical</th>
-                <th className="px-4 py-2 text-start">WhatsApp number</th>
-                <th className="px-4 py-2 text-start">Owners</th>
-                <th className="px-4 py-2 text-start">Templates</th>
-                <th className="px-4 py-2 text-start"></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {data?.tenants.map((t) => (
-                <tr key={t.tenant.id}>
-                  <td className="px-4 py-3 font-medium">
-                    {t.tenant.name}
-                    <div className="text-xs font-normal text-slate-400">{t.tenant.slug}</div>
-                  </td>
-                  <td className="px-4 py-3 capitalize">
-                    {t.tenant.blueprintId}
-                  </td>
-                  <td className="px-4 py-3">{t.channel ? t.channel.displayPhone : <span className="text-slate-400">none</span>}</td>
-                  <td className="px-4 py-3 text-xs">
-                    {t.owners.length === 0 ? <span className="text-slate-400">no owner</span> : null}
-                    {t.owners.map((o) => (
-                      <div key={o.id} className="flex items-center gap-2">
-                        <span>{o.email}</span>
-                        <button
-                          type="button"
-                          className="text-slate-500 underline hover:text-slate-800"
-                          onClick={async () => {
-                            if (!window.confirm(`Reset the password for ${o.email}?`)) return;
-                            try {
-                              const r = await resetTenantOwnerPassword(t.tenant.id, o.id);
-                              setReveal({ title: `New password for ${t.tenant.name}`, email: r.email, password: r.temporaryPassword });
-                            } catch (err) {
-                              setError(err instanceof Error ? err.message : "Reset failed");
-                            }
-                          }}
-                        >
-                          reset password
-                        </button>
-                      </div>
-                    ))}
-                  </td>
-                  <td className="px-4 py-3 text-xs">
-                    <button type="button" onClick={() => setTemplatesOf(t.tenant)} className="text-start text-slate-600 underline hover:text-slate-900">
-                      {templateSummary(t.templates, !!t.channel)}
-                    </button>
-                  </td>
-                  <td className="px-4 py-3 text-end text-xs text-slate-400">{t.tenant.timezone}</td>
-                </tr>
-              ))}
-              {data && data.tenants.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-6 text-center text-slate-400">
-                    No merchants yet
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section>
-        <div className="mb-2 flex items-center justify-between gap-3">
-          <h2 className="font-semibold">
-            WhatsApp numbers {data ? <span className="font-normal text-slate-400">({data.numbers.filter((n) => !n.tenantId).length} free of {data.numbers.length})</span> : null}
-          </h2>
-          <button type="button" onClick={() => setAddingNumber((v) => !v)} aria-expanded={addingNumber} className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-50">
-            {addingNumber ? "Close" : "Add number"}
-          </button>
-        </div>
         {addingNumber ? (
           <div className="mb-4">
             <p className="mb-2 text-xs text-slate-500">The values are on the number's API setup page in Meta's WhatsApp Manager; the token is a system user token with messaging and management permissions.</p>
@@ -200,7 +78,7 @@ export function AdminConsole() {
             />
           </div>
         ) : null}
-        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-start text-xs uppercase tracking-wide text-slate-500">
               <tr>
@@ -214,23 +92,35 @@ export function AdminConsole() {
             <tbody className="divide-y divide-slate-100">
               {data?.numbers.map((n) => (
                 <tr key={n.id}>
-                  <td className="px-4 py-3 font-medium">{n.displayPhone}</td>
+                  <td className="whitespace-nowrap px-4 py-3 font-medium">{n.displayPhone}</td>
                   <td className="px-4 py-3 text-slate-500">{n.label ?? ""}</td>
                   <td className="px-4 py-3 font-mono text-xs text-slate-500">{n.phoneNumberId}</td>
-                  <td className="px-4 py-3">{n.tenantId ? tenantName(n.tenantId) || n.tenantId : <span className="text-slate-400">free</span>}</td>
+                  <td className="px-4 py-3">
+                    {n.tenantId ? (
+                      <Link href={`/admin/merchants/${encodeURIComponent(n.tenantId)}`} className="underline decoration-slate-300 underline-offset-2 hover:decoration-slate-600">
+                        {tenantName(n.tenantId) || n.tenantId}
+                      </Link>
+                    ) : (
+                      <span className="text-slate-400">free</span>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-end">
-                    <button type="button" onClick={() => setSettingUp(n)} className="mb-2 rounded-md border border-slate-300 px-2 py-1 text-xs hover:border-slate-400">
-                      WhatsApp setup
-                    </button>
-                    <AssignControls
-                      numberId={n.id}
-                      assigned={n.tenantId}
-                      tenants={data.tenants.map((t) => ({ id: t.tenant.id, name: t.tenant.name }))}
-                      onChange={async () => {
-                        await refresh();
-                      }}
-                      onError={setError}
-                    />
+                    {write ? (
+                      <>
+                        <button type="button" onClick={() => setSettingUp(n)} className="mb-2 rounded-md border border-slate-300 px-2 py-1 text-xs hover:border-slate-400">
+                          WhatsApp setup
+                        </button>
+                        <AssignControls
+                          numberId={n.id}
+                          assigned={n.tenantId}
+                          tenants={data.tenants.map((t) => ({ id: t.tenant.id, name: t.tenant.name }))}
+                          onChange={async () => {
+                            await refresh();
+                          }}
+                          onError={setError}
+                        />
+                      </>
+                    ) : null}
                   </td>
                 </tr>
               ))}
@@ -246,21 +136,7 @@ export function AdminConsole() {
         </div>
       </section>
 
-      <AdminSales />
-
       {settingUp ? <NumberSetupPanel number={settingUp} onClose={() => setSettingUp(null)} /> : null}
-      {templatesOf ? <TemplatesPanel tenant={templatesOf} onClose={() => setTemplatesOf(null)} onChanged={refresh} /> : null}
-      {creating && data ? (
-        <NewTenantDrawer
-          overview={data}
-          onClose={() => setCreating(false)}
-          onCreated={async (r: CreateTenantResult) => {
-            setCreating(false);
-            setReveal({ title: `${r.tenant.name} is ready${r.channel ? ` on ${r.channel.displayPhone}` : ""}`, email: r.owner.email, password: r.owner.temporaryPassword, signIn: companySignInUrl(r.tenant.slug, window.location) });
-            await refresh();
-          }}
-        />
-      ) : null}
     </div>
   );
 }
@@ -352,7 +228,7 @@ function AssignControls({ numberId, assigned, tenants, onChange, onError }: { nu
   );
 }
 
-function NewTenantDrawer({ overview, onClose, onCreated }: { overview: AdminOverview; onClose: () => void; onCreated: (r: CreateTenantResult) => Promise<void> }) {
+export function NewTenantDrawer({ overview, onClose, onCreated }: { overview: AdminOverview; onClose: () => void; onCreated: (r: CreateTenantResult) => Promise<void> }) {
   const free = overview.numbers.filter((n) => !n.tenantId);
   const [form, setForm] = useState({ name: "", blueprintId: overview.verticals[0]?.id ?? "restaurant", ownerEmail: "", ownerName: "", defaultLanguage: "en" as "en" | "ar", numberId: free[0]?.id ?? "", seedDemo: true });
   // Restaurants are a suite: the operator picks which of the five modules this one gets, and its look.
@@ -444,7 +320,7 @@ function NewTenantDrawer({ overview, onClose, onCreated }: { overview: AdminOver
                 </option>
               ))}
             </select>
-            {free.length === 0 ? <span className="mt-1 block text-xs text-slate-500">No free numbers in the pool; add one below the merchants list first.</span> : null}
+            {free.length === 0 ? <span className="mt-1 block text-xs text-slate-500">No free numbers in the pool; add one on the WhatsApp numbers page first.</span> : null}
           </label>
           {events ? (
             <label className="flex items-start gap-2 text-sm">

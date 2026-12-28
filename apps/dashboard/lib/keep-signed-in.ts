@@ -27,8 +27,10 @@ const AT_MOST_EVERY_MS = 30 * 60 * 1000;
  */
 let lastRenewal = 0;
 
-export function useKeepSignedIn(): void {
+export function useKeepSignedIn(enabled = true): void {
   useEffect(() => {
+    // Off for a support session: it ends when it ends, and the API refuses to extend it.
+    if (!enabled) return;
     let stopped = false;
 
     const renew = () => {
@@ -52,5 +54,5 @@ export function useKeepSignedIn(): void {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, []);
+  }, [enabled]);
 }
