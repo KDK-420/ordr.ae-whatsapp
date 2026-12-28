@@ -1455,3 +1455,69 @@ model TenantNote {
 
   @@index([tenantId, createdAt])
 }
+
+/// Order desk (distributors): one product of the company's own list, as its ERP names it.
+model DeskProduct {
+  id        String   @id @default(cuid())
+  tenantId  String
+  code      String
+  /// The code without case or accents, for finding the same product twice
+  codeKey   String
+  name      String
+  /// What one selling unit holds: "12 x 1 L", "50 kg"
+  pack      String?
+  /// What it is sold by: carton, bag, piece
+  unit      String?
+  /// Other names customers use for it, in any language
+  keywords  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, codeKey])
+  @@index([tenantId, updatedAt])
+}
+
+/// Order desk: a customer's order as it arrived, and the draft read from it. The lines are kept
+/// together as JSON: each holds what the reader made of it and what a person decided.
+model DeskOrder {
+  id             String    @id @default(cuid())
+  tenantId       String
+  /// Counts up per company
+  number         Int
+  customer       String?
+  /// text, pdf or excel
+  source         String
+  filename       String?
+  /// The original: pasted text, or the text of a sheet
+  text           String?
+  /// The original sheet, as rows of cells
+  cells          Json?
+  /// DeskFile holding the original PDF
+  fileId         String?
+  /// assistant or basic
+  reader         String
+  /// How long the draft took
+  readMs         Int
+  /// draft or reviewed
+  status         String    @default("draft")
+  lines          Json
+  createdByName  String?
+  createdAt      DateTime  @default(now())
+  reviewedAt     DateTime?
+  reviewedByName String?
+
+  @@unique([tenantId, number])
+  @@index([tenantId, createdAt])
+}
+
+/// Order desk: an original order file, kept privately and served only to signed-in users of the company.
+model DeskFile {
+  id        String   @id @default(cuid())
+  tenantId  String
+  mimeType  String
+  filename  String?
+  data      Bytes
+  createdAt DateTime @default(now())
+
+  @@index([tenantId])
+}

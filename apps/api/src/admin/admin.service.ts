@@ -23,7 +23,7 @@ import { templateButtons, TemplateService } from "../templates/template.service"
 import { TOKENS } from "../tokens";
 
 /** Subdomains ordr.ae uses itself; the dashboard's host routing (apps/dashboard/lib/hosts.ts) skips the same names. */
-export const RESERVED_SLUGS = ["app", "www", "api", "admin", "mail", "staging", "demo", "pos", "booking", "sales"] as const;
+export const RESERVED_SLUGS = ["app", "www", "api", "admin", "mail", "staging", "demo", "pos", "booking", "sales", "distributors"] as const;
 
 export interface TenantOverview {
   tenant: Tenant;

@@ -1,0 +1,11 @@
+{
+  "id": "main_menu",
+  "entry": "handoff",
+  "nodes": [
+    {
+      "id": "handoff",
+      "type": "handoff",
+      "text": { "en": "Thank you. Our order team has your message and will reply here shortly.", "ar": "شكراً لك. وصلت رسالتك إلى فريق الطلبات وسيرد عليك هنا قريباً." }
+    }
+  ]
+}

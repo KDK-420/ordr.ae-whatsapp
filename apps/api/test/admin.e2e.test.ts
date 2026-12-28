@@ -69,7 +69,7 @@ describe("platform admin: tenants and the number pool", () => {
     const before = await request(server()).get("/merchant/admin/overview").set("authorization", auth);
     expect(before.status).toBe(200);
     expect(before.body.tenants.map((t: { tenant: { slug: string } }) => t.tenant.slug)).toEqual(["seed"]);
-    expect(before.body.verticals.map((v: { id: string }) => v.id).sort()).toEqual(["academy", "events", "grocery", "resort", "restaurant", "retail", "sales", "salon", "sports"]);
+    expect(before.body.verticals.map((v: { id: string }) => v.id).sort()).toEqual(["academy", "distributor", "events", "grocery", "resort", "restaurant", "retail", "sales", "salon", "sports"]);
 
     const added = await request(server())
       .post("/merchant/admin/numbers")
@@ -185,6 +185,16 @@ describe("platform admin: tenants and the number pool", () => {
     const api = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "API", blueprintId: "salon", ownerEmail: "owner@api.test", ownerName: "Sam" });
     expect(api.status).toBe(201);
     expect(api.body.tenant.slug).toBe("api-2");
+
+    // A distributor is created like any other merchant and starts with an empty order desk, and its marketing site's name stays free.
+    const distributor = await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Gulf Supplies Trading", blueprintId: "distributor", ownerEmail: "owner@gulf.test", ownerName: "Layla" });
+    expect(distributor.status).toBe(201);
+    expect(distributor.body.tenant).toMatchObject({ slug: "gulf-supplies-trading", blueprintId: "distributor" });
+    const deskToken = (await request(server()).post("/merchant/auth/login").send({ email: "owner@gulf.test", password: distributor.body.owner.temporaryPassword }).expect(200)).body.token as string;
+    const desk = await request(server()).get("/merchant/desk/overview").set("authorization", `Bearer ${deskToken}`);
+    expect(desk.status).toBe(200);
+    expect(desk.body).toMatchObject({ products: 0, orders: [] });
+    expect((await request(server()).post("/merchant/admin/tenants").set("authorization", auth).send({ name: "Distributors", blueprintId: "distributor", ownerEmail: "o@d.test", ownerName: "D" })).body.tenant.slug).not.toBe("distributors");
   });
   it("creates a grocery with the supermarket's own catalogue and delivery terms, and keeps that catalogue to groceries", async () => {
     const { auth } = await operatorAuth(app);

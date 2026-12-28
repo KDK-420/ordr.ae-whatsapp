@@ -23,6 +23,9 @@ const NAV: Array<{ href: string; label: string; module?: string; admin?: boolean
   { href: "/sales/customers", label: "Customers", module: "sales", agent: true },
   { href: "/sales/quotations", label: "Quotations", module: "sales", agent: true },
   { href: "/sales/team", label: "Sales team", module: "sales" },
+  { href: "/desk", label: "Order desk", module: "orderdesk" },
+  { href: "/desk/products", label: "Product list", module: "orderdesk" },
+  { href: "/desk/report", label: "Accuracy report", module: "orderdesk" },
   { href: "/orders", label: "Orders" },
   { href: "/shop-orders", label: "Shop orders", shop: true },
   { href: "/calendar", label: "Calendar", module: "calendar" },
@@ -42,6 +45,8 @@ const NAV: Array<{ href: string; label: string; module?: string; admin?: boolean
 const FILL_PAGES = ["/inbox", "/sales"];
 /** Pages for a business that takes orders and money; a sales desk has neither. */
 const SHOP_ONLY = ["/orders", "/financials"];
+/** Pages a distributor's order desk does not use yet: its orders arrive as files and text, not through the shop or the WhatsApp number. */
+const NOT_FOR_ORDER_DESK = ["/orders", "/inbox", "/catalog", "/financials", "/demo"];
 /** Pages under a filling page that scroll as ordinary documents. */
 const DOCUMENT_PAGES = ["/sales/team"];
 
@@ -108,6 +113,12 @@ export function Shell({ children }: { children: ReactNode }) {
     if (agentLogin && !pathname.startsWith("/sales") && pathname !== "/settings/password") router.replace("/sales");
   }, [agentLogin, pathname, router]);
 
+  // A distributor's account is its order desk: the shop pages of other business types lead back to it.
+  const orderDesk = session?.tenant?.modules.includes("orderdesk") ?? false;
+  useEffect(() => {
+    if (orderDesk && NOT_FOR_ORDER_DESK.some((p) => pathname === p || pathname.startsWith(`${p}/`))) router.replace("/desk");
+  }, [orderDesk, pathname, router]);
+
   async function onLogout() {
     await logout().catch(() => undefined);
     router.replace("/login");
@@ -120,7 +131,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const crew = session?.user.role === "crew";
   // A sales agent's login shows the sales desk and their password, nothing else; the API refuses the rest.
   const agent = session?.user.role === "agent";
-  const items = NAV.filter((item) => crew ? !!item.crew : !item.crew).filter((item) => (agent ? !!item.agent : item.href !== "/settings/password")).filter((item) => !(salesDesk && SHOP_ONLY.includes(item.href))).filter((item) => !(salesDesk && item.href === "/demo" && !deskManager)).filter((item) => (!item.module || session?.tenant?.modules.includes(item.module)) && (!item.admin || session?.user.platformAdmin) && (!item.suite || hasSuite) && (!item.offers || hasOffers) && (!item.shop || (hasSuite && session?.tenant?.blueprintId === "events")) && (!item.owner || session?.user.role === "owner" || session?.user.platformAdmin));
+  const items = NAV.filter((item) => crew ? !!item.crew : !item.crew).filter((item) => (agent ? !!item.agent : item.href !== "/settings/password")).filter((item) => !(salesDesk && SHOP_ONLY.includes(item.href))).filter((item) => !(orderDesk && NOT_FOR_ORDER_DESK.includes(item.href))).filter((item) => !(salesDesk && item.href === "/demo" && !deskManager)).filter((item) => (!item.module || session?.tenant?.modules.includes(item.module)) && (!item.admin || session?.user.platformAdmin) && (!item.suite || hasSuite) && (!item.offers || hasOffers) && (!item.shop || (hasSuite && session?.tenant?.blueprintId === "events")) && (!item.owner || session?.user.role === "owner" || session?.user.platformAdmin));
   const linkClass = (active: boolean) =>
     `group flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition ${active ? "bg-brand/10 font-semibold text-brand" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`;
   const pageLabel = (item: (typeof NAV)[number]) => t(item.href === "/orders" ? orderWords(session?.tenant?.blueprintId).title : item.href === "/catalog" && salesDesk ? "Price list" : item.label);
@@ -146,8 +157,8 @@ export function Shell({ children }: { children: ReactNode }) {
     );
   };
   const links = [
-    { label: "Operations", pages: ["/roster", "/home", "/r", "/sales", "/sales/customers", "/sales/quotations", "/sales/team", "/orders", "/shop-orders", "/calendar", "/team", "/classes", "/properties"] },
-    { label: "Business", pages: ["/inbox", "/catalog", "/flyers", "/financials"] },
+    { label: "Operations", pages: ["/roster", "/home", "/r", "/sales", "/sales/customers", "/sales/quotations", "/sales/team", "/desk", "/desk/products", "/orders", "/shop-orders", "/calendar", "/team", "/classes", "/properties"] },
+    { label: "Business", pages: ["/desk/report", "/inbox", "/catalog", "/flyers", "/financials"] },
     { label: "Administration", pages: ["/settings", "/settings/password", "/demo"] },
   ].map(({ label, pages }) => {
     const group = items.filter((item) => pages.includes(item.href));
@@ -303,6 +314,9 @@ export function Shell({ children }: { children: ReactNode }) {
 }
 
 const ICONS: Record<string, string> = {
+  "/desk": "M22 12h-6l-2 3h-4l-2-3H2M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z",
+  "/desk/products": "M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8",
+  "/desk/report": "M4 20V10M10 20V4M16 20v-7M22 20H2",
   "/roster": "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 16l2 2 4-4",
   "/r": "M4 3h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 13h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1zM4 13h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z",
   "/flyers": "M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12",

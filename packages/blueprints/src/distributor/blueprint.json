@@ -1,0 +1,34 @@
+{
+  "id": "distributor",
+  "version": 1,
+  "name": "Distributors",
+  "description": "An order desk for a distributor or wholesaler: customer orders from WhatsApp text, PDF and Excel are read into draft orders, matched to the company's own product list, and checked by a person.",
+  "defaultLanguage": "en",
+  "languages": ["en", "ar"],
+  "offeringType": "product",
+  "fulfillmentTypes": ["delivery", "pickup"],
+  "orderStates": {
+    "initial": "pending",
+    "states": ["pending", "confirmed", "fulfilled", "cancelled"],
+    "transitions": [
+      { "from": "pending", "to": "confirmed", "on": "confirm" },
+      { "from": "pending", "to": "cancelled", "on": "cancel" },
+      { "from": "confirmed", "to": "fulfilled", "on": "fulfill" },
+      { "from": "confirmed", "to": "cancelled", "on": "cancel" }
+    ],
+    "terminal": ["fulfilled", "cancelled"]
+  },
+  "entryFlow": "main_menu",
+  "fallbackFlow": "main_menu",
+  "globalCommands": [
+    { "keywords": ["language", "lang", "اللغة", "لغة"], "flow": "language" }
+  ],
+  "dashboardModules": ["orderdesk"],
+  "settings": {
+    "currency": "AED",
+    "vatRate": 0.05,
+    "vatInclusive": false,
+    "conversationStyle": "guided",
+    "memoryEnabled": false
+  }
+}

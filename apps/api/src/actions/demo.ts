@@ -58,5 +58,7 @@ export function demoDataFor(blueprintId: string, tenantId: string, set?: DemoSet
     const sales = demoSales(tenantId);
     return { categories: sales.categories, offerings: sales.offerings, resources: [], properties: [], sales };
   }
+  // A distributor starts empty: its product list is its own, imported on the order desk (which also offers a sample list).
+  if (blueprintId === "distributor") return { categories: [], offerings: [], resources: [], properties: [] };
   return { ...demoCatalog(tenantId), resources: [], properties: [] };
 }

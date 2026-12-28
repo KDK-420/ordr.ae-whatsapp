@@ -126,6 +126,13 @@ import type { SalesRepository } from "./sales/types";
 import { InMemoryLoyaltyRepository } from "./adapters/memory-loyalty";
 import { PrismaLoyaltyRepository } from "./adapters/prisma-loyalty";
 import { InMemoryPromoRepository } from "./adapters/memory-promo";
+import { InMemoryDeskRepository } from "./adapters/memory-desk";
+import { PrismaDeskRepository } from "./adapters/prisma-desk";
+import { DeskController } from "./orderdesk/desk.controller";
+import { DeskService } from "./orderdesk/desk.service";
+import { AnthropicOrderReader, BasicOrderReader, type OrderReader } from "./orderdesk/reader";
+import { SAMPLE_PRODUCTS } from "./orderdesk/sample";
+import type { DeskRepository } from "./orderdesk/types";
 import { InMemoryAuditRepository, InMemoryOperatorRepository, InMemoryTenantNoteRepository } from "./adapters/memory-operators";
 import { PrismaAuditRepository, PrismaOperatorRepository, PrismaTenantNoteRepository } from "./adapters/prisma-operators";
 import { AuditService } from "./operators/audit.service";
@@ -221,6 +228,8 @@ export interface AppOptions {
     assistant: Assistant;
     agent: ConversationAgent;
     listReader: ListReader;
+    orderReader: OrderReader;
+    desk: DeskRepository;
     transcriber: Transcriber;
     numbers: NumberPoolRepository;
     paymentProvider: PaymentProvider;
@@ -328,6 +337,15 @@ export class AppModule {
           return new AnthropicListReader({ apiKey: config.ANTHROPIC_API_KEY, model: config.ANTHROPIC_MODEL });
         },
       },
+      {
+        provide: TOKENS.OrderReader,
+        useFactory: (): OrderReader => {
+          if (overrides.orderReader) return overrides.orderReader;
+          if (!config.ANTHROPIC_API_KEY) return new BasicOrderReader();
+          return new AnthropicOrderReader({ apiKey: config.ANTHROPIC_API_KEY, model: config.ANTHROPIC_MODEL });
+        },
+      },
+      DeskService,
       StayService,
       CommerceService,
       MemoryService,
@@ -455,6 +473,8 @@ export class AppModule {
         { provide: TOKENS.SalesRepository, useValue: overrides.sales ?? new InMemorySalesRepository(demo.sales?.seed) },
         { provide: TOKENS.LoyaltyRepository, useValue: overrides.loyalty ?? new InMemoryLoyaltyRepository() },
         { provide: TOKENS.PromoRepository, useValue: overrides.promo ?? new InMemoryPromoRepository() },
+        // The demo distributor starts with the sample product list, so an order can be read at once.
+        { provide: TOKENS.DeskRepository, useValue: overrides.desk ?? new InMemoryDeskRepository(config.SEED_BLUEPRINT_ID === "distributor" ? { tenantId: seed.tenant.id, products: SAMPLE_PRODUCTS } : undefined) },
         { provide: TOKENS.OperatorRepository, useValue: overrides.operators ?? new InMemoryOperatorRepository() },
         { provide: TOKENS.AuditRepository, useValue: overrides.audit ?? new InMemoryAuditRepository() },
         { provide: TOKENS.TenantNoteRepository, useValue: overrides.tenantNotes ?? new InMemoryTenantNoteRepository() },
@@ -550,6 +570,7 @@ export class AppModule {
         overrides.promo
           ? { provide: TOKENS.PromoRepository, useValue: overrides.promo }
           : { provide: TOKENS.PromoRepository, useFactory: (p: PrismaService) => new PrismaPromoRepository(p), inject: [PrismaService] },
+        overrides.desk ? { provide: TOKENS.DeskRepository, useValue: overrides.desk } : { provide: TOKENS.DeskRepository, useFactory: (p: PrismaService) => new PrismaDeskRepository(p), inject: [PrismaService] },
         overrides.operators
           ? { provide: TOKENS.OperatorRepository, useValue: overrides.operators }
           : { provide: TOKENS.OperatorRepository, useFactory: (p: PrismaService) => new PrismaOperatorRepository(p), inject: [PrismaService] },
@@ -607,6 +628,7 @@ export class AppModule {
               ReportsAdminController,
               OperatorAuthController,
               OperatorController,
+              DeskController,
               MerchantController,
               HomeController,
               MerchantTemplatesController,
