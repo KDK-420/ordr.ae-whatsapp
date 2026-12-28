@@ -53,4 +53,5 @@ jobs:
           curl -fsS -o /dev/null --max-time 20 https://pos.ordr.ae/
           curl -fsS -o /dev/null --max-time 20 https://booking.ordr.ae/
           curl -fsS -o /dev/null --max-time 20 https://sales.ordr.ae/
+          curl -fsS -o /dev/null --max-time 20 https://distributors.ordr.ae/
           curl -fsS -o /dev/null --max-time 20 https://booking.ordr.ae/assets/styles.css
