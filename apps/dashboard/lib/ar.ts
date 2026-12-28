@@ -7,6 +7,7 @@ import { AR_CLASSES } from "@/lib/ar-classes";
 import { AR_EVENTS } from "@/lib/ar-events";
 import { AR_HOME } from "@/lib/ar-home";
 import { AR_INBOX } from "@/lib/ar-inbox";
+import { AR_PROMO } from "@/lib/ar-promo";
 import { AR_REPORTS } from "@/lib/ar-reports";
 import { AR_SALES } from "@/lib/ar-sales";
 import { AR_SALES_CUSTOMERS } from "@/lib/ar-sales-customers";
@@ -38,6 +39,7 @@ export const AR: Record<string, string> = {
   "Orders and customer chat on WhatsApp.": "الطلبات ومحادثات العملاء عبر واتساب.",
   "Store setup": "إعداد المتجر",
   "Table QR codes": "رموز QR للطاولات",
+  ...AR_PROMO,
   ...AR_HOME,
   ...AR_REPORTS,
   ...AR_CLASSES,

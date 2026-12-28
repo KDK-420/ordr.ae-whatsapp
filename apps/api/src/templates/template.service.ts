@@ -1,7 +1,9 @@
 import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { type OutboundMessage, template as templateMessage } from "@ordr/whatsapp";
 import { normalizeStatus } from "../adapters/templates";
-import type { BlueprintRegistry, MessageTemplateRecord, RemoteTemplate, TemplateApi, TemplateRepository, TenantRepository } from "../ports";
+import type { BlueprintRegistry, MessageTemplateRecord, NumberSetupApi, RemoteTemplate, TemplateApi, TemplateRepository, TenantRepository } from "../ports";
+import { sampleFlyer } from "../promo/sample-flyer";
+import { promoSettings, WEEKLY_OFFERS_PURPOSE } from "../promo/types";
 import { TOKENS } from "../tokens";
 
 export const ORDER_STATUS_PURPOSE = "order_status";
@@ -34,7 +36,22 @@ const RETRY_MS = 60 * 60_000;
  * for verticals that have that dashboard module, so a restaurant never submits class messages.
  * `buttons` are answer buttons under the message, per language; a tap is read instead of typed words.
  */
-export const DEFAULT_TEMPLATES: Array<{ purpose: string; name: string; category: string; parameters: string[]; bodies: Record<string, string>; examples: string[]; module?: string; buttons?: Record<string, string[]> }> = [
+export const DEFAULT_TEMPLATES: Array<{ purpose: string; name: string; category: string; parameters: string[]; bodies: Record<string, string>; examples: string[]; module?: string; buttons?: Record<string, string[]>; header?: "image" }> = [
+  // The offers flyer: a picture on top, and a button to stop. Only shops with the add-on submit it ("promo").
+  {
+    purpose: WEEKLY_OFFERS_PURPOSE,
+    module: "promo",
+    name: "ordr_weekly_offers",
+    category: "MARKETING",
+    header: "image",
+    parameters: ["tenant", "headline"],
+    bodies: {
+      en: "This week's offers from {{1}}: {{2}}. Reply to this message to order. To stop receiving offers, tap the button below.",
+      ar: "عروض هذا الأسبوع من {{1}}: {{2}}. للطلب اكتب لنا رداً على هذه الرسالة. ولإيقاف استلام العروض اضغط الزر في الأسفل.",
+    } as Record<string, string>,
+    examples: ["Demo Supermarket", "Fresh fruit and vegetables at special prices until Sunday"],
+    buttons: { en: ["Stop offers"], ar: ["إيقاف العروض"] },
+  },
   {
     purpose: ORDER_STATUS_PURPOSE,
     name: "ordr_order_status",
@@ -215,12 +232,15 @@ export class TemplateService {
     @Inject(TOKENS.TemplateApi) private readonly api: TemplateApi,
     @Inject(TOKENS.TenantRepository) private readonly tenants: TenantRepository,
     @Optional() @Inject(TOKENS.BlueprintRegistry) private readonly blueprints?: BlueprintRegistry,
+    /** Uploads the example picture a template with a picture header is reviewed with. */
+    @Optional() @Inject(TOKENS.NumberSetupApi) private readonly uploads?: NumberSetupApi,
   ) {}
 
-  /** The default templates that apply to this tenant's kind of business. */
+  /** The default templates that apply to this tenant's kind of business, and to the add-ons it has. */
   async defaultsFor(tenantId: string): Promise<typeof DEFAULT_TEMPLATES> {
     const tenant = await this.tenants.findById(tenantId);
-    const modules = (tenant && this.blueprints?.get(tenant.blueprintId)?.dashboardModules) || [];
+    const modules = [...((tenant && this.blueprints?.get(tenant.blueprintId)?.dashboardModules) || [])];
+    if (tenant && promoSettings(tenant.settings).monthlyLimit > 0) modules.push("promo");
     return DEFAULT_TEMPLATES.filter((d) => !d.module || modules.includes(d.module));
   }
 
@@ -264,7 +284,13 @@ export class TemplateService {
         }
         if (record.status === "approved" || record.status === "pending") continue;
         try {
-          const created = await this.api.createTemplate(ctx.channel.wabaId, ctx.channel.accessToken, { name: def.name, language, category: def.category, body, examples: def.examples, buttons: def.buttons?.[language] });
+          // A picture header is reviewed with an example picture, uploaded to Meta first.
+          let headerImageHandle: string | undefined;
+          if (def.header === "image") {
+            if (!this.uploads) throw new Error("no way to upload the example picture");
+            headerImageHandle = await this.uploads.uploadProfilePicture(await this.uploads.appId(ctx.channel.accessToken), ctx.channel.accessToken, sampleFlyer());
+          }
+          const created = await this.api.createTemplate(ctx.channel.wabaId, ctx.channel.accessToken, { name: def.name, language, category: def.category, body, examples: def.examples, buttons: def.buttons?.[language], headerImageHandle });
           await this.templates.setStatus(record.id, normalizeStatus(created.status), { metaId: created.id });
           this.logger.log(`template ${def.name}/${language} submitted for tenant ${tenantId}: ${created.status}`);
         } catch (err) {
@@ -351,9 +377,11 @@ export class TemplateService {
    * Fills a template's positional parameters, in the order its `parameters` list names them.
    * `replies` are what the answer buttons send back when tapped, in the order of the buttons.
    */
-  render(t: MessageTemplateRecord, values: Record<string, string | number>, replies: string[] = []): OutboundMessage {
+  render(t: MessageTemplateRecord, values: Record<string, string | number>, replies: string[] = [], headerImageUrl?: string): OutboundMessage {
     const parameters = t.parameters.map((key) => ({ type: "text", text: String(values[key] ?? "") }));
-    const components: Array<Record<string, unknown>> = parameters.length ? [{ type: "body", parameters }] : [];
+    const components: Array<Record<string, unknown>> = [];
+    if (headerImageUrl) components.push({ type: "header", parameters: [{ type: "image", image: { link: headerImageUrl } }] });
+    if (parameters.length) components.push({ type: "body", parameters });
     templateButtons(t.name, t.language).forEach((label, index) => components.push({ type: "button", sub_type: "quick_reply", index: String(index), parameters: [{ type: "payload", payload: replies[index] ?? label }] }));
     return templateMessage(t.name, t.language, components.length ? components : undefined);
   }

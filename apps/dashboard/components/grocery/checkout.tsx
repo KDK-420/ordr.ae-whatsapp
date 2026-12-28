@@ -29,6 +29,8 @@ export function Checkout({ onBack }: { onBack: () => void }) {
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [notes, setNotes] = useState("");
+  // Off until the customer ticks it: offers are only sent to people who asked.
+  const [offers, setOffers] = useState(false);
   const [pin, setPin] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,7 +81,7 @@ export function Checkout({ onBack }: { onBack: () => void }) {
       await refresh();
       const bought = lines.map((l) => l.product.id);
       const placed = await asVisitor((v) =>
-        shopCheckout(shop.slug, v.token, { name: name.trim(), phone: phone.trim(), fulfillment, address: fulfillment === "delivery" ? address.trim() || undefined : undefined, ...(fulfillment === "delivery" && pin ? pin : {}), notes: notes.trim() || undefined, language: lang }),
+        shopCheckout(shop.slug, v.token, { name: name.trim(), phone: phone.trim(), fulfillment, address: fulfillment === "delivery" ? address.trim() || undefined : undefined, ...(fulfillment === "delivery" && pin ? pin : {}), notes: notes.trim() || undefined, offers: (shop.offers && offers) || undefined, language: lang }),
       );
       try {
         localStorage.setItem(detailsKey(shop.slug), JSON.stringify({ name: name.trim(), phone: phone.trim(), address: address.trim() }));
@@ -169,6 +171,15 @@ export function Checkout({ onBack }: { onBack: () => void }) {
                 {t("notes")}
                 <input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} placeholder={t("notesHint")} dir="auto" className={field} />
               </label>
+              {shop.offers ? (
+                <label className="flex cursor-pointer items-start gap-3 rounded-[14px] bg-white p-3.5 ring-1 ring-[#0F1F17]/10">
+                  <input type="checkbox" checked={offers} onChange={(e) => setOffers(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--g-primary)]" />
+                  <span>
+                    <span className="block text-sm font-semibold text-[#0F1F17]">{t("offersTick")}</span>
+                    <span className="mt-0.5 block text-xs text-[#0F1F17]/55">{t("offersHint")}</span>
+                  </span>
+                </label>
+              ) : null}
             </fieldset>
             <div>
               <p className="text-sm font-semibold text-[#0F1F17]">{t("payment")}</p>

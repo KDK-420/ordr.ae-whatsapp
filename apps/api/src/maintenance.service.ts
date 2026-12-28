@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { CommerceService } from "./commerce/commerce.service";
+import { PromoService } from "./promo/promo.service";
 import { DailySummaryService } from "./reports/daily-summary.service";
 import { SalesRemindersService } from "./sales/reminders.service";
 import { SchedulingService } from "./scheduling/scheduling.service";
@@ -19,6 +20,7 @@ export class MaintenanceService {
     @Optional() @Inject(StaffingService) private readonly staffing?: StaffingService,
     @Optional() @Inject(TemplateService) private readonly templates?: TemplateService,
     @Optional() @Inject(SalesRemindersService) private readonly salesDesk?: SalesRemindersService,
+    @Optional() @Inject(PromoService) private readonly promo?: PromoService,
   ) {}
 
   start(intervalMs = 60_000): void {
@@ -58,6 +60,15 @@ export class MaintenanceService {
       if (desk && (desk.expired || desk.approvalReminders || desk.digests || desk.summaries)) this.logger.log(`sales desk: ${desk.expired} quotation(s) ran out, ${desk.approvalReminders} approval reminder(s), ${desk.digests} morning list(s), ${desk.summaries} summar${desk.summaries === 1 ? "y" : "ies"}`);
     } catch (err) {
       this.logger.error(`sales desk housekeeping failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    try {
+      // Not awaited: a flyer to a long list takes longer than the minute between rounds, and nothing else should wait for it.
+      void this.promo
+        ?.tick(now)
+        .then((p) => p.sent && this.logger.log(`offers flyers: ${p.sent} message(s) sent for ${p.flyers} flyer(s)`))
+        .catch((err) => this.logger.error(`offers flyers failed: ${err instanceof Error ? err.message : String(err)}`));
+    } catch (err) {
+      this.logger.error(`offers flyers failed: ${err instanceof Error ? err.message : String(err)}`);
     }
     try {
       await this.templates?.tick(now);

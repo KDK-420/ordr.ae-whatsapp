@@ -3,6 +3,7 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 import type { AppConfig } from "../config";
 import type { BlueprintRegistry, TenantRepository } from "../ports";
+import { promoSettings } from "../promo/types";
 import { TOKENS } from "../tokens";
 import { AgentAllowed, AuthGuard, CrewAllowed, CurrentUser, SESSION_COOKIE } from "./auth.guard";
 import { AuthService, type AuthUser } from "./auth.service";
@@ -102,6 +103,8 @@ export class AuthController {
             modules: blueprint?.dashboardModules ?? [],
             /** Restaurant suite modules this tenant has (storefront, pos, kds, inventory, whatsapp). */
             suite: tenantModules(tenant.settings),
+            /** The offers flyer add-on is switched on for this shop. */
+            promo: promoSettings(tenant.settings).monthlyLimit > 0,
             /** The logo to show (null in text mode) and the text to write next to or instead of it. */
             branding: brandingView(tenant.settings, tenant.name),
           }

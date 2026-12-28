@@ -735,6 +735,8 @@ export interface TemplateDefinition {
   examples: string[];
   /** Answer buttons under the message, at most three, each up to 25 characters. */
   buttons?: string[];
+  /** For a template with a picture on top: the example picture, as Meta's upload returned it. */
+  headerImageHandle?: string;
 }
 
 export interface RemoteTemplate {

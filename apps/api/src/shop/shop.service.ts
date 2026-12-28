@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { BadRequestException, Inject, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, Inject, Injectable, NotFoundException, UnauthorizedException, Optional } from "@nestjs/common";
 import { localized, type Offering, type Tenant } from "@ordr/domain";
 import type { ConversationAgent } from "../ai/agent";
 import { chooseOptions, CommerceError, CommerceService, lineKey, liveGroups, wordForms } from "../commerce/commerce.service";
@@ -9,6 +9,8 @@ import { toTracked, type TrackedOrder } from "../suite/store.service";
 import { phoneDigits } from "../suite/suite-order.service";
 import { demoSettings, listedInSearch, servesPublicPages, tenantTheme } from "../suite/types";
 import { businessProfile, type BusinessProfile } from "../tenant-profile";
+import { PromoService } from "../promo/promo.service";
+import { promoSettings } from "../promo/types";
 import { TOKENS } from "../tokens";
 import { hashToken, WebChatService } from "../webchat/webchat.service";
 import type { ListPhoto, ListReader } from "./list-reader";
@@ -54,6 +56,8 @@ export interface PublicShop {
   deliveryMinOrderMinor: number;
   fulfillmentTypes: string[];
   /** The assistant answers in the chat on the page. */
+  /** The shop sends an offers flyer on WhatsApp; checkout then asks whether to send it. */
+  offers: boolean;
   assistant: boolean;
   /** Shopping lists are read by the assistant: photos, any language, loose wording. */
   smartList: boolean;
@@ -87,6 +91,8 @@ export interface CheckoutInput {
   latitude?: number;
   longitude?: number;
   notes?: string;
+  /** Ticked at checkout: this number may be sent the shop's offers. */
+  offers?: boolean;
   language?: string;
 }
 
@@ -127,6 +133,7 @@ export class ShopService {
     @Inject(CommerceService) private readonly commerce: CommerceService,
     @Inject(OrderService) private readonly orderService: OrderService,
     @Inject(WebChatService) private readonly chat: WebChatService,
+    @Optional() @Inject(PromoService) private readonly promo?: PromoService,
   ) {}
 
   async shopTenant(slug: string): Promise<Tenant> {
@@ -169,6 +176,8 @@ export class ShopService {
       deliveryFeeMinor: settings.deliveryFeeMinor,
       deliveryMinOrderMinor: deliveryMinimum(settings),
       fulfillmentTypes: ["delivery", "pickup"].filter((t) => blueprint.fulfillmentTypes.includes(t)),
+      // Only a shop with the offers flyer asks at checkout whether to send offers.
+      offers: promoSettings(tenant.settings).monthlyLimit > 0,
       assistant: this.agent.enabled,
       smartList: this.reader.smart,
       categories,
@@ -287,6 +296,8 @@ export class ShopService {
         publicToken,
       }),
     );
+    // Asked for at checkout, and never a reason for an order to fail.
+    if (input.offers) await this.promo?.websiteOptIn(tenant, phone, name).catch(() => false);
     const settings = await this.orderService.settingsFor(tenant.id);
     return { token: publicToken, order: toTracked(order, this.language(tenant, input.language), settings.vatInclusive) };
   }

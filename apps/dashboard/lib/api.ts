@@ -57,7 +57,7 @@ export interface OrderList {
 
 export interface Me {
   user: { id: string; email: string; name: string; role: string; tenantId: string; platformAdmin: boolean };
-  tenant: { id: string; name: string; slug: string; blueprintId: string; defaultLanguage: string; timezone: string; modules: string[]; suite?: string[]; branding?: BrandingView } | null;
+  tenant: { id: string; name: string; slug: string; blueprintId: string; defaultLanguage: string; timezone: string; modules: string[]; suite?: string[]; /** The shop has the offers flyer add-on. */ promo?: boolean; branding?: BrandingView } | null;
 }
 
 /** How the business shows itself in the dashboard: a logo to draw (null in text mode) and the text to write. */

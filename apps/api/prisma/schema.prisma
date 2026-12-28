@@ -1334,3 +1334,66 @@ model LoyaltyCounter {
   tenantId String @id
   value    Int    @default(1000)
 }
+
+/// Offers flyer: a picture and a line of text a shop schedules for the customers who agreed to
+/// receive its offers on WhatsApp. One that repeats makes next week's copy when it has gone out.
+model PromoFlyer {
+  id            String    @id @default(cuid())
+  tenantId      String
+  headline      String
+  imageUrl      String
+  sendAt        DateTime
+  repeatWeekly  Boolean   @default(false)
+  /// scheduled | sending | sent | cancelled | failed
+  status        String    @default("scheduled")
+  /// Why it is waiting or did not go, in words for the shop.
+  note          String?
+  /// How many customers it was for when sending began.
+  audience      Int       @default(0)
+  /// Customers left out because the month's allowance ran out.
+  skipped       Int       @default(0)
+  createdByName String?
+  startedAt     DateTime?
+  finishedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([tenantId, sendAt])
+  @@index([status, sendAt])
+}
+
+/// Offers flyer: one flyer to one customer. A flyer reaches a customer once at most.
+model PromoSend {
+  id                String   @id @default(cuid())
+  tenantId          String
+  flyerId           String
+  waId              String
+  /// sent | delivered | read | failed
+  status            String
+  providerMessageId String?
+  error             String?
+  createdAt         DateTime @default(now())
+
+  @@unique([flyerId, waId])
+  @@index([tenantId, createdAt])
+  @@index([providerMessageId])
+}
+
+/// Offers flyer: a customer who agreed to receive a shop's offers, how they agreed, and when they stopped.
+model PromoSubscriber {
+  tenantId     String
+  waId         String
+  name         String?
+  /// subscribed | stopped
+  status       String
+  /// whatsapp (they wrote the word) | website (ticked at checkout) | staff (added by the shop)
+  source       String
+  /// For staff: who added them.
+  sourceNote   String?
+  subscribedAt DateTime
+  stoppedAt    DateTime?
+  updatedAt    DateTime  @updatedAt
+
+  @@id([tenantId, waId])
+  @@index([tenantId, status, subscribedAt])
+}

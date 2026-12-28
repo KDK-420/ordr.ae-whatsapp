@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { customerSlug, SITE_BASE_DOMAINS } from "./lib/hosts";
 
 const SESSION_COOKIE = "ordr_session";
-const APP_PREFIXES = ["/roster", "/home", "/orders", "/shop-orders", "/calendar", "/classes", "/team", "/properties", "/inbox", "/catalog", "/reports", "/financials", "/settings", "/sales", "/demo", "/admin", "/r"];
+const APP_PREFIXES = ["/roster", "/home", "/orders", "/shop-orders", "/calendar", "/classes", "/team", "/properties", "/inbox", "/catalog", "/flyers", "/reports", "/financials", "/settings", "/sales", "/demo", "/admin", "/r"];
 
 /** Ordering-site pages a restaurant's host serves besides its front page. */
 const STORE_PREFIXES = ["/menu", "/checkout", "/o", "/events"];
@@ -96,4 +96,4 @@ export function proxy(request: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/", "/chat", "/for/:path*", "/roster/:path*", "/home/:path*", "/orders/:path*", "/shop-orders/:path*", "/calendar/:path*", "/classes/:path*", "/team/:path*", "/properties/:path*", "/inbox/:path*", "/catalog/:path*", "/reports/:path*", "/financials/:path*", "/settings/:path*", "/sales/:path*", "/demo/:path*", "/admin/:path*", "/r/:path*", "/menu/:path*", "/events/:path*", "/checkout/:path*", "/o/:path*", "/login"] };
+export const config = { matcher: ["/", "/chat", "/for/:path*", "/roster/:path*", "/home/:path*", "/orders/:path*", "/shop-orders/:path*", "/calendar/:path*", "/classes/:path*", "/team/:path*", "/properties/:path*", "/inbox/:path*", "/catalog/:path*", "/flyers/:path*", "/reports/:path*", "/financials/:path*", "/settings/:path*", "/sales/:path*", "/demo/:path*", "/admin/:path*", "/r/:path*", "/menu/:path*", "/events/:path*", "/checkout/:path*", "/o/:path*", "/login"] };

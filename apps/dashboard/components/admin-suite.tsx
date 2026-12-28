@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { HomepageEditor } from "./homepage-editor";
 import { addTenantShop, getTenantSuite, loadTenantMenu, MODULE_LABELS, setTenantSuite, type SuiteModule, SWATCHES } from "@/lib/suite";
+import { type AdminPromo, getTenantPromo, setTenantPromo } from "@/lib/promo";
 
 export const ALL_MODULES = Object.keys(MODULE_LABELS) as SuiteModule[];
 
@@ -70,6 +71,67 @@ function themeFields(swatch: string, staffColors: "ordr" | "store", colors: Reco
 }
 
 /** Change a restaurant's modules and look after it was created. */
+/** The offers flyer add-on: how many flyers a month the shop may send. It saves on its own, apart from the rest of the drawer. */
+function OffersPack({ tenantId }: { tenantId: string }) {
+  const [data, setData] = useState<AdminPromo | null>(null);
+  const [limit, setLimit] = useState("0");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    getTenantPromo(tenantId)
+      .then((p) => {
+        setData(p);
+        setLimit(String(p.monthlyLimit));
+      })
+      .catch((err) => setMessage({ ok: false, text: err instanceof Error ? err.message : "Could not load" }));
+  }, [tenantId]);
+
+  async function save() {
+    const n = Number(limit);
+    if (!Number.isInteger(n) || n < 0) return setMessage({ ok: false, text: "Write a whole number, or 0 to switch it off." });
+    setBusy(true);
+    setMessage(null);
+    try {
+      const r = await setTenantPromo(tenantId, n);
+      setData((d) => (d ? { ...d, monthlyLimit: r.monthlyLimit } : d));
+      setMessage({ ok: true, text: r.monthlyLimit > 0 ? `Saved: ${r.monthlyLimit.toLocaleString("en-US")} flyers a month. The offers message goes to WhatsApp for review now.` : "Saved: the offers flyer is off for this shop." });
+    } catch (err) {
+      setMessage({ ok: false, text: err instanceof Error ? err.message : "Could not save" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const slabs = data?.slabs ?? [1000, 2000, 4000, 10000];
+  return (
+    <div className="mt-6 rounded-lg border border-slate-200 p-4">
+      <h3 className="text-sm font-semibold">Offers flyer (add-on)</h3>
+      <p className="mt-1 text-xs text-slate-500">How many flyers this shop may send in a calendar month. One flyer to one customer counts as one, and WhatsApp charges us for each. 0 switches the add-on off.</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {[0, ...slabs].map((n) => (
+          <button key={n} type="button" onClick={() => setLimit(String(n))} className={`rounded-md border px-3 py-1.5 text-xs font-semibold ${Number(limit) === n ? "border-brand bg-brand/5 text-brand" : "border-slate-300 hover:bg-slate-50"}`}>
+            {n === 0 ? "Off" : n.toLocaleString("en-US")}
+          </button>
+        ))}
+      </div>
+      <label className="mt-3 block text-xs font-medium text-slate-600">
+        Flyers a month
+        <input value={limit} onChange={(e) => setLimit(e.target.value.replace(/[^0-9]/g, ""))} inputMode="numeric" maxLength={6} className="mt-1 block w-32 rounded-md border border-slate-300 px-2 py-1.5 text-sm" />
+      </label>
+      {data ? (
+        <p className="mt-2 text-xs text-slate-500">
+          Sent this month: {data.usedThisMonth.toLocaleString("en-US")} · Customers on the list: {data.subscribers.toLocaleString("en-US")} · WhatsApp approval: {data.template ? data.template.status : "not sent in yet"}
+        </p>
+      ) : null}
+      {message ? <p className={`mt-2 text-xs ${message.ok ? "text-green-700" : "text-red-600"}`}>{message.text}</p> : null}
+      <button type="button" onClick={() => void save()} disabled={busy || !data} className="mt-3 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 disabled:opacity-50">
+        {busy ? "Saving…" : "Save the pack"}
+      </button>
+    </div>
+  );
+}
+
 export function TenantSuiteDrawer({ tenant, onClose }: { tenant: { id: string; name: string; slug: string; blueprintId?: string }; onClose: () => void }) {
   const [modules, setModules] = useState<SuiteModule[] | null>(null);
   const [editingHome, setEditingHome] = useState(false);
@@ -215,6 +277,8 @@ export function TenantSuiteDrawer({ tenant, onClose }: { tenant: { id: string; n
             </button>
           </div>
         ) : null}
+
+        <OffersPack tenantId={tenant.id} />
 
         <h3 className="mt-6 text-sm font-semibold">Theme</h3>
         <p className="mb-2 text-xs text-slate-500">The colours of the ordering site, and of the staff apps when they keep the shop&apos;s colours.</p>

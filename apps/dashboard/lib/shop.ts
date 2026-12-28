@@ -48,6 +48,8 @@ export interface PublicShop {
   /** Delivery only from this basket total, in fils; 0 or missing when any basket is delivered. */
   deliveryMinOrderMinor?: number;
   fulfillmentTypes: string[];
+  /** The shop sends a weekly offers flyer on WhatsApp, so checkout asks whether to send it. */
+  offers?: boolean;
   assistant: boolean;
   smartList: boolean;
   categories: ShopCategory[];
@@ -96,6 +98,7 @@ export interface CheckoutInput {
   latitude?: number;
   longitude?: number;
   notes?: string;
+  offers?: boolean;
   language?: string;
 }
 

@@ -11,6 +11,7 @@ import type { BlueprintRegistry, ConversationRecord, ConversationRepository, Ded
 import { SalesInboundService } from "../sales/inbound.service";
 import { SalesService } from "../sales/sales.service";
 import { StaffingService } from "../staffing/staffing.service";
+import { PromoService } from "../promo/promo.service";
 import { TOKENS } from "../tokens";
 import { InboundMediaService } from "./inbound-media.service";
 import { textOf } from "./inbound-text";
@@ -95,6 +96,8 @@ export class ConversationService {
     /** Sales Desk: the number belongs to the company's own sales team, not to its customers. */
     @Optional() @Inject(SalesService) private readonly sales?: SalesService,
     @Optional() @Inject(SalesInboundService) private readonly salesInbound?: SalesInboundService,
+    /** The offers flyer: a customer asks for a shop's offers, or stops them, with one word. */
+    @Optional() @Inject(PromoService) private readonly promo?: PromoService,
   ) {}
 
   async handleEvent(event: InboundEvent): Promise<void> {
@@ -104,6 +107,7 @@ export class ConversationService {
 
   private async handleStatus(event: InboundStatus): Promise<void> {
     await this.conversations.updateMessageStatus(event.messageId, event.status);
+    await this.promo?.noteStatus(event.messageId, event.status).catch((err) => this.logger.debug(`offers flyer status: ${err instanceof Error ? err.message : String(err)}`));
   }
 
   private async handleMessage(event: InboundMessage): Promise<void> {
@@ -164,6 +168,14 @@ export class ConversationService {
     // A team member's yes or no to an event invitation is settled by the staffing rules, not by the bot.
     if (blueprint.dashboardModules.includes("staffing") && (await this.staffing?.handleInbound({ tenant, from: event.from, content: event.content }))) {
       this.markRead(ctx, event.messageId, false);
+      return;
+    }
+
+    // "OFFERS", "STOP" and the stop button under a flyer are settled here, whoever holds the chat: nobody should have to argue to stop offers.
+    const offers = channel.provider === "meta_cloud" ? await this.promo?.handleInbound({ tenant, from: event.from, name: customer.name, content: event.content as { kind: string; text?: string; id?: string } }).catch(() => null) : null;
+    if (offers) {
+      this.markRead(ctx, event.messageId, false);
+      await this.deliver(ctx, conversation.id, event.from, offers);
       return;
     }
 

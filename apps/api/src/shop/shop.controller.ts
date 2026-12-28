@@ -24,6 +24,8 @@ export const ShopCheckoutSchema = z.object({
   latitude: z.number().min(-90).max(90).optional(),
   longitude: z.number().min(-180).max(180).optional(),
   notes: z.string().trim().max(500).optional(),
+  /** The customer ticked "send me this shop's offers on WhatsApp". */
+  offers: z.boolean().optional(),
   language: Language,
 });
 

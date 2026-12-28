@@ -93,6 +93,18 @@ describe("CloudApiClient", () => {
     expect((bodies[0] as { components: unknown[] }).components[1]).toEqual({ type: "BUTTONS", buttons: [{ type: "QUICK_REPLY", text: "Yes, accept" }, { type: "QUICK_REPLY", text: "No, decline" }] });
   });
 
+  it("puts a picture above a template when it has an example picture, before the text and the buttons", async () => {
+    const bodies: unknown[] = [];
+    const impl = (async (_url: string | URL | Request, init?: RequestInit) => {
+      bodies.push(JSON.parse(init!.body as string));
+      return new Response(JSON.stringify({ id: "t10", status: "PENDING" }), { status: 200, headers: { "content-type": "application/json" } });
+    }) as typeof fetch;
+    const client = new CloudApiClient({ fetchImpl: impl, graphVersion: "v23.0" });
+    await client.createTemplate("waba", "tok", { name: "ordr_weekly_offers", language: "en", category: "MARKETING", body: "Offers from {{1}}: {{2}}. Reply to order.", examples: ["Demo", "Fruit"], buttons: ["Stop offers"], headerImageHandle: "4::aW1hZ2U=" });
+    expect((bodies[0] as { components: Array<{ type: string }> }).components.map((c) => c.type)).toEqual(["HEADER", "BODY", "BUTTONS"]);
+    expect((bodies[0] as { components: unknown[] }).components[0]).toEqual({ type: "HEADER", format: "IMAGE", example: { header_handle: ["4::aW1hZ2U="] } });
+  });
+
   it("downloads media in two steps, both with the bearer token, and refuses files over the limit", async () => {
     const calls: Array<{ url: string; init: RequestInit }> = [];
     const impl = (async (url: string | URL | Request, init?: RequestInit) => {

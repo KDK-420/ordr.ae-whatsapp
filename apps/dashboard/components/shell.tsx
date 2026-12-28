@@ -15,7 +15,7 @@ import { settingsSections } from "./settings-cards";
 const HUMAN_COUNT_POLL_MS = 15000;
 
 /** `module` hides the entry unless the tenant's blueprint lists that dashboard module; `admin` shows it to platform admins only; `owner` to the business's owners. */
-const NAV: Array<{ href: string; label: string; module?: string; admin?: boolean; suite?: boolean; owner?: boolean; crew?: boolean; shop?: boolean; agent?: boolean }> = [
+const NAV: Array<{ href: string; label: string; module?: string; admin?: boolean; suite?: boolean; owner?: boolean; crew?: boolean; shop?: boolean; agent?: boolean; offers?: boolean }> = [
   { href: "/roster", label: "My roster", crew: true },
   { href: "/r", label: "Apps", suite: true },
   { href: "/home", label: "Home", module: "classes" },
@@ -31,6 +31,7 @@ const NAV: Array<{ href: string; label: string; module?: string; admin?: boolean
   { href: "/properties", label: "Resorts", module: "properties" },
   { href: "/inbox", label: "Inbox" },
   { href: "/catalog", label: "Catalog" },
+  { href: "/flyers", label: "Offers flyer", offers: true },
   { href: "/financials", label: "Financials", owner: true },
   { href: "/settings", label: "Settings" },
   { href: "/settings/password", label: "Your password", agent: true },
@@ -115,10 +116,12 @@ export function Shell({ children }: { children: ReactNode }) {
 
   // "Apps" opens the restaurant suite (till, kitchen, inventory) for tenants that have any of it.
   const hasSuite = session?.tenant?.suite?.some((m) => m !== "whatsapp") ?? false;
+  // The offers flyer: for a shop that has the add-on, and for a grocery, which can ask for it.
+  const hasOffers = !!session?.tenant?.promo || session?.tenant?.blueprintId === "grocery";
   const crew = session?.user.role === "crew";
   // A sales agent's login shows the sales desk and their password, nothing else; the API refuses the rest.
   const agent = session?.user.role === "agent";
-  const items = NAV.filter((item) => crew ? !!item.crew : !item.crew).filter((item) => (agent ? !!item.agent : item.href !== "/settings/password")).filter((item) => !(salesDesk && SHOP_ONLY.includes(item.href))).filter((item) => !(salesDesk && item.href === "/demo" && !deskManager)).filter((item) => (!item.module || session?.tenant?.modules.includes(item.module)) && (!item.admin || session?.user.platformAdmin) && (!item.suite || hasSuite) && (!item.shop || (hasSuite && session?.tenant?.blueprintId === "events")) && (!item.owner || session?.user.role === "owner" || session?.user.platformAdmin));
+  const items = NAV.filter((item) => crew ? !!item.crew : !item.crew).filter((item) => (agent ? !!item.agent : item.href !== "/settings/password")).filter((item) => !(salesDesk && SHOP_ONLY.includes(item.href))).filter((item) => !(salesDesk && item.href === "/demo" && !deskManager)).filter((item) => (!item.module || session?.tenant?.modules.includes(item.module)) && (!item.admin || session?.user.platformAdmin) && (!item.suite || hasSuite) && (!item.offers || hasOffers) && (!item.shop || (hasSuite && session?.tenant?.blueprintId === "events")) && (!item.owner || session?.user.role === "owner" || session?.user.platformAdmin));
   const linkClass = (active: boolean) =>
     `group flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition ${active ? "bg-brand/10 font-semibold text-brand" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`;
   const pageLabel = (item: (typeof NAV)[number]) => t(item.href === "/orders" ? orderWords(session?.tenant?.blueprintId).title : item.href === "/catalog" && salesDesk ? "Price list" : item.label);
@@ -145,7 +148,7 @@ export function Shell({ children }: { children: ReactNode }) {
   };
   const links = [
     { label: "Operations", pages: ["/roster", "/home", "/r", "/sales", "/sales/customers", "/sales/quotations", "/sales/team", "/orders", "/shop-orders", "/calendar", "/team", "/classes", "/properties"] },
-    { label: "Business", pages: ["/inbox", "/catalog", "/financials"] },
+    { label: "Business", pages: ["/inbox", "/catalog", "/flyers", "/financials"] },
     { label: "Administration", pages: ["/settings", "/settings/password", "/admin", "/demo"] },
   ].map(({ label, pages }) => {
     const group = items.filter((item) => pages.includes(item.href));
@@ -302,6 +305,7 @@ export function Shell({ children }: { children: ReactNode }) {
 const ICONS: Record<string, string> = {
   "/roster": "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 16l2 2 4-4",
   "/r": "M4 3h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 13h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1zM4 13h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z",
+  "/flyers": "M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12",
   "/home": "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
   "/orders": "M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M12 11h4M12 16h4M8 11h.01M8 16h.01",
   "/shop-orders": "M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0",

@@ -136,15 +136,17 @@ export class CloudApiClient implements MessageSender {
   }
 
   /**
-   * Submits a text-only template for review. Meta needs example values for every placeholder.
+   * Submits a template for review. Meta needs example values for every placeholder, and for a
+   * picture header an example picture, uploaded first (`uploadProfilePicture` returns such a handle).
    * Returns the template id and its initial review status (usually PENDING).
    */
   async createTemplate(
     wabaId: string,
     accessToken: string,
-    definition: { name: string; language: string; category: string; body: string; examples: string[]; buttons?: string[] },
+    definition: { name: string; language: string; category: string; body: string; examples: string[]; buttons?: string[]; headerImageHandle?: string },
   ): Promise<TemplateSummary> {
     const components: Array<Record<string, unknown>> = [
+      ...(definition.headerImageHandle ? [{ type: "HEADER", format: "IMAGE", example: { header_handle: [definition.headerImageHandle] } }] : []),
       { type: "BODY", text: definition.body, ...(definition.examples.length ? { example: { body_text: [definition.examples] } } : {}) },
     ];
     // Answer buttons under the message. A tap comes back as a "button" message carrying the payload set when sending.
