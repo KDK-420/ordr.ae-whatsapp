@@ -38,12 +38,14 @@ function state(){
 all('[data-format]').forEach((btn,i)=>btn.onclick=()=>{if(i!==format){format=i;approved=false;chosen='';example();track('sample_format',{format:btn.innerText})}});
 $('#approve').onclick=()=>{if(approved){approved=false;chosen='';state();$('#resolve').focus()}else if(chosen){approved=true;state();track('sample_approved',{format})}};
 
-// The calculator multiplies the visitor's own three numbers. It claims no saving.
+// The calculator works only from the visitor's own four numbers: hours spent entering orders, and how many
+// orders a month need a correction. It claims no saving.
 const ranges=all('input[type=range]');
 function calculate(){
  ranges.forEach(r=>{r.previousElementSibling.querySelector('output').value=r.value;r.style.setProperty('--percent',100*(r.value-r.min)/(r.max-r.min)+'%')});
- const hours=ranges.reduce((sum,r)=>sum*Number(r.value),1)/60;
+ const n=id=>Number($('#'+id).value),orders=n('volume')*n('days'),hours=orders*n('minutes')/60;
  $('#total').textContent=hours<1?'<1':Math.round(hours).toLocaleString('en');
+ $('#fixes').textContent=Math.round(orders*n('errors')/100).toLocaleString('en');
 }
 ranges.forEach(r=>{r.oninput=calculate;r.onchange=()=>track('calculator_change')});
 

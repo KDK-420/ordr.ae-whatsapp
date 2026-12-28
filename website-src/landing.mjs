@@ -1,7 +1,7 @@
 // The body of the distributors landing page. It follows the template in website/assets/landing (hero with the
-// warehouse art, ERP strip, sample order, time calculator), then the longer content from distributors.mjs
-// (problem, feature drawings, how we start, what we measure, who it helps, details), then the questions and
-// the closing call. The page has its own short header and footer, so an advert's visitor stays on it.
+// warehouse art, ERP strip, sample order, calculator), then the longer content from distributors.mjs
+// (what orders cost, what the product handles, feature drawings, how we start, what we measure, who it helps,
+// details), then the questions and the closing call. The page has its own short header and footer, so an advert's visitor stays on it.
 //
 // `h` carries what build.mjs already has: ICONS, attr, links, asset, the contact details and the page URLs.
 
@@ -30,7 +30,9 @@ export function landingBody(p, lang, h) {
   const systems = block("systems");
 
   const head = (b) => `<div class="m-head"><div class="kicker">${b.label}</div><h2>${b.title}</h2>${b.intro ? `<p>${b.intro}</p>` : ""}</div>`;
-  const cards = (b, soft) => `<section${soft ? ` class="m-soft"` : ""}${b.id ? ` id="${b.id}"` : ""}><div class="wrap space">${head(b)}<div class="m-cards c${b.cards.length}">${b.cards.map(([icon, title, line], i) => `<div class="m-card">${b.numbered ? `<span class="m-step">${i + 1}</span>` : ICONS[icon]}<h3>${title}</h3><p>${line}</p></div>`).join("")}</div></div></section>`;
+  const cards = (b, soft) => `<section${soft ? ` class="m-soft"` : ""}${b.id ? ` id="${b.id}"` : ""}><div class="wrap space">${head(b)}<div class="m-cards c${b.cards.length}">${b.cards.map(([icon, title, line, status], i) => `<div class="m-card">${b.numbered ? `<span class="m-step">${i + 1}</span>` : status ? `<div class="m-top">${ICONS[icon]}<span class="m-chip m-${STATUS[status]}">${L.status[status]}</span></div>` : ICONS[icon]}<h3>${title}</h3><p>${links(line, lang)}</p></div>`).join("")}</div></div></section>`;
+  // Where a job stands: in the paid pilot, running today (Sales Desk), or built after a pilot.
+  const STATUS = { pilot: "ok", today: "file", later: "done" };
   const cell = (x) => (Array.isArray(x) ? `<span class="m-chip m-${x[1]}">${x[0]}</span>` : `<span>${x}</span>`);
   const mock = (d) => `<figure class="m-mock" role="img" aria-label="${attr(d.alt)}"><div><b class="m-label">${d.label}</b>${d.rows.map((r) => `<div class="m-line" style="grid-template-columns:${d.cols}">${r.map(cell).join("")}</div>`).join("")}${d.foot ? `<span class="m-foot">${d.foot}</span>` : ""}</div><figcaption>${d.caption}</figcaption></figure>`;
   const ticks = (list) => (list ? `<ul class="m-ticks">${list.map((x) => `<li>${use("check")}<span>${x}</span></li>`).join("")}</ul>` : "");
@@ -40,7 +42,7 @@ export function landingBody(p, lang, h) {
   return `${SPRITE}
 <header><div class="wrap bar">
 <a href="#top" class="logo" dir="ltr">${logo}</a>
-<nav id="nav"><a href="#demo">${L.nav[0]}</a><a href="#calculator">${L.nav[1]}</a><a href="#faq">${L.nav[2]}</a></nav>
+<nav id="nav"><a href="#demo">${L.nav[0]}</a><a href="#uses">${L.nav[1]}</a><a href="#calculator">${L.nav[2]}</a><a href="#faq">${L.nav[3]}</a></nav>
 <div class="tools"><a id="lang" href="${h.otherUrl}" hreflang="${lang === "ar" ? "en" : "ar"}">${use("globe")}<span lang="${lang === "ar" ? "en" : "ar"}">${lang === "ar" ? "English" : "العربية"}</span></a>
 <a class="btn outline" id="chat" href="https://wa.me/${h.waNumber}?text=${encodeURIComponent(L.waQuestion)}" target="_blank" rel="noopener">${use("wa")}<span>${L.waUs}</span></a>
 <button class="mobile" id="hamburger" aria-expanded="false" aria-controls="nav" aria-label="${attr(L.menu)}">${use("menu")}</button></div>
@@ -104,11 +106,14 @@ export function landingBody(p, lang, h) {
 <label for="volume"><span>${L.calc.fields[0]}</span><output for="volume">80</output></label><input id="volume" type="range" min="1" max="500" value="80">
 <label for="minutes"><span>${L.calc.fields[1]}</span><output for="minutes">4</output></label><input id="minutes" type="range" min="1" max="30" value="4">
 <label for="days"><span>${L.calc.fields[2]}</span><output for="days">26</output></label><input id="days" type="range" min="1" max="31" value="26">
-<div class="result"><strong id="total" aria-live="polite">139</strong><span>${L.calc.result}</span></div>
+<label for="errors"><span>${L.calc.fields[3]}</span><output for="errors">2</output></label><input id="errors" type="range" min="0" max="20" value="2">
+<div class="results" aria-live="polite"><div class="result"><strong id="total">139</strong><span>${L.calc.result}</span></div>
+<div class="result"><strong id="fixes">42</strong><span>${L.calc.fixes}</span></div></div>
 <button class="btn primary" data-lead="calculator">${L.calc.cta}</button>
 </div></div></section>
 ${cards(block("problem"), false)}
-${rows}
+${cards(block("uses"), true)}
+${rows.replace('<section class="m-soft">', "<section>")}
 ${cards(block("start"), false)}
 ${cards(block("measure"), true)}
 ${cards(block("who"), false)}
