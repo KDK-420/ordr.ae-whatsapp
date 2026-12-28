@@ -4,7 +4,7 @@ The public marketing site, in English and Arabic. `pos/` is served as pos.ordr.a
 booking.ordr.ae, `sales/` as sales.ordr.ae and `distributors/` as distributors.ordr.ae; everything else is
 ordr.ae. `distributors/` is the landing page for adverts for ordr for Distributors, a product still in pilot:
 its copy (`website-src/distributors.mjs`) offers a free test on past orders. It has its own layout, not the site's:
-`website-src/landing.mjs` lays it out from the template in `assets/dist/` (its own styles, script, fonts and hero
+`website-src/landing.mjs` lays it out from the template in `assets/landing/` (its own styles, script, fonts and hero
 art), with a short header and footer so an advert's visitor stays on the page. The sample order and the pictures
 further down are examples and say so.
 Static HTML, CSS and JavaScript with no dependencies. It is separate from the product, which lives

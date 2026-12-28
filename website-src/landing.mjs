@@ -1,4 +1,4 @@
-// The body of the distributors landing page. It follows the template in website/assets/dist (hero with the
+// The body of the distributors landing page. It follows the template in website/assets/landing (hero with the
 // warehouse art, ERP strip, sample order, time calculator), then the longer content from distributors.mjs
 // (problem, feature drawings, how we start, what we measure, who it helps, details), then the questions and
 // the closing call. The page has its own short header and footer, so an advert's visitor stays on it.
@@ -56,7 +56,7 @@ export function landingBody(p, lang, h) {
 <div class="checks">${L.checks.map((x) => `<span>${use("check")}<span>${x}</span></span>`).join("")}</div>
 </div>
 <div class="art">
-<img fetchpriority="high" src="${asset("dist/warehouse.webp")}" width="1462" height="1076" alt="${attr(L.imgAlt)}">
+<img fetchpriority="high" src="${asset("landing/warehouse.webp")}" width="1462" height="1076" alt="${attr(L.imgAlt)}">
 <svg class="route" aria-hidden="true"><defs><path id="order-route" pathLength="1"/></defs><use href="#order-route" class="route-base"/><use href="#order-route" class="packet one"/><use href="#order-route" class="packet two"/></svg>
 <div class="note in">
   <i class="wa">${use("wa")}</i>

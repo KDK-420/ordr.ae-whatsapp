@@ -1,6 +1,6 @@
 // Copy for distributors.ordr.ae: ordr for Distributors, which reads customer orders into draft sales orders.
 // `node website-src/build.mjs` renders it into website/distributors/. This is the landing page for adverts.
-// It has its own layout (landing.mjs, from the template in website/assets/dist): `land` holds the wording of
+// It has its own layout (landing.mjs, from the template in website/assets/landing): `land` holds the wording of
 // the template's sections, and the blocks, showcase and sections below it are the longer content further down.
 //
 // The product is new and in pilot (docs/PRD: "ORDR.ae for Distributors"), so the page offers a test on the

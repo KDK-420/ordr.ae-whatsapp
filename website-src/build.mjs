@@ -203,9 +203,9 @@ function document_({ lang, title, description, url, en, ar, ogTitle, ogDescripti
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
-${landing ? `  <link rel="preload" href="/assets/dist/inter.woff2" as="font" type="font/woff2" crossorigin>${lang === "ar" ? `
-  <link rel="preload" href="/assets/dist/arabic.woff2" as="font" type="font/woff2" crossorigin>` : ""}
-  <link rel="stylesheet" href="${asset("dist/landing.css")}">` : `  <link rel="preconnect" href="https://fonts.googleapis.com">
+${landing ? `  <link rel="preload" href="/assets/landing/inter.woff2" as="font" type="font/woff2" crossorigin>${lang === "ar" ? `
+  <link rel="preload" href="/assets/landing/arabic.woff2" as="font" type="font/woff2" crossorigin>` : ""}
+  <link rel="stylesheet" href="${asset("landing/landing.css")}">` : `  <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preload" as="style" href="${FONTS[lang]}" onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link rel="stylesheet" href="${FONTS[lang]}"></noscript>
@@ -215,7 +215,7 @@ ${landing ? `  <link rel="preload" href="/assets/dist/inter.woff2" as="font" typ
 </head>
 <body>
 ${body}
-${landing ? `  <script src="${asset("dist/landing.js")}" defer></script>` : `  <a class="wa-float" href="${CONTACT.wa[lang]}" target="_blank" rel="noopener" aria-label="${ui.waChat}">${ICONS.connect}<span>${ui.waChat}</span></a>
+${landing ? `  <script src="${asset("landing/landing.js")}" defer></script>` : `  <a class="wa-float" href="${CONTACT.wa[lang]}" target="_blank" rel="noopener" aria-label="${ui.waChat}">${ICONS.connect}<span>${ui.waChat}</span></a>
   <script src="${asset("site.js")}" defer></script>`}
 </body>
 </html>
