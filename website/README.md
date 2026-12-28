@@ -1,7 +1,9 @@
 # ordr.ae product website
 
 The public marketing site, in English and Arabic. `pos/` is served as pos.ordr.ae, `booking/` as
-booking.ordr.ae and `sales/` as sales.ordr.ae; everything else is ordr.ae.
+booking.ordr.ae, `sales/` as sales.ordr.ae and `distributors/` as distributors.ordr.ae; everything else is
+ordr.ae. `distributors/` is the landing page for adverts for ordr for Distributors, a product still in pilot:
+its copy (`website-src/distributors.mjs`) offers a test on past orders and its hero is a drawing, not a screenshot.
 Static HTML, CSS and JavaScript with no dependencies. It is separate from the product, which lives
 in `apps/`.
 

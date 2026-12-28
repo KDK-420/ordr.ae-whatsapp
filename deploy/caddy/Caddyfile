@@ -3,9 +3,9 @@
 #   everything else                           -> the dashboard (landing page, web chat, checkout, login, orders board)
 # api.ordr.ae is the developer host for mobile apps: everything goes to the API.
 #
-# ordr.ae, pos.ordr.ae, booking.ordr.ae and sales.ordr.ae are the product website: static files from
-# website/ in the checkout on the server, with the product sites in website/pos, website/booking and
-# website/sales.
+# ordr.ae, pos.ordr.ae, booking.ordr.ae, sales.ordr.ae and distributors.ordr.ae are the product website:
+# static files from website/ in the checkout on the server, with the product sites in website/pos,
+# website/booking, website/sales and website/distributors.
 #
 # DOMAIN gets a normal certificate. Customer pages (<slug>.ordr.ae) get theirs on the first visit, but only
 # after the API confirms that host belongs to a published site, so a random subdomain issues nothing.
@@ -80,6 +80,7 @@ ordr.ae {
 	redir /pos/* https://pos.ordr.ae/ permanent
 	redir /booking/* https://booking.ordr.ae/ permanent
 	redir /sales/* https://sales.ordr.ae/ permanent
+	redir /distributors/* https://distributors.ordr.ae/ permanent
 	redir /whatsapp-booking-system/ https://booking.ordr.ae/ permanent
 	redir /salon-booking-software/ https://booking.ordr.ae/salons/ permanent
 	redir /padel-court-booking-system/ https://booking.ordr.ae/padel/ permanent
@@ -108,6 +109,10 @@ booking.ordr.ae {
 
 sales.ordr.ae {
 	import product sales
+}
+
+distributors.ordr.ae {
+	import product distributors
 }
 
 www.ordr.ae {

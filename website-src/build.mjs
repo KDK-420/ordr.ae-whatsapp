@@ -12,7 +12,7 @@ import { pages as corePages } from "./pages.mjs";
 // The product pages plus the library: city pages, guides, blog posts and their hubs.
 const pages = [...corePages, ...libraryPages];
 
-const HOSTS = { main: "https://ordr.ae", pos: "https://pos.ordr.ae", booking: "https://booking.ordr.ae", sales: "https://sales.ordr.ae" };
+const HOSTS = { main: "https://ordr.ae", pos: "https://pos.ordr.ae", booking: "https://booking.ordr.ae", sales: "https://sales.ordr.ae", distributors: "https://distributors.ordr.ae" };
 const SITE = HOSTS.main;
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "website");
 const UPDATED = "2026-11-06";
@@ -127,8 +127,10 @@ const FORM = {
     types: ["سوبرماركت أو بقالة أو ميني ماركت", "مطعم أو مقهى أو مطبخ سحابي", "تموين أو فعاليات", "متجر أو متجر إلكتروني", "صالون أو سبا أو ملاعب أو حجوزات أخرى", "فندق أو منتجع", "أكاديمية أو حصص", "عيادة أو مركز طبي", "تجارة أو توزيع (فريق مبيعات)", "شحن أو توريد صناعي أو نفطي", "عقارات", "إدارة مرافق أو تنظيف", "تأسيس شركات أو استشارات"],
   },
 };
-function enquiryForm(lang) {
-  const f = FORM[lang];
+// A page can bring its own words for the form (`form` in its copy): the title, the line under it, the opening
+// line of the message, the kinds of business and the last question.
+function enquiryForm(lang, own = {}) {
+  const f = { ...FORM[lang], ...own };
   const field = (key, label, control, wide) => `<label class="enquiry-field${wide ? " wide" : ""}" data-key="${key}"><span>${label}</span>${control}</label>`;
   const select = (name, options) => `<select name="${name}" required><option value="">${f.choose}</option>${[...options, f.other].map((o) => `<option>${o}</option>`).join("")}</select>`;
   const optional = (label) => `${label} <em>(${f.optional})</em>`;
@@ -153,6 +155,13 @@ function shot(name, alt, { eager = false } = {}) {
   const [w, h] = SHOT_SIZE[name] ?? [1600, 1000];
   const phone = name === "store-phone";
   return `<figure class="shot${phone ? " shot-phone" : ""}">${phone ? "" : `<div class="shot-bar" aria-hidden="true"><i></i><i></i><i></i></div>`}<img src="${asset(`shots/${name}.webp`)}" width="${w}" height="${h}" alt="${attr(alt)}"${eager ? ` fetchpriority="high"` : ` loading="lazy"`} decoding="async"></figure>`;
+}
+
+// The review screen of ordr for Distributors as a drawing, since the product has no screenshots yet: the order
+// as it arrived on one side, the draft on the other. The caption under it says that it is a drawing.
+function draftMock(d) {
+  const rows = d.rows.map(([code, name, qty, unit, ok]) => `<tr${ok ? "" : ` class="flag"`}><td dir="ltr">${code}</td><td>${name}</td><td dir="ltr">${qty}</td><td>${unit}</td><td><span class="draft-state">${ok ? d.matched : d.check}</span></td></tr>`).join("");
+  return `<div class="draft-wrap"><figure class="shot draft-mock" role="img" aria-label="${attr(d.alt)}"><div class="shot-bar" aria-hidden="true"><i></i><i></i><i></i></div><div class="draft-panes"><div class="draft-source"><p class="draft-label">${d.sourceLabel}</p><div class="draft-message">${d.message.map((line) => `<span dir="auto">${text(line)}</span>`).join("")}</div></div><div class="draft-order"><p class="draft-label">${d.draftLabel}</p><table><thead><tr>${d.head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table><div class="draft-actions"><span class="draft-approve">${d.approve}</span><span>${d.ask}</span></div></div></div></figure><p class="draft-caption">${d.caption}</p></div>`;
 }
 
 function clock(start, minutes) {
@@ -233,7 +242,7 @@ function staticPhone(chat, lang) {
 
 function endCta(lang, c = {}) {
   const ui = UI[lang];
-  return `<section class="end-cta" id="get-started"><div class="shell"><div class="cta-panel"><div><h2>${c.closing ?? ui.closing}</h2><p>${c.closingSub ?? ui.closingSub}</p><p class="cta-contact">${ui.contactLine}</p><div class="contact-links">${contactLinks(lang)}</div></div><a class="button-primary" href="${DEMO_REQUEST[lang]}" target="_blank" rel="noopener">${ui.bookDemo} <span>${ui.out}</span></a></div></div></section>`;
+  return `<section class="end-cta" id="get-started"><div class="shell"><div class="cta-panel"><div><h2>${c.closing ?? ui.closing}</h2><p>${c.closingSub ?? ui.closingSub}</p><p class="cta-contact">${c.talk?.line ?? ui.contactLine}</p><div class="contact-links">${contactLinks(lang)}</div></div>${c.cta ? `<a class="button-primary" href="#enquiry">${c.cta} <span>${ui.next}</span></a>` : `<a class="button-primary" href="${DEMO_REQUEST[lang]}" target="_blank" rel="noopener">${ui.bookDemo} <span>${ui.out}</span></a>`}</div></div></section>`;
 }
 
 function footer(lang) {
@@ -330,12 +339,14 @@ function page(p, lang) {
   const index = c.index ? `<section class="section index-section"><div class="shell">${c.index.map((g) => `<div class="index-group"><h2>${g.href ? `<a href="${urlOf(g.href, lang)}">${g.h} <span>${ui.next}</span></a>` : g.h}</h2>${g.cards ? `<div class="industry-cards">${g.cards.map(card).join("")}</div>` : `<div class="link-grid">${g.links.map((slug) => `<a href="${urlOf(slug, lang)}">${byId(slug).label[lang]}</a>`).join("")}</div>`}</div>`).join("")}</div></section>
 ` : "";
   // Every page ends its article with how to reach us and, where one fits, a live demo.
-  const demos = p.demos ?? (p.slug === "sales-desk" ? [] : p.app || p.suite ? ["store"] : ["store", "chat"]);
-  const talk = `<aside class="talk"><div class="talk-main"><h3>${ui.contactTitle}</h3><p>${ui.contactLine}</p><div class="contact-links">${contactLinks(lang)}</div></div>${demos.length ? `<div class="talk-demos"><h3>${ui.demoTitle}</h3>${demos.map((d) => `<a href="${DEMOS[d].href}" target="_blank" rel="noopener">${DEMOS[d][lang]} <span>${ui.out}</span></a>`).join("")}</div>` : ""}${enquiryForm(lang)}</aside>`;
-  const heroVisual = c.hero ? shot(c.hero.img, c.hero.alt, { eager: true }) : c.chat ? staticPhone(c.chat, lang) : "";
+  const demos = p.demos ?? (p.slug === "sales-desk" || p.slug === "distributors" ? [] : p.app || p.suite ? ["store"] : ["store", "chat"]);
+  const talk = `<aside class="talk"><div class="talk-main"><h3>${c.talk?.title ?? ui.contactTitle}</h3><p>${c.talk?.line ?? ui.contactLine}</p><div class="contact-links">${contactLinks(lang)}</div></div>${demos.length ? `<div class="talk-demos"><h3>${ui.demoTitle}</h3>${demos.map((d) => `<a href="${DEMOS[d].href}" target="_blank" rel="noopener">${DEMOS[d][lang]} <span>${ui.out}</span></a>`).join("")}</div>` : ""}${enquiryForm(lang, c.form)}</aside>`;
+  const heroVisual = c.hero ? shot(c.hero.img, c.hero.alt, { eager: true }) : c.draft ? draftMock(c.draft) : c.chat ? staticPhone(c.chat, lang) : "";
+  // `cta` on a page sends its main button to the form on that page, not to the WhatsApp chat.
+  const mainButton = c.cta ? `<a class="button-primary" href="#enquiry">${c.cta} <span>${ui.next}</span></a>` : `<a class="button-primary" href="${DEMO_REQUEST[lang]}" target="_blank" rel="noopener">${ui.bookDemo} <span>${ui.next}</span></a>`;
   const libraryDemo = p.demos ? (p.demos[0] ? `<a class="watch" href="${DEMOS[p.demos[0]].href}" target="_blank" rel="noopener"><span class="watch-icon">▶</span> <span>${p.demos[0] === "chat" ? ui.browser : ui.liveStore}</span></a>` : `<a class="watch" href="${urlOf("sales-desk", lang)}"><span class="watch-icon">▶</span> <span>${ui.learnMore}</span></a>`) : "";
   const second = libraryDemo ? libraryDemo : c.second ? `<a class="watch" href="${c.second.href}"><span class="watch-icon">▶</span> <span>${c.second.text}</span></a>` : p.app || p.suite ? `<a class="watch" href="${STORE_DEMO}" target="_blank" rel="noopener"><span class="watch-icon">▶</span> <span>${ui.liveStore}</span></a>` : `<a class="watch" href="${BROWSER_DEMO}"><span class="watch-icon">▶</span> <span>${ui.browser}</span></a>`;
-  const body = `<section class="hero hero-page" id="home"><div class="shell">${topbar(lang, { base, logoHref: base, otherHref: urlOf(p.slug, other) })}<div class="stage ${c.hero ? "stage-shot" : c.chat ? "stage-page" : "stage-text"}"><div class="hero-copy"><nav class="crumbs" aria-label="${ui.crumbs}"><a href="${base}">${ui.home}</a> <span aria-hidden="true">/</span> ${parent ? `<a href="${urlOf(parent.slug, lang)}">${parent.label[lang]}</a> <span aria-hidden="true">/</span> ` : ""}<span aria-current="page">${p.label[lang]}</span></nav><h1>${c.h1}</h1><p>${c.lead}</p><div class="cta-row"><a class="button-primary" href="${DEMO_REQUEST[lang]}" target="_blank" rel="noopener">${ui.bookDemo} <span>${ui.next}</span></a>${second}</div><p class="hero-note">${c.note ?? ui.note}</p></div>${heroVisual}</div></div></section>
+  const body = `<section class="hero hero-page" id="home"><div class="shell">${topbar(lang, { base, logoHref: base, otherHref: urlOf(p.slug, other) })}<div class="stage ${c.hero || c.draft ? "stage-shot" : c.chat ? "stage-page" : "stage-text"}"><div class="hero-copy"><nav class="crumbs" aria-label="${ui.crumbs}"><a href="${base}">${ui.home}</a> <span aria-hidden="true">/</span> ${parent ? `<a href="${urlOf(parent.slug, lang)}">${parent.label[lang]}</a> <span aria-hidden="true">/</span> ` : ""}<span aria-current="page">${p.label[lang]}</span></nav><h1>${c.h1}</h1><p>${c.lead}</p><div class="cta-row">${mainButton}${second}</div><p class="hero-note">${c.note ?? ui.note}</p></div>${heroVisual}</div></div></section>
 <main>
 ${modules}${showcase}${index}${children ? `<section class="section products-section"><div class="shell"><div class="section-header"><div><p class="section-label">${ui.industries}</p><h2>${c.childrenTitle}</h2></div></div><div class="industry-cards${p.children.length === 4 ? " cols-4" : ""}">${children}</div><p class="also"><strong>${ui.alsoFor}</strong> ${c.also} <a href="${urlOf("industries", lang)}">${ui.allIndustries}</a></p></div></section>
 ` : ""}<section class="section"><div class="shell faq-grid"><div class="article-side"><p class="section-label">${ui.detail}</p><p class="article-title">${p.label[lang]}</p></div><div class="article">${sections}${talk}</div></div></section>
@@ -371,7 +382,8 @@ function write(path, content) {
   writeFileSync(file, content);
 }
 
-// pos.ordr.ae, booking.ordr.ae and sales.ordr.ae are served from website/pos, website/booking and website/sales.
+// pos.ordr.ae, booking.ordr.ae, sales.ordr.ae and distributors.ordr.ae are served from website/pos,
+// website/booking, website/sales and website/distributors.
 const folder = (host) => (host === "main" ? "" : `${host}/`);
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -1,4 +1,4 @@
-# Publish website/ to ordr.ae, pos.ordr.ae, booking.ordr.ae and sales.ordr.ae. Caddy serves the folder straight from the checkout on the server, so
+# Publish website/ to ordr.ae, pos.ordr.ae, booking.ordr.ae, sales.ordr.ae and distributors.ordr.ae. Caddy serves the folder straight from the checkout on the server, so
 # this updates only those files: no build, no container restart, and the app is not touched.
 name: Website
 

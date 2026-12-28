@@ -208,3 +208,23 @@ html[dir="rtl"] .enquiry-field select{background-position:left 14px center}
 .enquiry-send:disabled{opacity:.6;cursor:default;transform:none}
 .article .enquiry .enquiry-done a{color:inherit;text-decoration:underline}
 .article .talk .enquiry-send.plain{color:#fff}
+.draft-wrap{min-width:0}
+.draft-mock{color:var(--ink);font-size:13px;line-height:1.45}
+.draft-panes{display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr)}
+.draft-source{background:#efeae2;padding:18px 16px;border-inline-end:1px solid #dfe7e3}
+.draft-order{padding:18px 16px;min-width:0}
+.draft-label{font-size:11px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:#1f7354;margin:0 0 12px}
+html[lang=ar] .draft-label{letter-spacing:0;font-size:12px}
+.draft-message{background:#fff;border-radius:4px 14px 14px 14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;box-shadow:0 1px 1px #0000001a}
+.draft-order table{width:100%;border-collapse:collapse}
+.draft-order th{text-align:start;font-size:11px;color:var(--muted);font-weight:700;padding:0 6px 8px}
+.draft-order td{padding:9px 6px;border-top:1px solid #edf1ef;vertical-align:top}
+.draft-order td:first-child{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:#51605a;white-space:nowrap}
+.draft-state{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;background:#e2f6ec;color:#12754d;white-space:nowrap}
+.draft-order tr.flag td{background:#fff7e6}
+.draft-order tr.flag .draft-state{background:#ffe3a8;color:#7a4b00}
+.draft-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.draft-actions span{font-size:12px;font-weight:700;padding:8px 14px;border-radius:10px;border:1px solid #cfdcd6}
+.draft-actions .draft-approve{background:var(--green);border-color:var(--green);color:#082c1c}
+.draft-caption{font-size:13px;color:#aab4bb;margin:14px 0 0;text-align:center}
+@media(max-width:650px){.draft-panes{grid-template-columns:1fr}.draft-source{border-inline-end:0;border-bottom:1px solid #dfe7e3}.draft-order th:first-child,.draft-order td:first-child{display:none}}
