@@ -27,7 +27,7 @@ export const home = {
     statsLabel: "Platform highlights",
     stats: [
       ["24/7", "Customer conversations, even after hours"],
-      ["3 products", "POS, Booking and Sales Desk, built for your workflow"],
+      ["4 products", "POS, Booking, Sales Desk and Distributors, built for your workflow"],
       ["AR + EN", "Support customers in Arabic and English"],
       ["Human handoff", "Bring your team in when it matters"],
     ],
@@ -43,8 +43,8 @@ export const home = {
     },
     products: {
       label: "Meet the products",
-      h2: "One platform.<br>Three products on WhatsApp.",
-      intro: "Built for the way service businesses, shops and field sales teams actually work, without forcing anyone to use another app.",
+      h2: "One platform.<br>Four products on WhatsApp.",
+      intro: "Built for the way service businesses, shops, field sales teams and distributors actually work, without forcing anyone to use another app.",
       pos: {
         pill: "For restaurants & shops",
         p: "The till, the kitchen screen, stock, your own ordering website and WhatsApp ordering, working as one system. For restaurants, cafés and coffee shops, with WhatsApp ordering for grocery stores and shops.",
@@ -73,6 +73,20 @@ export const home = {
         approve: "Approve",
         reject: "Reject",
         note: "✓ Approved by the manager",
+      },
+      dist: {
+        pill: "For distributors · in pilot",
+        name: "ordr for Distributors",
+        p: "Your customers order by WhatsApp message, PDF and Excel sheet. ordr reads each order, matches every line to your product list and prepares a draft sales order. Your coordinator checks it and approves, and nothing reaches your system without a person.",
+        link: "Explore ordr for Distributors",
+        title: "Draft order",
+        customer: "Restaurant, Al Barsha",
+        rows: [["Chicken breast, frozen, 2 kg × 6", "10 cartons"], ["Sunflower oil, 1.8 L × 6", "5 cartons"]],
+        matched: "Matched",
+        reason: "“the usual cheese”: which product?",
+        approve: "Approve",
+        ask: "Ask the customer",
+        note: "✓ Checked by a person",
       },
     },
     suite: {
@@ -166,7 +180,7 @@ export const home = {
     statsLabel: "أبرز مزايا المنصة",
     stats: [
       ["24/7", "محادثات مع العملاء، حتى بعد ساعات العمل"],
-      ["3 منتجات", "POS وBooking وSales Desk مصممة لطريقة عملك"],
+      ["4 منتجات", "POS وBooking وSales Desk وDistributors مصممة لطريقة عملك"],
       ["عربي + English", "خدمة عملائك بالعربية والإنجليزية"],
       ["تحويل إلى موظف", "أدخل فريقك عندما يهم الأمر"],
     ],
@@ -182,8 +196,8 @@ export const home = {
     },
     products: {
       label: "تعرّف على المنتجات",
-      h2: "منصة واحدة.<br>ثلاثة منتجات على واتساب.",
-      intro: "مصمم للطريقة التي تعمل بها أعمال الخدمات والمتاجر وفرق المبيعات الميدانية فعلاً، دون إجبار أحد على استخدام تطبيق آخر.",
+      h2: "منصة واحدة.<br>أربعة منتجات على واتساب.",
+      intro: "مصمم للطريقة التي تعمل بها أعمال الخدمات والمتاجر وفرق المبيعات الميدانية والموزعون فعلاً، دون إجبار أحد على استخدام تطبيق آخر.",
       pos: {
         pill: "للمطاعم والمتاجر",
         p: "الكاشير وشاشة المطبخ والمخزون وموقع الطلبات الخاص بك وطلبات واتساب، تعمل كنظام واحد. للمطاعم والمقاهي ومحلات القهوة، مع طلبات واتساب للبقالات والمتاجر.",
@@ -212,6 +226,20 @@ export const home = {
         approve: "موافقة",
         reject: "رفض",
         note: "✓ وافق المدير",
+      },
+      dist: {
+        pill: "للموزعين · مرحلة تجريبية",
+        name: "ordr للموزعين",
+        p: "يرسل عملاؤك طلباتهم في رسالة واتساب أو ملف PDF أو جدول Excel. يقرأ ordr كل طلب، ويطابق كل سطر مع قائمة منتجاتك، ويجهّز مسودة أمر بيع. يراجعها منسق الطلبات ثم يعتمدها، ولا يصل شيء إلى نظامك دون موظف.",
+        link: "استكشف ordr للموزعين",
+        title: "مسودة الطلب",
+        customer: "مطعم، البرشاء",
+        rows: [["صدور دجاج مجمدة، 2 كجم × 6", "10 كراتين"], ["زيت دوار الشمس، 1.8 لتر × 6", "5 كراتين"]],
+        matched: "مطابق",
+        reason: "«the usual cheese»: أي منتج؟",
+        approve: "اعتماد",
+        ask: "اسأل العميل",
+        note: "✓ راجعه موظف",
       },
     },
     suite: {
