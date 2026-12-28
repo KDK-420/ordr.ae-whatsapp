@@ -3,7 +3,7 @@
 
 export const home = {
   // When the home pages last changed, for the sitemap.
-  updated: "2026-12-21",
+  updated: "2026-12-28",
   en: {
     title: "AI WhatsApp Assistant, Bookings and Restaurant POS, UAE | ordr.ae",
     description: "An AI assistant on WhatsApp for bookings and orders, and a full restaurant system: point of sale, kitchen display, inventory and your own ordering website.",
@@ -27,7 +27,7 @@ export const home = {
     statsLabel: "Platform highlights",
     stats: [
       ["24/7", "Customer conversations, even after hours"],
-      ["4 products", "POS, Booking, Sales Desk and Distributors, built for your workflow"],
+      ["4 products", "POS and Booking for small businesses, Sales Desk and Distributors for larger companies"],
       ["AR + EN", "Support customers in Arabic and English"],
       ["Human handoff", "Bring your team in when it matters"],
     ],
@@ -43,8 +43,17 @@ export const home = {
     },
     products: {
       label: "Meet the products",
-      h2: "One platform.<br>Four products on WhatsApp.",
-      intro: "Built for the way service businesses, shops, field sales teams and distributors actually work, without forcing anyone to use another app.",
+      h2: "One platform.<br>Two ways to work on WhatsApp.",
+      intro: "Ready-made tools for small businesses, and order and sales desks for larger companies, without forcing anyone to use another app.",
+      small: {
+        h3: "Everyday tools for restaurants, shops and service businesses.",
+        p: "Ready-made and quick to set up. Take orders and bookings on WhatsApp, run the counter, and keep your team in the conversation.",
+        also: [["guides/whatsapp-class-booking-for-academies", "Academies & classes"], ["guides/events-whatsapp-enquiry-capture", "Events & catering"], ["grocery-whatsapp-ordering", "Grocery stores"]],
+      },
+      enterprise: {
+        h3: "Order and sales desks for distributors and field sales teams.",
+        p: "Set up around your own product list, price list and approval rules. Your team stays in charge of every order and quotation.",
+      },
       pos: {
         pill: "For restaurants & shops",
         p: "The till, the kitchen screen, stock, your own ordering website and WhatsApp ordering, working as one system. For restaurants, cafés and coffee shops, with WhatsApp ordering for grocery stores and shops.",
@@ -139,6 +148,7 @@ export const home = {
     faqIntro: "A quick overview of how ordr can fit into your business.",
     faq: [
       ["What is ordr?", "ordr is an AI-assisted business platform that helps you respond to customers and handle bookings or orders through WhatsApp."],
+      ["Is ordr only for small businesses?", "No. ordr POS and ordr Booking are ready-made tools for restaurants, shops, salons, courts and hotels. For distributors and field sales teams there are two enterprise services, <a href=\"{{distributors}}\">ordr for Distributors</a> and <a href=\"{{sales-desk}}\">ordr Sales Desk</a>, set up around your own product list, price list and approval rules."],
       ["What is the difference between POS and Booking?", "ordr POS is for restaurants, cafés and shops: a till, a kitchen display, inventory, your own ordering website and WhatsApp ordering. ordr Booking is for appointments, courts and rooms."],
       ["Can it answer in Arabic and English?", "Yes. The platform is designed to serve customers in both Arabic and English, and it follows the language of the customer's latest message, including voice notes. Other languages aren't supported yet."],
       ["What happens when a customer needs a person?", "The assistant can hand the conversation over to your team when human assistance is required. It alerts your staff on WhatsApp and on their phones, and they reply from the inbox with the whole conversation in front of them."],
@@ -180,7 +190,7 @@ export const home = {
     statsLabel: "أبرز مزايا المنصة",
     stats: [
       ["24/7", "محادثات مع العملاء، حتى بعد ساعات العمل"],
-      ["4 منتجات", "POS وBooking وSales Desk وDistributors مصممة لطريقة عملك"],
+      ["4 منتجات", "POS وBooking للأعمال الصغيرة، وSales Desk وDistributors للشركات الأكبر"],
       ["عربي + English", "خدمة عملائك بالعربية والإنجليزية"],
       ["تحويل إلى موظف", "أدخل فريقك عندما يهم الأمر"],
     ],
@@ -196,8 +206,17 @@ export const home = {
     },
     products: {
       label: "تعرّف على المنتجات",
-      h2: "منصة واحدة.<br>أربعة منتجات على واتساب.",
-      intro: "مصمم للطريقة التي تعمل بها أعمال الخدمات والمتاجر وفرق المبيعات الميدانية والموزعون فعلاً، دون إجبار أحد على استخدام تطبيق آخر.",
+      h2: "منصة واحدة.<br>طريقتان للعمل على واتساب.",
+      intro: "أدوات جاهزة للأعمال الصغيرة، ومكاتب طلبات ومبيعات للشركات الأكبر، دون إجبار أحد على استخدام تطبيق آخر.",
+      small: {
+        h3: "أدوات يومية للمطاعم والمتاجر وأعمال الخدمات.",
+        p: "جاهزة وسريعة الإعداد. استقبل الطلبات والحجوزات عبر واتساب، وأدر نقطة البيع، وأبقِ فريقك حاضراً في المحادثة.",
+        also: [["guides/whatsapp-class-booking-for-academies", "الأكاديميات والحصص"], ["guides/events-whatsapp-enquiry-capture", "الفعاليات والتموين"], ["grocery-whatsapp-ordering", "البقالات"]],
+      },
+      enterprise: {
+        h3: "مكاتب طلبات ومبيعات للموزعين وفرق المبيعات الميدانية.",
+        p: "تُجهَّز حول قائمة منتجاتك وقائمة أسعارك وقواعد الموافقة لديك. ويبقى فريقك صاحب القرار في كل طلب وكل عرض سعر.",
+      },
       pos: {
         pill: "للمطاعم والمتاجر",
         p: "الكاشير وشاشة المطبخ والمخزون وموقع الطلبات الخاص بك وطلبات واتساب، تعمل كنظام واحد. للمطاعم والمقاهي ومحلات القهوة، مع طلبات واتساب للبقالات والمتاجر.",
@@ -292,6 +311,7 @@ export const home = {
     faqIntro: "نظرة سريعة على الطريقة التي يناسب بها ordr عملك.",
     faq: [
       ["ما هو ordr؟", "ordr منصة أعمال مدعومة بالذكاء الاصطناعي تساعدك على الرد على العملاء وإدارة الحجوزات أو الطلبات عبر واتساب."],
+      ["هل ordr للأعمال الصغيرة فقط؟", "لا. ordr POS وordr Booking أدوات جاهزة للمطاعم والمتاجر والصالونات والملاعب والفنادق. وللموزعين وفرق المبيعات الميدانية خدمتان للمؤسسات، <a href=\"{{distributors}}\">ordr للموزعين</a> و<a href=\"{{sales-desk}}\">ordr Sales Desk</a>، تُجهَّزان حول قائمة منتجاتك وقائمة أسعارك وقواعد الموافقة لديك."],
       ["ما الفرق بين POS وBooking؟", "ordr POS للمطاعم والمقاهي والمتاجر: كاشير وشاشة مطبخ ومخزون وموقع طلبات خاص بك وطلبات واتساب. أما ordr Booking فللمواعيد والملاعب والغرف."],
       ["هل يرد بالعربية والإنجليزية؟", "نعم. صُممت المنصة لخدمة العملاء بالعربية والإنجليزية، وتتبع لغة آخر رسالة من العميل، بما في ذلك الرسائل الصوتية. اللغات الأخرى غير مدعومة بعد."],
       ["ماذا يحدث عندما يحتاج العميل إلى موظف؟", "يحوّل المساعد المحادثة إلى فريقك عند الحاجة، وينبّه موظفيك على واتساب وعلى هواتفهم، فيردون من صندوق الوارد والمحادثة كاملة أمامهم."],
