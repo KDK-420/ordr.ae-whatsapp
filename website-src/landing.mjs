@@ -28,8 +28,12 @@ export function landingBody(p, lang, h) {
   const logo = `<span>ordr<span>.ae</span></span>`;
   const block = (label) => c.blocks.find((b) => b.key === label);
   const systems = block("systems");
+  // The hero animation plays the first order; the script swaps in the others, one per loop.
+  const orders = [[L.note.parts[0], L.note.parts[1], L.note.match[0][1], L.note.match[1][1]], ...(L.note.more ?? [])];
 
   const head = (b) => `<div class="m-head"><div class="kicker">${b.label}</div><h2>${b.title}</h2>${b.intro ? `<p>${b.intro}</p>` : ""}</div>`;
+  const ind = block("industries");
+  const industries = ind ? `<section class="m-soft" id="${ind.id}"><div class="wrap space">${head(ind)}<div class="trades">${ind.items.map(([name, written, code, product]) => `<div class="trade"><h3>${name}</h3><small>${ind.written}</small><q>${written}</q><small>${ind.matched}</small><p><bdi dir="ltr">${code}</bdi><span>${product}</span></p></div>`).join("")}</div><p class="footnote">${ind.foot}</p></div></section>` : "";
   const cards = (b, soft) => `<section${soft ? ` class="m-soft"` : ""}${b.id ? ` id="${b.id}"` : ""}><div class="wrap space">${head(b)}<div class="m-cards c${b.cards.length}">${b.cards.map(([icon, title, line, status], i) => `<div class="m-card">${b.numbered ? `<span class="m-step">${i + 1}</span>` : status ? `<div class="m-top">${ICONS[icon]}<span class="m-chip m-${STATUS[status]}">${L.status[status]}</span></div>` : ICONS[icon]}<h3>${title}</h3><p>${links(line, lang)}</p></div>`).join("")}</div></div></section>`;
   // Where a job stands: in the paid pilot, running today (Sales Desk), or built after a pilot.
   const STATUS = { pilot: "ok", today: "file", later: "done" };
@@ -57,7 +61,7 @@ export function landingBody(p, lang, h) {
 <div class="actions"><button class="btn primary" data-lead="hero">${L.cta}</button><a class="btn watch" href="#demo">${use("play")}<span>${L.watch}</span></a></div>
 <div class="checks">${L.checks.map((x) => `<span>${use("check")}<span>${x}</span></span>`).join("")}</div>
 </div>
-<div class="art">
+<div class="art" data-orders="${attr(JSON.stringify(orders))}">
 <img fetchpriority="high" src="${asset("landing/warehouse.webp")}" width="1462" height="1076" alt="${attr(L.imgAlt)}">
 <svg class="route" aria-hidden="true"><defs><path id="order-route" pathLength="1"/></defs><use href="#order-route" class="route-base"/><use href="#order-route" class="packet one"/><use href="#order-route" class="packet two"/></svg>
 <div class="note in">
@@ -87,6 +91,7 @@ export function landingBody(p, lang, h) {
 <section class="systems" id="systems">
 <div class="wrap"><p>${L.systems}</p>
 <div class="brands real" dir="ltr">${systems.logos.filter(([, file]) => file).map(([name, file, size]) => `<img src="${asset(`erp/${file}`)}" alt="${attr(name)}" loading="lazy" style="--h:${Math.round((size ?? 34) * 0.86)}px">`).join("")}</div></div></section>
+${industries}
 <section class="wrap space" id="demo">
 <div class="center"><div class="kicker">${L.demo.kicker}</div>
 <h2>${L.demo.h2}</h2>

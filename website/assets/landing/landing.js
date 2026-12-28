@@ -8,19 +8,20 @@ const t=(en,ar)=>arabic?ar:en;
 const track=(event,detail={})=>{(window.dataLayer=window.dataLayer||[]).push({event,language:arabic?'ar':'en',...detail})};
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
 
-// The sample order. Three formats, each with two lines that match and one that a person has to settle.
+// The sample order. Three formats from three trades (a café, a contractor, a garage), each with two lines
+// that match and one that a person has to settle.
 function example(){
  all('[data-format]').forEach((btn,i)=>btn.setAttribute('aria-pressed',i===format));
  const data=[
   [['Milk, 1 L','حليب، ١ لتر','MK-100','10 cartons','١٠ كراتين'],['Orange juice, 1 L','عصير برتقال، ١ لتر','OJ-100','5 cases','٥ صناديق'],['“Usual cheese”','«الجبن المعتاد»','2 blocks','قطعتان','Cheddar','شيدر','Mozzarella','موزاريلا']],
-  [['Basmati rice, 20 kg','أرز بسمتي، ٢٠ كغ','BR-200','8 bags','٨ أكياس'],['Sunflower oil, 5 L','زيت دوار الشمس، ٥ لتر','SO-500','3 cases','٣ صناديق'],['“Flour”','«طحين»','4 bags','٤ أكياس','Plain flour','طحين أبيض','Bread flour','طحين خبز']],
-  [['Paper cup, 8 oz','كوب ورقي، ٨ أونصات','PC-080','12 packs','١٢ عبوة'],['Napkins, 2-ply','مناديل، طبقتان','NP-020','6 packs','٦ عبوات'],['“Lids”','«أغطية»','10 packs','١٠ عبوات','Flat lids','أغطية مسطحة','Dome lids','أغطية مقببة']]
+  [['Portland cement, 50 kg','إسمنت بورتلاندي، ٥٠ كغ','CM-500','40 bags','٤٠ كيساً'],['Gypsum board, 12.5 mm','ألواح جبس، ١٢٫٥ مم','GB-125','60 sheets','٦٠ لوحاً'],['“Tile adhesive”','«لاصق بلاط»','25 bags','٢٥ كيساً','Tile adhesive, standard','لاصق بلاط عادي','Tile adhesive, flexible','لاصق بلاط مرن']],
+  [['Oil filter, 1.6 L petrol','فلتر زيت، بنزين ١٫٦ لتر','OF-160','24 pcs','٢٤ قطعة'],['Brake pad set, front','طقم فحمات فرامل أمامية','BP-F12','12 sets','١٢ طقماً'],['“Wiper blades”','«مساحات زجاج»','20 pcs','٢٠ قطعة','Wiper blade, 18 in','مساحة زجاج ١٨ بوصة','Wiper blade, 22 in','مساحة زجاج ٢٢ بوصة']]
  ][format];
  const last=data[2],qty=t(last[2],last[3]);
  $('#received').innerHTML=[
  '<div class="message"><b>'+t('Marina Café','مقهى المارينا')+'</b>'+t('Hi, for tomorrow please:<br>10 ctn milk 1L<br><bdi dir="rtl">٥ صناديق عصير برتقال ١ لتر</bdi><br>2 blocks of the usual cheese','السلام عليكم، طلبنا لبكرة<br><bdi dir="ltr">10 ctn milk 1L</bdi><br>٥ صناديق عصير برتقال ١ لتر<br>قطعتين من الجبن المعتاد')+'<time>09:42</time></div>',
- '<div class="paper"><b>'+t('Purchase order #423','أمر شراء رقم ٤٢٣')+'</b>'+t('8 bags basmati rice 20kg<br>3 cases sunflower oil 5L<br>4 bags flour','٨ أكياس أرز بسمتي ٢٠ كغ<br>٣ صناديق زيت دوار الشمس ٥ لتر<br>٤ أكياس طحين')+'</div>',
- '<table><tr><th>'+t('Item','الصنف')+'</th><th>'+t('Packs','العبوات')+'</th></tr><tr><td>'+t('8oz paper cups','أكواب ورقية ٨ أونصات')+'</td><td>12</td></tr><tr><td>'+t('2 ply napkins','مناديل طبقتان')+'</td><td>6</td></tr><tr><td>'+t('Lids','أغطية')+'</td><td>10</td></tr></table>'
+ '<div class="paper"><b>'+t('Purchase order #423','أمر شراء رقم ٤٢٣')+'</b>'+t('40 bags cement 50kg<br>60 sheets gypsum board 12.5mm<br>25 bags tile adhesive','٤٠ كيس إسمنت ٥٠ كغ<br>٦٠ لوح جبس ١٢٫٥ مم<br>٢٥ كيس لاصق بلاط')+'</div>',
+ '<table><tr><th>'+t('Item','الصنف')+'</th><th>'+t('Qty','الكمية')+'</th></tr><tr><td>'+t('Oil filter 1.6 petrol','فلتر زيت ١٫٦ بنزين')+'</td><td>24</td></tr><tr><td>'+t('Front brake pads','فحمات فرامل أمامية')+'</td><td>12</td></tr><tr><td>'+t('Wiper blades','مساحات زجاج')+'</td><td>20</td></tr></table>'
  ][format];
  $('#lines').innerHTML=data.slice(0,2).map(row=>'<div class="line"><div>'+t(row[0],row[1])+'<small><bdi>'+row[2]+'</bdi> · '+t(row[3],row[4])+'</small></div><i>'+icon('check')+'</i></div>').join('')+
  '<div class="line"><div>'+t(last[0],last[1])+'<small>'+qty+'</small></div><select id="resolve" aria-label="'+t('Select the product','اختر المنتج')+'"><option value="">'+t('Select product','اختر المنتج')+'</option><option value="1">'+t(last[4],last[5])+'</option><option value="2">'+t(last[6],last[7])+'</option></select></div>';
@@ -144,5 +145,14 @@ example();calculate();
     toggle.title=text;
   }
   toggle.addEventListener('click',()=>{scene.classList.toggle('paused');label()});
+  // Each loop of the animation shows an order from another trade. The swap happens as a loop starts, while
+  // the finished draft from the loop before is still on show.
+  const orders=JSON.parse(scene.dataset.orders||'[]'),parts=scene.querySelectorAll('.order-part');
+  const matches=['.milk small','.juice small'].map(s=>scene.querySelector('.phases '+s));
+  let turn=0;
+  if(orders.length>1&&parts.length===2)scene.querySelector('.phases .ready').addEventListener('animationiteration',()=>{
+    const o=orders[turn=(turn+1)%orders.length];
+    parts[0].textContent=o[0];parts[1].textContent=o[1];matches[0].textContent=o[2];matches[1].textContent=o[3];
+  });
   label();
 })();
