@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { home } from "./home.mjs";
 import { ICONS } from "./icons.mjs";
 import { libraryLinks, libraryPages, libraryText } from "./library/index.mjs";
+import { landingBody } from "./landing.mjs";
 import { pages as corePages } from "./pages.mjs";
 
 // The product pages plus the library: city pages, guides, blog posts and their hubs.
@@ -178,7 +179,7 @@ function clock(start, minutes) {
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
-function document_({ lang, title, description, url, en, ar, ogTitle, ogDescription, ogType, graph, body }) {
+function document_({ lang, title, description, url, en, ar, ogTitle, ogDescription, ogType, graph, body, landing = false }) {
   const ui = UI[lang];
   return `<!doctype html>
 <html lang="${lang}" dir="${ui.dir}">
@@ -202,18 +203,20 @@ function document_({ lang, title, description, url, en, ar, ogTitle, ogDescripti
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
+${landing ? `  <link rel="preload" href="/assets/dist/inter.woff2" as="font" type="font/woff2" crossorigin>${lang === "ar" ? `
+  <link rel="preload" href="/assets/dist/arabic.woff2" as="font" type="font/woff2" crossorigin>` : ""}
+  <link rel="stylesheet" href="${asset("dist/landing.css")}">` : `  <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preload" as="style" href="${FONTS[lang]}" onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link rel="stylesheet" href="${FONTS[lang]}"></noscript>
-  <link rel="stylesheet" href="${asset("styles.css")}">
+  <link rel="stylesheet" href="${asset("styles.css")}">`}
   <script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": graph })}</script>${ANALYTICS.plausibleDomain ? `
   <script defer data-domain="${ANALYTICS.plausibleDomain}" src="https://plausible.io/js/script.js"></script>` : ""}
 </head>
 <body>
 ${body}
-  <a class="wa-float" href="${CONTACT.wa[lang]}" target="_blank" rel="noopener" aria-label="${ui.waChat}">${ICONS.connect}<span>${ui.waChat}</span></a>
-  <script src="${asset("site.js")}" defer></script>
+${landing ? `  <script src="${asset("dist/landing.js")}" defer></script>` : `  <a class="wa-float" href="${CONTACT.wa[lang]}" target="_blank" rel="noopener" aria-label="${ui.waChat}">${ICONS.connect}<span>${ui.waChat}</span></a>
+  <script src="${asset("site.js")}" defer></script>`}
 </body>
 </html>
 `;
@@ -336,6 +339,11 @@ function page(p, lang) {
   }
   if (p.software) {
     graph.push({ "@type": "SoftwareApplication", name: p.software, applicationCategory: "BusinessApplication", operatingSystem: "Web browser, WhatsApp", description: c.description, url, inLanguage: lang, image: `${HOSTS[p.host]}/assets/shots/${c.showcase[0].img}.webp`, publisher: { "@type": "Organization", name: "ordr.ae", url: SITE } });
+  }
+  // A landing page brings its own layout, styles and script (landing.mjs); it shares only the head.
+  if (p.landing) {
+    const body = landingBody(p, lang, { ICONS, attr, links, asset, waNumber: "971501122420", phone: CONTACT.phone, email: CONTACT.email, api: ENQUIRY_API, home: homeOf(lang), otherUrl: urlOf(p.slug, other) });
+    return document_({ lang, title: c.title, description: c.description, url, en: urlOf(p.slug, "en"), ar: urlOf(p.slug, "ar"), ogTitle: c.title, ogDescription: c.description, ogType: "website", graph, body, landing: true });
   }
   const ticks = (items) => (items ? `<ul class="ticks">${items.map((t) => `<li>${links(t, lang)}</li>`).join("")}</ul>` : "");
   const sections = c.sections.map((s) => `<h2>${s.h}</h2><p>${links(s.p, lang)}</p>${ticks(s.ticks)}${s.img ? shot(s.img, s.alt) : ""}`).join("");
