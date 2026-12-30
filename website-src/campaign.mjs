@@ -71,7 +71,7 @@ ${cards(block("why"), true)}
 <section class="end"><div class="wrap space center"><div class="kicker">${L.end.kicker}</div><h2>${L.end.h2}</h2>
 <p>${L.end.p}</p>
 <button class="btn primary" data-lead="footer">${L.end.cta}</button></div>
-<footer class="wrap"><a href="${h.home}" class="logo" dir="ltr">${logo}</a><span>${L.place}</span><a class="m-quiet" href="${h.product}">${L.fullPage}</a><a class="m-quiet" href="${h.home}">${L.allProducts}</a><a href="mailto:${h.email}">${h.email}</a><a href="${tel}" dir="ltr">${h.phone}</a></footer></section>
+<footer class="wrap"><a href="${h.home}" class="logo" dir="ltr">${logo}</a><span>${L.place}</span>${h.product === h.home ? "" : `<a class="m-quiet" href="${h.product}">${L.fullPage}</a>`}<a class="m-quiet" href="${h.home}">${L.allProducts}</a><a href="mailto:${h.email}">${h.email}</a><a href="${tel}" dir="ltr">${h.phone}</a></footer></section>
 </main>
 <a class="m-float" data-contact="float" href="${wa}" target="_blank" rel="noopener" aria-label="${attr(L.contact.float)}">${use("wa")}<span>${L.contact.float}</span></a>
 <dialog id="lead" aria-labelledby="lead-title"><form id="request" data-api="${h.api}" data-copy="${attr(JSON.stringify(strings))}">

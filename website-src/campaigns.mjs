@@ -1,14 +1,15 @@
-// The campaign landing pages: one per product, where adverts land. Rendered by campaign.mjs into website/go/.
+// The campaign landing pages, where adverts land. Rendered by campaign.mjs into website/go/.
 // They are kept out of search results and the sitemap (build.mjs), so they do not compete with the product pages.
 //
-// The wording follows what people in the UAE search for (research of December 2026): they type the category and
-// a place ("restaurant pos system dubai", "crm software in uae") far more than an AI phrase, so each page names
-// the category first and the AI second. The one AI phrase with local demand is "AI receptionist", so the booking
-// page leads with it and says plainly that it works on WhatsApp and not on phone calls.
+// The wording follows what people in the UAE search for (research of December 2026). The two company pages take
+// the two terms with the most measured searches, "ai automation" and "whatsapp chatbot". The booking page leads
+// with "AI receptionist", the one AI product phrase with local demand, and says plainly that it works on WhatsApp
+// and not on phone calls. The sales page leads with the category people type, CRM, and puts the AI second.
 //
-// Every claim is taken from the product pages (pages.mjs, sales.mjs); the screens, the questions and their answers
-// are reused from them so the two never disagree. The chats in the hero are made-up examples. No prices, no
-// results, no customer names, no competitor names.
+// Every claim is taken from the home and product pages (home.mjs, pages.mjs, sales.mjs); the screens, the
+// questions and their answers are reused from them so the two never disagree. The chats in the hero are made-up
+// examples. No prices, no results, no customer names, no competitor names.
+import { home } from "./home.mjs";
 import { pages } from "./pages.mjs";
 import { salesDesk } from "./sales.mjs";
 
@@ -54,112 +55,11 @@ const COMMON = {
 // A page's own wording on top of the shared wording; `form.intro` is the WhatsApp message the visitor sends.
 const land = (lang, own) => ({ ...COMMON[lang], ...own, form: { ...COMMON[lang].form, ...own.form } });
 
-const POS_LABELS = {
-  en: { "restaurant-pos-system": "Point of sale", "kitchen-display-system": "Kitchen display", "restaurant-inventory": "Inventory", "online-ordering-system": "Online ordering" },
-  ar: { "restaurant-pos-system": "نقطة البيع", "kitchen-display-system": "شاشة المطبخ", "restaurant-inventory": "المخزون", "online-ordering-system": "الطلبات الإلكترونية" },
-};
-const posScreens = (lang) => pos[lang].showcase.map((s) => ({ ...s, label: POS_LABELS[lang][s.slug] }));
+// The kitchen screen, from the ordr POS page: where an order taken on WhatsApp ends up.
+const kitchen = (lang, label) => ({ ...pos[lang].showcase.find((x) => x.slug === "kitchen-display-system"), label });
 const DRAWING = { en: "A drawing, not a screenshot.", ar: "رسم توضيحي، وليس لقطة شاشة." };
 
 export const campaigns = [
-  {
-    slug: "go-restaurant-pos", host: "main", path: "/go/restaurant-pos-system/", campaign: true, product: "whatsapp-ordering-system", icon: "till", updated: UPDATED,
-    label: { en: "ordr POS", ar: "ordr POS" },
-    en: {
-      title: "Restaurant POS System in Dubai & UAE with AI WhatsApp Ordering",
-      description: "Restaurant POS system for Dubai and the UAE: till, kitchen display, inventory and your own ordering website, with an AI assistant that takes orders on WhatsApp.",
-      land: land("en", {
-        kicker: "Restaurant POS system · Dubai & UAE",
-        h1: ["Restaurant POS,", "with AI ordering."],
-        lead: "ordr POS runs your till, kitchen screen, stock and your own ordering website as one system. Its AI assistant takes orders on WhatsApp in Arabic and English and sends them straight to the kitchen.",
-        checks: ["Prices in AED with VAT", "Arabic &amp; English", "Nothing to install"],
-        waQuestion: "Hi ordr, I have a question about ordr POS for my restaurant.",
-        chat: {
-          alt: "An example WhatsApp chat: a customer orders two chicken shawarma and a karak tea, and the AI assistant confirms the total and the pickup time",
-          name: "Corner Café", status: "online · AI assistant",
-          messages: [["me", "Hi, 2 chicken shawarma and 1 karak for pickup please"], ["ai", "Sure. 2 chicken shawarma and 1 karak tea come to AED 39 with VAT, ready in 15 minutes. Shall I confirm?"], ["me", "Yes please"], ["ai", "Done. Your order number is 1042. Pay when you collect."]],
-          result: ["On the kitchen screen", "Order 1042 · pickup · AED 39"],
-        },
-        madeFor: ["Made for food and retail businesses across the UAE", ["Restaurants", "Cafés", "Coffee shops", "Grocery stores", "Shops"]],
-        features: { label: "See it", title: "Real screens from ordr POS.", intro: "Set up for a coffee shop. An order from any of them reaches the kitchen and comes out of stock by itself." },
-        end: { kicker: "Free demo", h2: "See ordr POS running.", p: "Book a demo. We will walk you through the till, the kitchen screen and AI ordering on WhatsApp, and give you a clear price for your branches.", cta: "Book a free demo" },
-        form: { intro: "Hi ordr, I’m {name} from {company}. I’d like a demo of ordr POS." },
-      }),
-      blocks: [
-        { key: "how", id: "how", label: "How it works", title: "From a WhatsApp message to the kitchen screen.", numbered: true, cards: [
-          ["", "A customer orders", "At the counter, on your ordering website or on WhatsApp, where the AI assistant takes the order in Arabic or English."],
-          ["", "The kitchen sees it at once", "Every order lands on the kitchen screen as a ticket, by station, with a clock on each."],
-          ["", "Stock and sales update themselves", "Each sale comes out of stock and goes into the day's numbers, without anyone typing it in again."],
-        ] },
-        { key: "uses", id: "uses", label: "What you get", title: "One system for the whole restaurant.", cards: [
-          ["connect", "AI ordering on WhatsApp", "An assistant that takes orders on your WhatsApp number, in Arabic and English, and hands over to your team when a person is needed."],
-          ["till", "Point of sale", "Ring up dine-in, takeaway and delivery. Cash and card, held orders, and the day's numbers when you close."],
-          ["kitchen", "Kitchen display", "Tickets from every channel on one screen, by station, with a clock on each."],
-          ["stock", "Inventory", "Stock that counts itself down with each sale, from coffee beans to cups and lids."],
-          ["web", "Your own ordering website", "For pickup and delivery, in your colours. Your own site, not a marketplace listing."],
-          ["grocery", "Grocery stores and shops", "WhatsApp ordering with a product catalog and stock, for grocery stores and shops."],
-        ] },
-        { key: "why", id: "why", label: "Why ordr POS", title: "Built for how UAE restaurants work.", cards: [
-          ["wallet", "Prices in dirhams", "With the 5% VAT included or added on top, as you choose."],
-          ["languages", "Arabic and English", "WhatsApp ordering answers in the language of the customer's latest message."],
-          ["server", "Runs on what you have", "Any tablet, laptop or wall screen with a modern browser. Card payments are taken on your own card machine."],
-          ["grid", "Start small", "Begin with the till and the kitchen screen, and add the ordering website or stock later."],
-        ] },
-      ],
-      showcase: posScreens("en"),
-      faq: [
-        ["Does the AI take orders by itself?", "On WhatsApp, yes. The assistant takes the order, confirms the items and the total with the customer and sends it to the kitchen screen. When a customer needs a person, it hands the conversation to your team."],
-        ...pos.en.faq.slice(0, 6),
-      ],
-    },
-    ar: {
-      title: "نظام كاشير للمطاعم في دبي والإمارات مع طلبات واتساب بالذكاء الاصطناعي",
-      description: "نظام نقاط بيع للمطاعم في دبي والإمارات: كاشير وشاشة مطبخ ومخزون وموقع طلبات خاص بك، مع مساعد ذكي يستقبل الطلبات عبر واتساب.",
-      land: land("ar", {
-        kicker: "نظام كاشير للمطاعم · دبي والإمارات",
-        h1: ["كاشير المطعم،", "مع طلبات ذكية."],
-        lead: "ordr POS يدير الكاشير وشاشة المطبخ والمخزون وموقع الطلبات الخاص بك كنظام واحد. ومساعده الذكي يستقبل الطلبات عبر واتساب بالعربية والإنجليزية ويرسلها مباشرة إلى المطبخ.",
-        checks: ["الأسعار بالدرهم مع الضريبة", "بالعربية والإنجليزية", "دون تثبيت أي برنامج"],
-        waQuestion: "مرحباً، لدي سؤال عن ordr POS لمطعمي.",
-        chat: {
-          alt: "مثال لمحادثة واتساب: عميل يطلب شاورما دجاج وكرك، والمساعد الذكي يؤكد المبلغ ووقت الاستلام",
-          name: "مقهى الزاوية", status: "متصل · مساعد ذكي",
-          messages: [["me", "السلام عليكم، ٢ شاورما دجاج وواحد كرك استلام من المحل"], ["ai", "وعليكم السلام. ٢ شاورما دجاج و١ شاي كرك بمبلغ ٣٩ درهماً شاملاً الضريبة، يجهز خلال ١٥ دقيقة. أؤكد الطلب؟"], ["me", "نعم"], ["ai", "تم. رقم طلبك ١٠٤٢، والدفع عند الاستلام."]],
-          result: ["على شاشة المطبخ", "طلب ١٠٤٢ · استلام · ٣٩ درهماً"],
-        },
-        madeFor: ["لأعمال الأغذية والتجزئة في الإمارات", ["المطاعم", "المقاهي", "محلات القهوة", "البقالات", "المتاجر"]],
-        features: { label: "شاهده", title: "شاشات حقيقية من ordr POS.", intro: "مُعدّة لمحل قهوة. أي طلب من أي منها يصل إلى المطبخ ويُخصم من المخزون تلقائياً." },
-        end: { kicker: "عرض مجاني", h2: "شاهد ordr POS وهو يعمل.", p: "احجز عرضاً توضيحياً. نعرض لك الكاشير وشاشة المطبخ وطلبات واتساب بالذكاء الاصطناعي، ونعطيك سعراً واضحاً لفروعك.", cta: "احجز عرضاً مجانياً" },
-        form: { intro: "مرحباً، أنا {name} من {company}. أود حجز عرض توضيحي لـ ordr POS." },
-      }),
-      blocks: [
-        { key: "how", id: "how", label: "كيف يعمل", title: "من رسالة واتساب إلى شاشة المطبخ.", numbered: true, cards: [
-          ["", "العميل يطلب", "عند الكاشير، أو من موقع طلباتك، أو عبر واتساب حيث يستقبل المساعد الذكي الطلب بالعربية أو الإنجليزية."],
-          ["", "المطبخ يراه فوراً", "يظهر كل طلب على شاشة المطبخ كتذكرة، بحسب المحطة، مع مؤقت على كل تذكرة."],
-          ["", "المخزون والمبيعات يتحدثان تلقائياً", "كل عملية بيع تُخصم من المخزون وتدخل في أرقام اليوم، دون أن يعيد أحد إدخالها."],
-        ] },
-        { key: "uses", id: "uses", label: "ما تحصل عليه", title: "نظام واحد للمطعم كله.", cards: [
-          ["connect", "طلبات واتساب بالذكاء الاصطناعي", "مساعد يستقبل الطلبات على رقم واتساب الخاص بك، بالعربية والإنجليزية، ويحوّل المحادثة إلى فريقك عند الحاجة إلى موظف."],
-          ["till", "نقطة البيع", "سجّل طلبات الصالة والسفري والتوصيل. نقداً وبالبطاقة، مع تعليق الطلبات وأرقام اليوم عند الإغلاق."],
-          ["kitchen", "شاشة المطبخ", "تذاكر من كل القنوات على شاشة واحدة، بحسب المحطة، مع مؤقت على كل تذكرة."],
-          ["stock", "المخزون", "مخزون ينقص تلقائياً مع كل عملية بيع، من حبوب القهوة إلى الأكواب والأغطية."],
-          ["web", "موقع طلبات خاص بك", "للاستلام والتوصيل، بألوانك. موقعك أنت، وليس صفحة في تطبيق توصيل."],
-          ["grocery", "البقالات والمتاجر", "طلبات واتساب مع كتالوج منتجات ومخزون، للبقالات والمتاجر."],
-        ] },
-        { key: "why", id: "why", label: "لماذا ordr POS", title: "مصمم لطريقة عمل مطاعم الإمارات.", cards: [
-          ["wallet", "الأسعار بالدرهم", "مع ضريبة القيمة المضافة 5% مشمولة أو مضافة، كما تختار."],
-          ["languages", "بالعربية والإنجليزية", "طلبات واتساب ترد بلغة آخر رسالة من العميل."],
-          ["server", "يعمل على أجهزتك", "أي جهاز لوحي أو حاسوب أو شاشة بمتصفح حديث. وتُؤخذ مدفوعات البطاقة على جهاز البطاقات الخاص بك."],
-          ["grid", "ابدأ صغيراً", "ابدأ بالكاشير وشاشة المطبخ، وأضف موقع الطلبات أو المخزون لاحقاً."],
-        ] },
-      ],
-      showcase: posScreens("ar"),
-      faq: [
-        ["هل يستقبل الذكاء الاصطناعي الطلبات بنفسه؟", "عبر واتساب، نعم. يستقبل المساعد الطلب، ويؤكد الأصناف والمبلغ مع العميل، ويرسله إلى شاشة المطبخ. وعندما يحتاج العميل إلى موظف، يحوّل المحادثة إلى فريقك."],
-        ...pos.ar.faq.slice(0, 6),
-      ],
-    },
-  },
   {
     slug: "go-ai-receptionist", host: "main", path: "/go/ai-receptionist/", campaign: true, product: "whatsapp-booking-system", icon: "booking", updated: UPDATED,
     label: { en: "ordr Booking", ar: "ordr Booking" },
@@ -365,3 +265,241 @@ export const campaigns = [
     },
   },
 ];
+
+// ---- The two company pages: "AI automation" and "WhatsApp chatbot" ----
+// They cover more than one product, so their footer links to the home page (no `product`), and they borrow the
+// booking drawings and the quotation approval screen from the pages above.
+const bookingPage = campaigns.find((p) => p.slug === "go-ai-receptionist");
+const approval = (lang, label) => ({ ...salesDesk[lang].showcase[2], label });
+const faqOf = (lang, ...n) => n.map((i) => home[lang].faq[i]);
+
+const ORDER_CHAT = {
+  en: {
+    alt: "An example WhatsApp chat: a customer orders two chicken shawarma and a karak tea, and the AI assistant confirms the total and the pickup time",
+    name: "Corner Café", status: "online · AI assistant",
+    messages: [["me", "Hi, 2 chicken shawarma and 1 karak for pickup please"], ["ai", "Sure. 2 chicken shawarma and 1 karak tea come to AED 39 with VAT, ready in 15 minutes. Shall I confirm?"], ["me", "Yes please"], ["ai", "Done. Your order number is 1042. Pay when you collect."]],
+    result: ["On the kitchen screen", "Order 1042 · pickup · AED 39"],
+  },
+  ar: {
+    alt: "مثال لمحادثة واتساب: عميل يطلب شاورما دجاج وكرك، والمساعد الذكي يؤكد المبلغ ووقت الاستلام",
+    name: "مقهى الزاوية", status: "متصل · مساعد ذكي",
+    messages: [["me", "السلام عليكم، ٢ شاورما دجاج وواحد كرك استلام من المحل"], ["ai", "وعليكم السلام. ٢ شاورما دجاج و١ شاي كرك بمبلغ ٣٩ درهماً شاملاً الضريبة، يجهز خلال ١٥ دقيقة. أؤكد الطلب؟"], ["me", "نعم"], ["ai", "تم. رقم طلبك ١٠٤٢، والدفع عند الاستلام."]],
+    result: ["على شاشة المطبخ", "طلب ١٠٤٢ · استلام · ٣٩ درهماً"],
+  },
+};
+const salesPage = campaigns.find((p) => p.slug === "go-sales-crm");
+
+campaigns.unshift(
+  {
+    slug: "go-ai-automation", host: "main", path: "/go/ai-automation/", campaign: true, icon: "spark", updated: UPDATED,
+    label: { en: "ordr AI automation", ar: "ordr AI automation" },
+    en: {
+      title: "AI Automation Company in Dubai & UAE: Orders, Bookings, Quotations",
+      description: "ordr is an AI automation company in Dubai. Ready-made AI products take orders and bookings on WhatsApp, process distributor orders and prepare sales quotations.",
+      land: land("en", {
+        kicker: "AI automation company · Dubai &amp; UAE",
+        h1: ["AI automation", "for your business."],
+        lead: "ordr is an AI house in Dubai. Our ready-made AI products take orders and bookings on WhatsApp, process distributor orders and prepare sales quotations, in Arabic and English. The AI does the work, and your team makes the calls.",
+        checks: ["Ready-made products", "Arabic &amp; English", "Your team approves"],
+        waQuestion: "Hi ordr, I have a question about AI automation for my business.",
+        chat: salesPage.en.land.chat,
+        madeFor: ["AI automation for businesses across the UAE", ["Restaurants &amp; cafés", "Shops &amp; groceries", "Salons &amp; spas", "Courts &amp; hotels", "Sales teams", "Distributors"]],
+        features: { label: "See it", title: "The AI's work, on your team's screens." },
+        end: { kicker: "Free demo", h2: "See what AI can take off your team's desk.", p: "Book a demo. Tell us how orders, bookings or enquiries reach you today. We will show you the product that fits and give you a clear price.", cta: "Book a free demo" },
+        form: { intro: "Hi ordr, I’m {name} from {company}. I’d like a demo of AI automation for my business." },
+      }),
+      blocks: [
+        { key: "how", id: "how", label: "How it works", title: "From a message to finished work.", numbered: true, cards: [
+          ["", "A message arrives", "An order, a booking request, a visiting card or a customer's purchase order, on WhatsApp or as a PDF or Excel file."],
+          ["", "The AI does the routine", "It reads the message, checks it against your menu, calendar, price list or product list, and prepares the order, booking or quotation."],
+          ["", "Your team decides", "Your people approve what needs approving, and step in when a customer needs a person."],
+        ] },
+        { key: "uses", id: "uses", label: "What we automate", title: "Four AI products, ready to set up.", cards: [
+          ["restaurant", "AI ordering", "For restaurants, cafés and shops. The AI takes orders on WhatsApp and sends them to the kitchen screen."],
+          ["booking", "AI booking", "For salons, spas, courts and hotels. The AI offers times that are really free, confirms the booking and sends the reminders."],
+          ["sales", "AI quotations", "For field sales teams. The AI saves the lead from a visiting card and prepares the quotation. A manager approves any discount above the limit."],
+          ["inbox", "AI order processing", "For distributors, in pilot. The AI reads orders from WhatsApp, PDF and Excel, matches each line to your product list and prepares the sales order for your team to approve."],
+          ["chat", "AI customer replies", "Customers get an answer on WhatsApp day and night, in Arabic and English."],
+          ["clock", "Reminders and follow-ups", "Booking reminders go out before each visit, and each salesperson gets the day's follow-ups in the morning."],
+        ] },
+        { key: "why", id: "why", label: "Why ordr", title: "Ready-made AI, with your team in charge.", cards: [
+          ["spark", "Ready-made, not a project", "Four products that already work, set up around your menu, calendar, price list or product list."],
+          ["approve", "Your team makes the calls", "The AI prepares the work. Your people approve it, and step in whenever they choose."],
+          ["languages", "Arabic and English", "The AI follows the language of the latest message."],
+          ["connect", "The official WhatsApp platform", "ordr connects to the WhatsApp Business Platform from Meta. Keep your existing number or use a new one."],
+        ] },
+      ],
+      showcase: [
+        kitchen("en", "Orders"),
+        { ...bookingPage.en.showcase[0], label: "Bookings" },
+        approval("en", "Quotations"),
+        { label: "Distributor orders", h: "Every order line matched to your product list.", p: "Your customers order by WhatsApp, PDF and Excel. The AI reads each order, matches every line to your own product list and flags what needs a check. Your team approves, and the sales order is ready for your system. This product is in pilot.",
+          draw: { alt: "A drawing of a distributor's order with three lines: two matched to the product list and one flagged for a check", label: "Order · 3 lines", cols: "1fr auto", rows: [["Cement 50 kg × 200", ["Matched", "ok"]], ["Tile adhesive TA-200 × 300", ["Matched", "ok"]], ["Grout, grey × 40", ["Needs a check", "file"]]], caption: DRAWING.en } },
+      ],
+      faq: [
+        ...faqOf("en", 0),
+        ["Do you build custom AI automation?", "Our work is the four products on this page, each set up around your own menu, calendar, price list or product list. If you need something they don't cover, tell us what it is and we will say plainly whether we can help."],
+        ["Who is in charge, the AI or my team?", "Your team. The AI does the routine work: it answers, checks and prepares. Your people approve what needs approving, such as a discount above the limit or a distributor's order, and they can step into any conversation."],
+        ...faqOf("en", 3, 5),
+        ["How quickly can we go live?", "Contact us and we will show you a preview within 48 hours. For ordering and booking, most businesses go live within days, not weeks. For sales teams and distributors it depends on your price list and product list."],
+        ...faqOf("en", 7),
+      ],
+    },
+    ar: {
+      title: "شركة أتمتة بالذكاء الاصطناعي في دبي والإمارات: طلبات وحجوزات وعروض أسعار",
+      description: "ordr شركة أتمتة بالذكاء الاصطناعي في دبي. منتجات جاهزة تستقبل الطلبات والحجوزات عبر واتساب، وتعالج طلبات الموزعين، وتجهّز عروض الأسعار.",
+      land: land("ar", {
+        kicker: "شركة أتمتة بالذكاء الاصطناعي · دبي والإمارات",
+        h1: ["أتمتة أعمالك", "بالذكاء الاصطناعي."],
+        lead: "ordr بيت للذكاء الاصطناعي في دبي. منتجاتنا الجاهزة تستقبل الطلبات والحجوزات عبر واتساب، وتعالج طلبات الموزعين، وتجهّز عروض الأسعار، بالعربية والإنجليزية. الذكاء الاصطناعي ينجز العمل، والقرار لفريقك.",
+        checks: ["منتجات جاهزة", "بالعربية والإنجليزية", "فريقك يوافق"],
+        waQuestion: "مرحباً، لدي سؤال عن الأتمتة بالذكاء الاصطناعي لنشاطي.",
+        chat: salesPage.ar.land.chat,
+        madeFor: ["أتمتة بالذكاء الاصطناعي للأعمال في الإمارات", ["المطاعم والمقاهي", "المتاجر والبقالات", "الصالونات والسبا", "الملاعب والفنادق", "فرق المبيعات", "الموزعون"]],
+        features: { label: "شاهده", title: "عمل الذكاء الاصطناعي، على شاشات فريقك." },
+        end: { kicker: "عرض مجاني", h2: "شاهد ما يرفعه الذكاء الاصطناعي عن مكتب فريقك.", p: "احجز عرضاً توضيحياً. أخبرنا كيف تصلك الطلبات أو الحجوزات أو الاستفسارات اليوم، ونعرض لك المنتج المناسب ونعطيك سعراً واضحاً.", cta: "احجز عرضاً مجانياً" },
+        form: { intro: "مرحباً، أنا {name} من {company}. أود حجز عرض توضيحي للأتمتة بالذكاء الاصطناعي." },
+      }),
+      blocks: [
+        { key: "how", id: "how", label: "كيف يعمل", title: "من رسالة إلى عمل منجز.", numbered: true, cards: [
+          ["", "تصل رسالة", "طلب، أو طلب حجز، أو بطاقة عمل، أو أمر شراء من عميل، عبر واتساب أو كملف PDF أو Excel."],
+          ["", "الذكاء الاصطناعي ينجز الروتين", "يقرأ الرسالة، ويطابقها مع قائمتك أو تقويمك أو قائمة أسعارك أو منتجاتك، ويجهّز الطلب أو الحجز أو عرض السعر."],
+          ["", "فريقك يقرر", "يوافق موظفوك على ما يحتاج إلى موافقة، ويتدخلون عندما يحتاج العميل إلى موظف."],
+        ] },
+        { key: "uses", id: "uses", label: "ما نؤتمته", title: "أربعة منتجات ذكاء اصطناعي جاهزة.", cards: [
+          ["restaurant", "طلبات بالذكاء الاصطناعي", "للمطاعم والمقاهي والمتاجر. يستقبل الذكاء الاصطناعي الطلبات عبر واتساب ويرسلها إلى شاشة المطبخ."],
+          ["booking", "حجوزات بالذكاء الاصطناعي", "للصالونات والسبا والملاعب والفنادق. يعرض الأوقات المتاحة فعلياً، ويؤكد الحجز، ويرسل التذكيرات."],
+          ["sales", "عروض أسعار بالذكاء الاصطناعي", "لفرق المبيعات الميدانية. يحفظ العميل المحتمل من بطاقة العمل ويجهّز عرض السعر. ويوافق المدير على أي خصم يتجاوز الحد."],
+          ["inbox", "معالجة الطلبات بالذكاء الاصطناعي", "للموزعين، في مرحلة تجريبية. يقرأ الطلبات من واتساب وPDF وExcel، ويطابق كل بند مع قائمة منتجاتك، ويجهّز أمر البيع ليوافق عليه فريقك."],
+          ["chat", "ردود على العملاء", "يحصل العملاء على رد عبر واتساب ليلاً ونهاراً، بالعربية والإنجليزية."],
+          ["clock", "تذكيرات ومتابعات", "تُرسل تذكيرات الحجز قبل كل موعد، ويصل كل مندوب مبيعات متابعات يومه في الصباح."],
+        ] },
+        { key: "why", id: "why", label: "لماذا ordr", title: "ذكاء اصطناعي جاهز، والقرار لفريقك.", cards: [
+          ["spark", "جاهز، وليس مشروعاً", "أربعة منتجات تعمل اليوم، تُجهَّز حول قائمتك أو تقويمك أو قائمة أسعارك أو منتجاتك."],
+          ["approve", "القرار لفريقك", "الذكاء الاصطناعي يجهّز العمل، وموظفوك يوافقون عليه ويتدخلون متى شاؤوا."],
+          ["languages", "بالعربية والإنجليزية", "يتبع الذكاء الاصطناعي لغة آخر رسالة."],
+          ["connect", "منصة واتساب الرسمية", "يتصل ordr بمنصة واتساب للأعمال من Meta. احتفظ برقمك الحالي أو استخدم رقماً جديداً."],
+        ] },
+      ],
+      showcase: [
+        kitchen("ar", "الطلبات"),
+        { ...bookingPage.ar.showcase[0], label: "الحجوزات" },
+        approval("ar", "عروض الأسعار"),
+        { label: "طلبات الموزعين", h: "كل بند في الطلب مطابق لقائمة منتجاتك.", p: "يطلب عملاؤك عبر واتساب وPDF وExcel. يقرأ الذكاء الاصطناعي كل طلب، ويطابق كل بند مع قائمة منتجاتك، ويشير إلى ما يحتاج إلى مراجعة. يوافق فريقك، فيصبح أمر البيع جاهزاً لنظامك. هذا المنتج في مرحلة تجريبية.",
+          draw: { alt: "رسم لطلب موزّع من ثلاثة بنود: بندان مطابقان لقائمة المنتجات وبند يحتاج إلى مراجعة", label: "طلب · 3 بنود", cols: "1fr auto", rows: [["أسمنت 50 كغ × 200", ["مطابق", "ok"]], ["لاصق بلاط TA-200 × 300", ["مطابق", "ok"]], ["ترويبة رمادية × 40", ["يحتاج إلى مراجعة", "file"]]], caption: DRAWING.ar } },
+      ],
+      faq: [
+        ...faqOf("ar", 0),
+        ["هل تبنون أتمتة مخصصة بالذكاء الاصطناعي؟", "عملنا هو المنتجات الأربعة في هذه الصفحة، وكل منها يُجهَّز حول قائمتك أو تقويمك أو قائمة أسعارك أو منتجاتك. وإن احتجت إلى ما لا تغطيه، أخبرنا به وسنقول لك بوضوح إن كنا نستطيع المساعدة."],
+        ["من صاحب القرار، الذكاء الاصطناعي أم فريقي؟", "فريقك. الذكاء الاصطناعي ينجز العمل الروتيني: يرد ويتحقق ويجهّز. وموظفوك يوافقون على ما يحتاج إلى موافقة، مثل خصم يتجاوز الحد أو طلب موزّع، ويستطيعون دخول أي محادثة."],
+        ...faqOf("ar", 3, 5),
+        ["كم يستغرق بدء التشغيل؟", "تواصل معنا وسنعرض لك نسخة تجريبية خلال 48 ساعة. في الطلبات والحجوزات تبدأ معظم الأعمال خلال أيام لا أسابيع. ولفرق المبيعات والموزعين يعتمد ذلك على قائمة أسعارك ومنتجاتك."],
+        ...faqOf("ar", 7),
+      ],
+    },
+  },
+  {
+    slug: "go-whatsapp-chatbot", host: "main", path: "/go/whatsapp-chatbot/", campaign: true, icon: "chat", updated: UPDATED,
+    label: { en: "ordr WhatsApp chatbot", ar: "ordr WhatsApp chatbot" },
+    en: {
+      title: "WhatsApp AI Chatbot for Business in Dubai & UAE",
+      description: "A WhatsApp AI chatbot for businesses in Dubai and the UAE. It answers customers in Arabic and English, takes orders, books appointments and hands over to your team.",
+      land: land("en", {
+        kicker: "WhatsApp chatbot · Dubai &amp; UAE",
+        h1: ["WhatsApp AI chatbot", "for your business."],
+        lead: "ordr puts an AI assistant on your WhatsApp number. It answers your customers in Arabic and English, takes orders and books appointments, and hands over to your team when a customer needs a person.",
+        checks: ["On your own number", "Arabic &amp; English", "No app for customers"],
+        waQuestion: "Hi ordr, I have a question about a WhatsApp chatbot for my business.",
+        chat: ORDER_CHAT.en,
+        madeFor: ["For businesses that customers message on WhatsApp", ["Restaurants &amp; cafés", "Shops &amp; groceries", "Salons &amp; spas", "Padel &amp; sports courts", "Hotels &amp; resorts"]],
+        features: { label: "See it", title: "What happens after the chat." },
+        end: { kicker: "Free demo", h2: "Put an AI chatbot on your WhatsApp.", p: "Book a demo. We will show you an order and a booking from the first message, and give you a clear price.", cta: "Book a free demo" },
+        form: { intro: "Hi ordr, I’m {name} from {company}. I’d like a demo of the WhatsApp AI chatbot." },
+      }),
+      blocks: [
+        { key: "how", id: "how", label: "How it works", title: "From a customer's message to a finished order or booking.", numbered: true, cards: [
+          ["", "A customer messages you", "On your WhatsApp number, in their own words, at any hour."],
+          ["", "The AI answers and does the task", "It takes the order from your menu, or offers times that are really free on your calendar, and confirms with the customer."],
+          ["", "Your team sees it at once", "The order lands on the kitchen screen and the booking on your calendar. Your staff step in when a customer needs a person."],
+        ] },
+        { key: "uses", id: "uses", label: "What you get", title: "More than answers. It finishes the job.", cards: [
+          ["restaurant", "Takes orders", "From your menu, with the total in dirhams, and sends them straight to the kitchen screen."],
+          ["booking", "Books appointments", "Offers only times that are really free, holds the slot and confirms in the same chat."],
+          ["refresh", "Moves and cancels bookings", "Customers change a booking themselves, and the freed slot goes straight back on your calendar."],
+          ["clock", "Sends reminders", "24 hours and 2 hours before each booking."],
+          ["languages", "Speaks Arabic and English", "It follows the language of the customer's latest message, including voice notes."],
+          ["users", "Hands over to your team", "It alerts your staff, and they reply from the inbox with the whole conversation in front of them."],
+        ] },
+        { key: "why", id: "why", label: "Why ordr", title: "A chatbot that understands, not a menu of buttons.", cards: [
+          ["brain", "Understands plain language", "Customers write the way they talk, and the AI works out what they need."],
+          ["connect", "The official WhatsApp platform", "ordr connects to the WhatsApp Business Platform from Meta. Keep your existing number or use a new one."],
+          ["person", "Your team stays in charge", "Staff see the day at a glance and can step into any conversation."],
+          ["timer", "Live in days", "A preview within 48 hours. Most businesses go live within days, not weeks."],
+        ] },
+      ],
+      showcase: [
+        kitchen("en", "Orders"),
+        { ...bookingPage.en.showcase[0], label: "Bookings" },
+        bookingPage.en.showcase[1],
+        bookingPage.en.showcase[2],
+      ],
+      faq: [
+        ["Is it a real AI or a menu of buttons?", "It is an AI assistant. Customers write in their own words, or send a voice note, and it works out what they are asking for. It answers from your own menu, services and calendar."],
+        ["Does it only answer questions, or does it finish the order or booking?", "It finishes it. An order is confirmed with the customer and sent to your kitchen screen. A booking is confirmed in the chat and lands on your calendar."],
+        ...faqOf("en", 4, 5),
+        ["Does it answer phone calls?", "No. It works on WhatsApp, and there is a web chat with the same assistant. It does not answer voice calls."],
+        ...faqOf("en", 6, 7),
+      ],
+    },
+    ar: {
+      title: "شات بوت واتساب بالذكاء الاصطناعي للأعمال في دبي والإمارات",
+      description: "شات بوت واتساب بالذكاء الاصطناعي للأعمال في دبي والإمارات. يرد على العملاء بالعربية والإنجليزية، ويستقبل الطلبات، ويحجز المواعيد، ويحوّل إلى فريقك.",
+      land: land("ar", {
+        kicker: "شات بوت واتساب · دبي والإمارات",
+        h1: ["شات بوت واتساب", "بالذكاء الاصطناعي."],
+        lead: "ordr يضع مساعداً ذكياً على رقم واتساب الخاص بك. يرد على عملائك بالعربية والإنجليزية، ويستقبل الطلبات ويحجز المواعيد، ويحوّل المحادثة إلى فريقك عندما يحتاج العميل إلى موظف.",
+        checks: ["على رقمك أنت", "بالعربية والإنجليزية", "دون تطبيق للعملاء"],
+        waQuestion: "مرحباً، لدي سؤال عن شات بوت واتساب لنشاطي.",
+        chat: ORDER_CHAT.ar,
+        madeFor: ["للأعمال التي يراسلها عملاؤها عبر واتساب", ["المطاعم والمقاهي", "المتاجر والبقالات", "الصالونات والسبا", "ملاعب البادل والرياضة", "الفنادق والمنتجعات"]],
+        features: { label: "شاهده", title: "ما يحدث بعد المحادثة." },
+        end: { kicker: "عرض مجاني", h2: "ضع شات بوت ذكياً على واتساب.", p: "احجز عرضاً توضيحياً. نعرض لك طلباً وحجزاً من أول رسالة، ونعطيك سعراً واضحاً.", cta: "احجز عرضاً مجانياً" },
+        form: { intro: "مرحباً، أنا {name} من {company}. أود حجز عرض توضيحي لشات بوت واتساب بالذكاء الاصطناعي." },
+      }),
+      blocks: [
+        { key: "how", id: "how", label: "كيف يعمل", title: "من رسالة العميل إلى طلب أو حجز منجز.", numbered: true, cards: [
+          ["", "العميل يراسلك", "على رقم واتساب الخاص بك، بأسلوبه، في أي ساعة."],
+          ["", "الذكاء الاصطناعي يرد وينجز المهمة", "يستقبل الطلب من قائمتك، أو يعرض الأوقات المتاحة فعلياً في تقويمك، ويؤكد مع العميل."],
+          ["", "فريقك يراه فوراً", "يظهر الطلب على شاشة المطبخ والحجز في تقويمك. ويتدخل موظفوك عندما يحتاج العميل إلى موظف."],
+        ] },
+        { key: "uses", id: "uses", label: "ما تحصل عليه", title: "أكثر من ردود. ينجز المهمة.", cards: [
+          ["restaurant", "يستقبل الطلبات", "من قائمتك، مع المبلغ بالدرهم، ويرسلها مباشرة إلى شاشة المطبخ."],
+          ["booking", "يحجز المواعيد", "يعرض الأوقات المتاحة فعلياً فقط، ويحتفظ بالموعد، ويؤكد في المحادثة نفسها."],
+          ["refresh", "يغيّر الحجوزات ويلغيها", "يغيّر العميل حجزه بنفسه، ويعود الموعد المتاح إلى تقويمك مباشرة."],
+          ["clock", "يرسل التذكيرات", "قبل كل حجز بـ 24 ساعة وبساعتين."],
+          ["languages", "بالعربية والإنجليزية", "يتبع لغة آخر رسالة من العميل، بما فيها الرسائل الصوتية."],
+          ["users", "يحوّل إلى فريقك", "ينبّه موظفيك، فيردّون من صندوق الوارد والمحادثة كلها أمامهم."],
+        ] },
+        { key: "why", id: "why", label: "لماذا ordr", title: "شات بوت يفهم، وليس قائمة أزرار.", cards: [
+          ["brain", "يفهم الكلام العادي", "يكتب العملاء كما يتكلمون، ويفهم الذكاء الاصطناعي ما يحتاجون إليه."],
+          ["connect", "منصة واتساب الرسمية", "يتصل ordr بمنصة واتساب للأعمال من Meta. احتفظ برقمك الحالي أو استخدم رقماً جديداً."],
+          ["person", "فريقك صاحب القرار", "يرى فريقك اليوم كله بنظرة واحدة ويدخل أي محادثة متى شاء."],
+          ["timer", "تشغيل خلال أيام", "نسخة تجريبية خلال 48 ساعة. ومعظم الأعمال تبدأ خلال أيام لا أسابيع."],
+        ] },
+      ],
+      showcase: [
+        kitchen("ar", "الطلبات"),
+        { ...bookingPage.ar.showcase[0], label: "الحجوزات" },
+        bookingPage.ar.showcase[1],
+        bookingPage.ar.showcase[2],
+      ],
+      faq: [
+        ["هل هو ذكاء اصطناعي حقيقي أم قائمة أزرار؟", "هو مساعد بالذكاء الاصطناعي. يكتب العملاء بأسلوبهم أو يرسلون رسالة صوتية، فيفهم ما يطلبونه. ويجيب من قائمتك وخدماتك وتقويمك."],
+        ["هل يجيب عن الأسئلة فقط، أم ينجز الطلب أو الحجز؟", "ينجزه. يُؤكَّد الطلب مع العميل ويُرسل إلى شاشة المطبخ. ويُؤكَّد الحجز في المحادثة ويظهر في تقويمك."],
+        ...faqOf("ar", 4, 5),
+        ["هل يرد على المكالمات الهاتفية؟", "لا. يعمل عبر واتساب، وهناك محادثة ويب بالمساعد نفسه. لا يرد على المكالمات الصوتية."],
+        ...faqOf("ar", 6, 7),
+      ],
+    },
+  },
+);

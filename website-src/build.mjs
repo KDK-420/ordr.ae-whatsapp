@@ -350,7 +350,7 @@ function page(p, lang) {
   // A campaign page is where adverts land: its own layout and script (campaign.mjs), and kept out of search
   // results and the sitemap so that it does not compete with the product page it belongs to.
   if (p.campaign) {
-    const body = campaignBody(p, lang, { ICONS, attr, links, asset, waNumber: "971501122420", phone: CONTACT.phone, email: CONTACT.email, api: ENQUIRY_API, home: homeOf(lang), product: urlOf(p.product, lang), otherUrl: urlOf(p.slug, other) });
+    const body = campaignBody(p, lang, { ICONS, attr, links, asset, waNumber: "971501122420", phone: CONTACT.phone, email: CONTACT.email, api: ENQUIRY_API, home: homeOf(lang), product: p.product ? urlOf(p.product, lang) : homeOf(lang), otherUrl: urlOf(p.slug, other) });
     return document_({ lang, title: c.title, description: c.description, url, en: urlOf(p.slug, "en"), ar: urlOf(p.slug, "ar"), ogTitle: c.title, ogDescription: c.description, ogType: "website", graph, body, landing: true, script: "campaign.js", noindex: true });
   }
   // A landing page brings its own layout, styles and script (landing.mjs); it shares only the head.
