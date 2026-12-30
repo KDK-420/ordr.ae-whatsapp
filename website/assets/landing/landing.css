@@ -253,3 +253,5 @@ nav a,.tools .outline{white-space:nowrap}
 @media(max-width:780px){.c-hero{grid-template-columns:1fr;gap:46px}.c-art{width:min(100%,400px);text-align:start}}
 @media(max-width:540px){.c-thread{min-height:0}.c-thread p{font-size:.88rem}.c-result{inset-inline-start:0}}
 @media(prefers-reduced-motion:reduce){.c-thread>*,.c-result{animation:none}}
+/* Filled marks (the WhatsApp logo from icons.mjs) keep their fill; every other icon is a line icon. */
+svg[fill="currentColor"]{fill:currentColor;stroke:none}
