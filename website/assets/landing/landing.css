@@ -210,3 +210,17 @@ footer a.m-quiet{color:#aeb6bd}
 @media(max-width:1120px){.m-cards:is(.c6,.c9){grid-template-columns:repeat(2,1fr)}.m-cards.c5{grid-template-columns:repeat(3,1fr)}.m-cards.c4{grid-template-columns:repeat(2,1fr)}.m-rows{gap:64px}}
 @media(max-width:780px){.brands.real{display:grid;grid-template-columns:repeat(3,1fr);gap:26px 18px}.brands.real img{height:calc(var(--h)*.72)}.m-head{margin-bottom:30px}.m-cards:is(.c3,.c5,.c6,.c9),.m-details{grid-template-columns:1fr}.m-row{grid-template-columns:1fr;gap:26px}.m-row:nth-child(even) .m-copy{order:0}.m-rows{gap:54px}.m-detail{padding:24px}}
 @media(max-width:540px){.m-cards.c4{grid-template-columns:1fr}.m-line{font-size:.86rem;gap:9px}.m-mock>div{padding:18px 16px 16px}.brands.real{grid-template-columns:repeat(2,1fr)}}
+.m-ways{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;max-width:980px;margin:auto}
+.m-way{display:grid;justify-items:center;text-align:center;gap:4px;background:white;border:1px solid var(--border);border-radius:18px;padding:30px 22px;transition:border-color .2s,transform .2s,box-shadow .2s}
+.m-way:hover{border-color:var(--accent);transform:translateY(-3px);box-shadow:0 14px 30px #17232b14}
+.m-way svg{width:46px;height:46px;padding:11px;border-radius:50%;background:#e4f6ec;color:var(--accent);margin-bottom:10px}
+.m-way b{font-size:1.14rem;font-weight:660;letter-spacing:-.03em;color:var(--ink)}
+.m-way span{font-weight:620;color:var(--accent);overflow-wrap:anywhere}
+.m-way small{font-size:.9rem;color:var(--gray)}
+.m-float{position:fixed;inset-inline-end:22px;bottom:22px;z-index:40;display:inline-flex;align-items:center;gap:10px;height:56px;padding-inline:16px 20px;border-radius:99px;background:#25d366;color:#06301a;font-weight:700;font-size:.9rem;box-shadow:0 10px 30px #0b141a40;transition:transform .2s,background .2s}
+.m-float:hover{transform:translateY(-3px);background:#3fe07c}
+.m-float svg{width:26px;height:26px}
+nav a,.tools .outline{white-space:nowrap}
+@media(max-width:1240px){nav{gap:clamp(14px,1.7vw,24px);margin-inline-start:0}.tools{gap:18px}.bar{gap:15px}}
+@media(max-width:780px){.m-ways{grid-template-columns:1fr;max-width:440px}.m-way{padding:22px 18px}.m-float{inset-inline-end:14px;bottom:14px;width:54px;height:54px;padding:0;justify-content:center}.m-float span{display:none}}
+@media(prefers-reduced-motion:reduce){.m-way,.m-float{transition:none}}

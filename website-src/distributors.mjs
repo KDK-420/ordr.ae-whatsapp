@@ -203,6 +203,10 @@ export const distributors = {
       details: { label: "The details", title: "What to know before you start." },
       faq: { kicker: "FAQs", h2: "Before you start", p: "Have another question? Speak to our Dubai team." },
       end: { kicker: "Free order test", h2: "See the AI process your own orders.", p: "Get a report showing which lines matched your catalogue, which needed review and which were read incorrectly.", cta: "Request my free test" },
+      contact: {
+        nav: "Contact", kicker: "Contact us", h2: "Talk to our team.", p: "Ask a question, book a walkthrough or send us a sample order. Our team is in Dubai.", float: "Chat with us",
+        ways: { wa: ["WhatsApp", "Chat with us now"], call: ["Call us", "Speak to the team"], email: ["Email", "Send us the details"] },
+      },
       place: "Dubai, United Arab Emirates", allProducts: "All ordr products",
       form: { close: "Close", kicker: "ordr for Distributors", h2: "Request a free order test", p: "Our Dubai team will ask for your product list and a few past orders to prepare your matching report. No files needed now.",
         name: "Your name", company: "Company", phone: "WhatsApp or phone number", orders: "Orders per day (optional)", whatsapp: "Continue on WhatsApp", send: "Send without WhatsApp",
@@ -397,6 +401,10 @@ export const distributors = {
       details: { label: "التفاصيل", title: "ما يجب أن تعرفه قبل أن تبدأ." },
       faq: { kicker: "الأسئلة الشائعة", h2: "قبل أن تبدأ", p: "لديك سؤال آخر؟ تواصل مباشرة مع فريقنا في دبي." },
       end: { kicker: "اختبار مجاني لطلباتك السابقة", h2: "شاهد الذكاء الاصطناعي يعالج طلباتك الفعلية", p: "نختبر عينة من الطلبات السابقة باستخدام قائمة منتجاتك ونرسل لك تقريراً يوضح ما طابقناه وما احتاج إلى مراجعة وأي أخطاء في القراءة.", cta: "اطلب اختباراً مجانياً" },
+      contact: {
+        nav: "تواصل معنا", kicker: "تواصل معنا", h2: "تحدّث مع فريقنا.", p: "اطرح سؤالاً، أو احجز عرضاً توضيحياً، أو أرسل لنا نموذجاً من طلباتك. فريقنا في دبي.", float: "تحدّث معنا",
+        ways: { wa: ["واتساب", "تحدّث معنا الآن"], call: ["اتصل بنا", "تحدّث مع الفريق"], email: ["البريد الإلكتروني", "أرسل لنا التفاصيل"] },
+      },
       place: "دبي، الإمارات العربية المتحدة", allProducts: "كل منتجات ordr",
       form: { close: "إغلاق", kicker: "مع فريق ordr في دبي", h2: "اطلب اختباراً مجانياً", p: "سنطلب منك لاحقاً قائمة منتجاتك وعينة من الطلبات السابقة لنرسل لك تقرير المطابقة. لا حاجة لرفع ملفات الآن.",
         name: "اسمك", company: "اسم الشركة", phone: "رقم واتساب أو الهاتف", orders: "عدد الطلبات يومياً (اختياري)", whatsapp: "المتابعة عبر واتساب", send: "أرسل دون واتساب",

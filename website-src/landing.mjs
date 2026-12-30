@@ -1,7 +1,7 @@
 // The body of the distributors landing page. It follows the template in website/assets/landing (hero with the
 // warehouse art, ERP strip, sample order, calculator), then the longer content from distributors.mjs
 // (what orders cost, what the product handles, feature drawings, how we start, what we measure, who it helps,
-// details), then the questions and the closing call. The page has its own short header and footer, so an advert's visitor stays on it.
+// details), then the questions, the contact section and the closing call. A WhatsApp button stays in the corner. The page has its own short header and footer, so an advert's visitor stays on it.
 //
 // `h` carries what build.mjs already has: ICONS, attr, links, asset, the contact details and the page URLs.
 
@@ -16,6 +16,7 @@ const SPRITE = `<svg xmlns="http://www.w3.org/2000/svg" style="display:none" ari
 <symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></symbol>
 <symbol id="menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
 <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92Z"/></symbol>
 </svg>`;
 
 const use = (id) => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
@@ -25,6 +26,7 @@ export function landingBody(p, lang, h) {
   const L = c.land;
   const { ICONS, attr, links, asset } = h;
   const tel = `tel:+${h.waNumber}`;
+  const wa = `https://wa.me/${h.waNumber}?text=${encodeURIComponent(L.waQuestion)}`;
   const logo = `<span>ordr<span>.ae</span></span>`;
   const block = (label) => c.blocks.find((b) => b.key === label);
   const systems = block("systems");
@@ -46,9 +48,9 @@ export function landingBody(p, lang, h) {
   return `${SPRITE}
 <header><div class="wrap bar">
 <a href="#top" class="logo" dir="ltr">${logo}</a>
-<nav id="nav"><a href="#demo">${L.nav[0]}</a><a href="#uses">${L.nav[1]}</a><a href="#calculator">${L.nav[2]}</a><a href="#faq">${L.nav[3]}</a></nav>
+<nav id="nav"><a href="#demo">${L.nav[0]}</a><a href="#uses">${L.nav[1]}</a><a href="#calculator">${L.nav[2]}</a><a href="#faq">${L.nav[3]}</a><a href="#contact">${L.contact.nav}</a></nav>
 <div class="tools"><a id="lang" href="${h.otherUrl}" hreflang="${lang === "ar" ? "en" : "ar"}">${use("globe")}<span lang="${lang === "ar" ? "en" : "ar"}">${lang === "ar" ? "English" : "العربية"}</span></a>
-<a class="btn outline" id="chat" href="https://wa.me/${h.waNumber}?text=${encodeURIComponent(L.waQuestion)}" target="_blank" rel="noopener">${use("wa")}<span>${L.waUs}</span></a>
+<a class="btn outline" id="chat" href="${wa}" target="_blank" rel="noopener">${use("wa")}<span>${L.waUs}</span></a>
 <button class="mobile" id="hamburger" aria-expanded="false" aria-controls="nav" aria-label="${attr(L.menu)}">${use("menu")}</button></div>
 </div></header>
 <main id="top">
@@ -127,11 +129,18 @@ ${details}
 <p>${L.faq.p}</p>
 <a class="textlink" href="${tel}" dir="ltr">${h.phone}</a></div>
 <div id="answers">${c.faq.map(([q, a]) => `<details><summary>${q}</summary><p>${links(a, lang)}</p></details>`).join("")}</div></section>
+<section class="m-soft" id="contact"><div class="wrap space">${head({ label: L.contact.kicker, title: L.contact.h2, intro: L.contact.p })}
+<div class="m-ways">
+<a class="m-way" data-contact="whatsapp" href="${wa}" target="_blank" rel="noopener">${use("wa")}<b>${L.contact.ways.wa[0]}</b><span dir="ltr">${h.phone}</span><small>${L.contact.ways.wa[1]}</small></a>
+<a class="m-way" data-contact="call" href="${tel}">${use("phone")}<b>${L.contact.ways.call[0]}</b><span dir="ltr">${h.phone}</span><small>${L.contact.ways.call[1]}</small></a>
+<a class="m-way" data-contact="email" href="mailto:${h.email}?subject=${encodeURIComponent("ordr for Distributors")}">${use("mail")}<b>${L.contact.ways.email[0]}</b><span dir="ltr">${h.email}</span><small>${L.contact.ways.email[1]}</small></a>
+</div></div></section>
 <section class="end"><div class="wrap space center"><div class="kicker">${L.end.kicker}</div><h2>${L.end.h2}</h2>
 <p>${L.end.p}</p>
 <button class="btn primary" data-lead="footer">${L.end.cta}</button></div>
 <footer class="wrap"><a href="${h.home}" class="logo" dir="ltr">${logo}</a><span>${L.place}</span><a class="m-quiet" href="${h.home}">${L.allProducts}</a><a href="mailto:${h.email}">${h.email}</a><a href="${tel}" dir="ltr">${h.phone}</a></footer></section>
 </main>
+<a class="m-float" data-contact="float" href="${wa}" target="_blank" rel="noopener" aria-label="${attr(L.contact.float)}">${use("wa")}<span>${L.contact.float}</span></a>
 <dialog id="lead" aria-labelledby="lead-title"><form id="request" data-api="${h.api}">
 <button id="closeDialog" type="button" aria-label="${attr(L.form.close)}">${use("close")}</button>
 <div class="kicker">${L.form.kicker}</div>

@@ -55,6 +55,7 @@ $('#hamburger').onclick=()=>menu(!$('#nav').classList.contains('open'));
 document.addEventListener('click',e=>{if(!e.target.closest('#hamburger'))menu(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
 $('#chat').onclick=()=>track('whatsapp_click');
+all('[data-contact]').forEach(a=>a.addEventListener('click',()=>track('contact_click',{channel:a.dataset.contact})));
 
 // The request dialog. "Continue on WhatsApp" writes the message for the visitor to send from their own app.
 // "Send without WhatsApp" posts it to the app, which forwards it to the team by email and stores nothing; if
