@@ -7,11 +7,13 @@ import { fileURLToPath } from "node:url";
 import { home } from "./home.mjs";
 import { ICONS } from "./icons.mjs";
 import { libraryLinks, libraryPages, libraryText } from "./library/index.mjs";
+import { campaignBody } from "./campaign.mjs";
+import { campaigns } from "./campaigns.mjs";
 import { landingBody } from "./landing.mjs";
 import { pages as corePages } from "./pages.mjs";
 
 // The product pages plus the library: city pages, guides, blog posts and their hubs.
-const pages = [...corePages, ...libraryPages];
+const pages = [...corePages, ...libraryPages, ...campaigns];
 
 const HOSTS = { main: "https://ordr.ae", pos: "https://pos.ordr.ae", booking: "https://booking.ordr.ae", sales: "https://sales.ordr.ae", distributors: "https://distributors.ordr.ae" };
 const SITE = HOSTS.main;
@@ -179,7 +181,7 @@ function clock(start, minutes) {
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
-function document_({ lang, title, description, url, en, ar, ogTitle, ogDescription, ogType, graph, body, landing = false }) {
+function document_({ lang, title, description, url, en, ar, ogTitle, ogDescription, ogType, graph, body, landing = false, script = "landing.js", noindex = false }) {
   const ui = UI[lang];
   return `<!doctype html>
 <html lang="${lang}" dir="${ui.dir}">
@@ -189,7 +191,8 @@ function document_({ lang, title, description, url, en, ar, ogTitle, ogDescripti
   <title>${title}</title>
   <meta name="description" content="${attr(description)}">
   <meta name="theme-color" content="#1d222c">
-  <link rel="canonical" href="${url}">
+${noindex ? `  <meta name="robots" content="noindex,follow">
+` : ""}  <link rel="canonical" href="${url}">
   <link rel="alternate" hreflang="en" href="${en}">
   <link rel="alternate" hreflang="ar" href="${ar}">
   <link rel="alternate" hreflang="x-default" href="${en}">
@@ -215,7 +218,7 @@ ${landing ? `  <link rel="preload" href="/assets/landing/inter.woff2" as="font" 
 </head>
 <body>
 ${body}
-${landing ? `  <script src="${asset("landing/landing.js")}" defer></script>` : `  <a class="wa-float" href="${CONTACT.wa[lang]}" target="_blank" rel="noopener" aria-label="${ui.waChat}">${ICONS.connect}<span>${ui.waChat}</span></a>
+${landing ? `  <script src="${asset(`landing/${script}`)}" defer></script>` : `  <a class="wa-float" href="${CONTACT.wa[lang]}" target="_blank" rel="noopener" aria-label="${ui.waChat}">${ICONS.connect}<span>${ui.waChat}</span></a>
   <script src="${asset("site.js")}" defer></script>`}
 </body>
 </html>
@@ -344,6 +347,12 @@ function page(p, lang) {
   if (p.software) {
     graph.push({ "@type": "SoftwareApplication", name: p.software, applicationCategory: "BusinessApplication", operatingSystem: "Web browser, WhatsApp", description: c.description, url, inLanguage: lang, image: `${HOSTS[p.host]}/assets/shots/${c.showcase[0].img}.webp`, publisher: { "@type": "Organization", name: "ordr.ae", url: SITE } });
   }
+  // A campaign page is where adverts land: its own layout and script (campaign.mjs), and kept out of search
+  // results and the sitemap so that it does not compete with the product page it belongs to.
+  if (p.campaign) {
+    const body = campaignBody(p, lang, { ICONS, attr, links, asset, waNumber: "971501122420", phone: CONTACT.phone, email: CONTACT.email, api: ENQUIRY_API, home: homeOf(lang), product: urlOf(p.product, lang), otherUrl: urlOf(p.slug, other) });
+    return document_({ lang, title: c.title, description: c.description, url, en: urlOf(p.slug, "en"), ar: urlOf(p.slug, "ar"), ogTitle: c.title, ogDescription: c.description, ogType: "website", graph, body, landing: true, script: "campaign.js", noindex: true });
+  }
   // A landing page brings its own layout, styles and script (landing.mjs); it shares only the head.
   if (p.landing) {
     const body = landingBody(p, lang, { ICONS, attr, links, asset, waNumber: "971501122420", phone: CONTACT.phone, email: CONTACT.email, api: ENQUIRY_API, home: homeOf(lang), otherUrl: urlOf(p.slug, other) });
@@ -396,7 +405,7 @@ function sitemap(host) {
     <xhtml:link rel="alternate" hreflang="ar" href="${ar}"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="${en}"/>
   </url>`).join("\n");
-  const urls = pages.filter((p) => p.host === host).map((p) => entry(urlOf(p.slug, "en"), urlOf(p.slug, "ar"), p.path === "/" ? "1.0" : libraryPages.includes(p) ? "0.6" : "0.8", p.updated));
+  const urls = pages.filter((p) => p.host === host && !p.campaign).map((p) => entry(urlOf(p.slug, "en"), urlOf(p.slug, "ar"), p.path === "/" ? "1.0" : libraryPages.includes(p) ? "0.6" : "0.8", p.updated));
   if (host === "main") urls.unshift(entry(`${SITE}/`, `${SITE}/ar/`, "1.0", home.updated));
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">

@@ -5,7 +5,7 @@
 //
 // `h` carries what build.mjs already has: ICONS, attr, links, asset, the contact details and the page URLs.
 
-const SPRITE = `<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+export const SPRITE = `<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
 <symbol id="wa" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12 1a10.94 10.94 0 0 0-9.5 16.4L1 23l5.76-1.48A11 11 0 1 0 12 1Zm0 2a9 9 0 0 0-7.56 13.92l-.87 3.49 3.48-.91A9 9 0 1 0 12 3ZM8.6 6.9c-.45 0-1.1.24-1.58.91-1.02 1.43-.51 3.18.34 4.44 1.47 2.19 3.6 4.08 6.38 4.87 1.55.44 3.38-.19 3.84-1.66.1-.35.14-.83-.03-1.01-.23-.25-2.45-1.38-2.82-1.34-.46.05-1.04 1.51-1.57 1.47-.74-.05-3.67-2.08-3.84-3.24-.04-.23.98-1.01.99-1.46.01-.33-.92-2.37-1.02-2.58-.13-.29-.28-.4-.69-.4Z"/></symbol>
 <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.7"/><ellipse cx="12" cy="12" rx="4.3" ry="9.7"/><path d="M2.5 12h19"/></symbol>
 <symbol id="doc" viewBox="0 0 24 24"><path d="M6 2h8l5 5v13q0 2-2 2H6q-2 0-2-2V4q0-2 2-2ZM14 2v6h5M8 12h7M8 16h5"/></symbol>
@@ -19,7 +19,7 @@ const SPRITE = `<svg xmlns="http://www.w3.org/2000/svg" style="display:none" ari
 <symbol id="phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92Z"/></symbol>
 </svg>`;
 
-const use = (id) => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
+export const use = (id) => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
 
 export function landingBody(p, lang, h) {
   const c = p[lang];
