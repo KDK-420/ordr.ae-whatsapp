@@ -1,4 +1,6 @@
-// Copy for distributors.ordr.ae: ordr for Distributors, which reads customer orders into draft sales orders.
+// Copy for distributors.ordr.ae: ordr for Distributors, AI order processing: customer orders are read into draft
+// sales orders. The page leads with the AI doing the processing (the owner's positioning); every claim is still what
+// the product does, and a person approving each order is said as "your team approves", not as a warning.
 // `node website-src/build.mjs` renders it into website/distributors/. This is the landing page for adverts.
 // It has its own layout (landing.mjs, from the template in website/assets/landing): `land` holds the wording of
 // the template's sections, and the blocks, showcase and sections below it are the longer content further down.
@@ -10,7 +12,7 @@
 // encryption at rest. The company systems are shown with their logos (the owner's decision), only as systems
 // whose file import the export is made for, with a line saying the logos are not a partnership. The drawings carry no totals or rates either, so none can be read as a result.
 
-const UPDATED = "2026-12-28";
+const UPDATED = "2026-12-30";
 
 export const distributors = {
   slug: "distributors",
@@ -21,10 +23,10 @@ export const distributors = {
   landing: true,
   label: { en: "ordr for Distributors", ar: "ordr للموزعين" },
   en: {
-    title: "ordr for Distributors | The AI order desk for every distributor",
-    description: "For UAE distributors in any industry. Orders from WhatsApp, PDF and Excel are matched to your product list, ready for your team to approve. Free test.",
-    h1: "The order desk for <em>every distributor.</em>",
-    lead: "Whatever you distribute, your customers order by WhatsApp message, PDF and Excel sheet. ordr for Distributors reads each order, matches every line to your product list, flags what is unclear and prepares the sales order. Your coordinator checks it and approves.",
+    title: "ordr for Distributors | AI order automation for every distributor",
+    description: "AI order processing for UAE distributors in any industry. Orders from WhatsApp, PDF and Excel are read, matched to your product list and checked for you. Free test.",
+    h1: "AI order processing for <em>every distributor.</em>",
+    lead: "Whatever you distribute, your customers order by WhatsApp message, PDF and Excel sheet. The AI in ordr for Distributors reads each order, matches every line to your product list, checks it for mistakes and prepares the sales order. Your coordinator approves.",
     note: "A new product, in pilot. We start with a test on your own past orders.",
     cta: "Test it on your orders",
     second: { href: "#modules", text: "See how it works" },
@@ -54,8 +56,8 @@ export const distributors = {
     blocks: [
       // The page's main claim: any trade, because it works from the distributor's own product list. One made-up
       // order line per trade, written the way customers write, beside the product it would be matched to.
-      { key: "industries", id: "industries", label: "Any industry", title: "One order desk, whatever you distribute.",
-        intro: "ordr has no product list of its own. It works from yours, so the trade does not matter: your customers write the way they always have, and each line is matched to your own codes.",
+      { key: "industries", id: "industries", label: "Any industry", title: "One AI order desk, whatever you distribute.",
+        intro: "The AI has no product list of its own. It works from yours, so the trade does not matter: your customers write the way they always have, and each line is matched to your own codes.",
         written: "As the customer writes it", matched: "Matched to your list",
         items: [
           ["Food and beverage", "10 ctn chicken breast 2kg", "CB-2006", "Chicken breast, frozen, 2 kg × 6"],
@@ -74,7 +76,7 @@ export const distributors = {
           ["Sage", "sage.svg", 62], ["Oracle NetSuite", "netsuite.png", 44], ["QuickBooks", "quickbooks.svg", 30], ["NCR Voyix", "ncr.svg", 20], ["entrée by NECS", "entree.png", 40], ["Target Data Systems"]],
         foot: "On another system? Tell us which one. If it can import orders from a file, the pilot can work with it.",
         small: "Names and logos belong to their owners. Showing them does not mean a partnership." },
-      { key: "problem", at: "top", wash: true, label: "Where orders cost you", title: "The cost is more than the typing.",
+      { key: "problem", at: "top", wash: true, label: "Why automate", title: "Manual order processing costs more than time.",
         intro: "Entering each order by hand takes time. What happens around it costs more: the mistakes, the waiting and the orders nobody can see.",
         cards: [
           ["wrong", "Wrong deliveries", "A wrong code, quantity or unit becomes a wrong delivery, a credit note and a call from the customer."],
@@ -86,7 +88,7 @@ export const distributors = {
         ] },
       // What the product takes on, each job marked with where it stands (docs/PRD releases): "pilot" is the
       // paid pilot, "today" is ordr Sales Desk as it runs now, "later" is the full product after a pilot.
-      { key: "uses", at: "top", id: "uses", label: "What it handles", title: "From the first message to your system.",
+      { key: "uses", at: "top", id: "uses", label: "What the AI handles", title: "Your order flow, automated from the first message to your system.",
         intro: "Each job is marked with where it stands, so you know what you get in the pilot and what comes after it.",
         cards: [
           ["inbox", "Orders from every channel", "WhatsApp messages, PDFs, Excel sheets and an order email inbox arrive in one list, each with its customer.", "pilot"],
@@ -144,8 +146,8 @@ export const distributors = {
             [["Excel", "file"], "Supermarket, Ajman", ["Ready to check", "ok"]],
             [["Email", "mail"], "Cafeteria, Musaffah", ["Approved", "done"]],
           ] } },
-      { label: "Flags", h: "Unclear lines are flagged, never guessed.",
-        p: "A line is matched only when the product, the quantity and the unit are clear. Anything else is marked, with the reason. Your coordinator spends the time on the few lines that need a decision, not on the many that do not.",
+      { label: "Flags", h: "The AI knows when to ask.",
+        p: "A line is matched only when the product, the quantity and the unit are clear. Anything else is flagged with the reason, never guessed. Your coordinator spends the time on the few lines that need a decision, not on the many that do not.",
         ticks: ["An unclear product, quantity or unit", "A quantity far from what that customer usually orders", "An order that looks like one already received"],
         draw: { alt: "A drawing of three flagged lines with their reasons: no product is named, the quantity is unusual for this customer, and the order looks like one received earlier", caption: "A drawing of flagged lines and their reasons.", label: "Lines to check", cols: "auto 1fr",
           rows: [
@@ -162,9 +164,9 @@ export const distributors = {
             ["“دجاج”", "→", "CB-2006 Chicken breast, frozen, 2 kg × 6"],
             ["“oil”", "→", "SO-1806 Sunflower oil, 1.8 L × 6"],
           ], foot: "Saved from your coordinator's corrections" } },
-      { label: "Approval", h: "Nothing reaches your system without a person.",
-        p: "No order is approved automatically. Every draft is checked by one of your staff, and the record shows who changed and who approved each order, and when. The original message always stays in view, so your team can still enter an order by hand if they need to.",
-        ticks: ["No automatic approval", "A record of who changed and approved each order", "Approved orders exported in the format your system imports"],
+      { label: "Control", h: "You stay in control of every order.",
+        p: "Every draft waits for your team's approval, and the record shows who changed and who approved each order, and when. The original message always stays in view, so your team can still enter an order by hand if they need to.",
+        ticks: ["Your team approves every order", "A record of who changed and approved each order", "Approved orders exported in the format your system imports"],
         draw: { alt: "A drawing of approved orders: each with its number, the customer, who approved it and when, and a mark that it was exported", caption: "A drawing of the approved orders, with made-up names.", label: "Approved today", cols: "auto 1fr auto",
           rows: [
             ["SO-1042", "Restaurant, Al Barsha · approved by Sara, 09:14", ["Exported", "done"]],
@@ -182,9 +184,9 @@ export const distributors = {
         ticks: ["In the pilot: orders leave as a file, not by direct connection", "No voice notes or handwritten orders yet", "Group chats are forwarded by your staff"] },
     ],
     land: {
-      nav: ["How it works", "What it handles", "Calculator", "FAQs"], menu: "Menu", waUs: "WhatsApp us", waQuestion: "Hi ordr, I have a question about sales order entry for distributors.",
-      kicker: "For distributors and wholesalers in the UAE", h1: ["The order desk for", "every distributor."],
-      lead: "Whatever you distribute, your customers order by WhatsApp, PDF and Excel. ordr reads each order, matches every line to your own product list and flags anything unclear. Your team approves, and the order is ready for your system.",
+      nav: ["How it works", "What it automates", "Calculator", "FAQs"], menu: "Menu", waUs: "WhatsApp us", waQuestion: "Hi ordr, I have a question about AI order processing for distributors.",
+      kicker: "AI order automation for distributors", h1: ["Every order,", "processed by AI."],
+      lead: "Your customers order by WhatsApp, PDF and Excel. ordr's AI reads every order the moment it arrives, matches each line to your own product list, checks it for mistakes and prepares the sales order. Your team approves, and it is ready for your system.",
       cta: "Test my orders for free", watch: "See how it works", checks: ["Any industry", "Arabic &amp; English", "No ERP changes"],
       status: { pilot: "In the pilot", today: "Available today", later: "After the pilot" },
       imgAlt: "A forklift carrying a pallet of goods in a distribution warehouse",
@@ -193,14 +195,14 @@ export const distributors = {
         more: [["40 bags of cement", "12 boxes of tiles", "Cement · 40 bags", "Tiles · 12 boxes"], ["24 oil filters", "12 brake pad sets", "Oil filters · 24", "Brake pads · 12 sets"],
           ["30 boxes of gloves", "8 boxes of syringes", "Gloves · 30 boxes", "Syringes · 8 boxes"], ["10 rolls of cable", "50 LED panels", "Cable · 10 rolls", "LED panels · 50"]] },
       systems: "Export approved orders as files for your existing ERP",
-      demo: { kicker: "Interactive example", h2: "From customer message to draft sales order", p: "Three formats from three trades: a café's WhatsApp message, a contractor's PDF and a garage's Excel sheet. Pick one, then resolve the item that needs a closer look.", formats: "Order format", order: "Customer order", sample: "Sample", draft: "Draft sales order", approve: "Approve draft",
-        footnote: "A person approves every order. The pilot uses file imports. Direct ERP integration can follow a successful pilot." },
-      calc: { kicker: "Order desk calculator", h2: "What does order entry cost your team each month?", p: "Use your own team’s numbers. The hours are only part of it: every order entered wrong comes back as a correction, a credit note or a call. During a pilot you compare both with your real figures.",
+      demo: { kicker: "See the AI at work", h2: "From customer message to sales order", p: "Three formats from three trades: a café's WhatsApp message, a contractor's PDF and a garage's Excel sheet. Pick one, then settle the one item the AI asks about.", formats: "Order format", order: "Customer order", sample: "Sample", draft: "Draft sales order", approve: "Approve draft",
+        footnote: "Your team approves each order. The pilot uses file imports. Direct ERP integration can follow a successful pilot." },
+      calc: { kicker: "Manual processing calculator", h2: "What does manual order processing cost you each month?", p: "Use your own team’s numbers. The hours are only part of it: every order entered wrong comes back as a correction, a credit note or a call. During a pilot you compare both with your real figures.",
         fields: ["Orders per day", "Minutes to enter each order", "Working days per month", "Orders in every 100 that need a correction"], result: "estimated hours per month on manual entry", fixes: "orders per month that need a correction", cta: "Test my orders for free" },
-      features: { label: "What your team sees", title: "One screen for every order, and a person on every approval.", intro: "The pictures are drawings with made-up customers and products. The product is new and in pilot." },
+      features: { label: "What your team sees", title: "The AI processes the orders. Your team handles the exceptions.", intro: "The pictures are drawings with made-up customers and products. The product is new and in pilot." },
       details: { label: "The details", title: "What to know before you start." },
       faq: { kicker: "FAQs", h2: "Before you start", p: "Have another question? Speak to our Dubai team." },
-      end: { kicker: "Free order test", h2: "See how ordr handles your own orders.", p: "Get a report showing which lines matched your catalogue, which needed review and which were read incorrectly.", cta: "Request my free test" },
+      end: { kicker: "Free order test", h2: "See the AI process your own orders.", p: "Get a report showing which lines matched your catalogue, which needed review and which were read incorrectly.", cta: "Request my free test" },
       place: "Dubai, United Arab Emirates", allProducts: "All ordr products",
       form: { close: "Close", kicker: "ordr for Distributors", h2: "Request a free order test", p: "Our Dubai team will ask for your product list and a few past orders to prepare your matching report. No files needed now.",
         name: "Your name", company: "Company", phone: "WhatsApp or phone number", orders: "Orders per day (optional)", whatsapp: "Continue on WhatsApp", send: "Send without WhatsApp",
@@ -210,6 +212,7 @@ export const distributors = {
       ["Is the test really free?", "Yes. We test a sample of your past orders at no charge. You get a report of correct matches, flagged lines and mistakes. If you want a live pilot, we quote it separately, based on your order volume and your ERP."],
       ["What do I need to share?", "Start with your name and company. Our team follows up for a product list in Excel or CSV and a few orders in their original format: messages, PDFs or sheets. You can remove customer names first."],
       ["Do customers need to change how they order?", "No. They keep sending WhatsApp messages, PDFs and spreadsheets. They install nothing. Your team forwards group orders to the connected number. Voice notes and handwriting are not supported yet."],
+      ["Will our customers be talking to a chatbot?", "No. Your customers send their orders as they do today and deal with your team as before. The AI works behind the scenes, on your order desk: it reads each order, matches it and checks it."],
       ["Which languages does it read?", "English, Arabic and messages that mix the two. If your orders arrive in other languages as well, include some in your sample and we will tell you what we find."],
       ["Will it work with our ERP?", "If your system imports sales orders from a file, we check the format with you. In the pilot, your team imports an approved file. A direct connection is a separate step after a successful pilot. The systems shown above are examples, and none is a partnership."],
       ["What happens if an item is unclear?", "ordr flags unclear products, quantities and units so your team can check the original. A coordinator can correct or reject the draft. Every order needs a person's approval before export."],
@@ -219,10 +222,10 @@ export const distributors = {
     related: ["sales-desk", "whatsapp-chatbot", "guides/whatsapp-business-api-uae"],
   },
   ar: {
-    title: "ordr للموزّعين | مكتب الطلبات بالذكاء الاصطناعي لكل موزّع",
-    description: "لموزّعي الإمارات في كل القطاعات. طلبات واتساب وPDF وExcel تُطابَق مع قائمة منتجاتك وتجهز ليعتمدها فريقك. اختبار مجاني على طلباتك.",
-    h1: "مكتب الطلبات <em>لكل موزّع.</em>",
-    lead: "مهما كان ما توزّعه، يرسل عملاؤك طلباتهم في رسالة واتساب أو ملف PDF أو جدول Excel. يقرأ ordr للموزعين كل طلب، ويطابق كل سطر مع قائمة منتجاتك، ويضع علامة على ما ليس واضحاً، ويجهّز أمر البيع. ويراجعه منسق الطلبات ثم يعتمده.",
+    title: "ordr للموزّعين | أتمتة الطلبات بالذكاء الاصطناعي لكل موزّع",
+    description: "معالجة الطلبات بالذكاء الاصطناعي لموزّعي الإمارات في كل القطاعات. طلبات واتساب وPDF وExcel تُقرأ وتُطابَق مع قائمة منتجاتك وتُراجَع عنك. اختبار مجاني.",
+    h1: "معالجة الطلبات بالذكاء الاصطناعي <em>لكل موزّع.</em>",
+    lead: "مهما كان ما توزّعه، يرسل عملاؤك طلباتهم في رسالة واتساب أو ملف PDF أو جدول Excel. يقرأ الذكاء الاصطناعي في ordr للموزعين كل طلب، ويطابق كل سطر مع قائمة منتجاتك، ويراجعه بحثاً عن الأخطاء، ويجهّز أمر البيع. ثم يعتمده منسق الطلبات.",
     note: "منتج جديد في مرحلة تجريبية. نبدأ باختبار على طلباتك السابقة.",
     cta: "جرّبه على طلباتك",
     second: { href: "#modules", text: "شاهد كيف يعمل" },
@@ -250,8 +253,8 @@ export const distributors = {
       matched: "مطابق", check: "راجِع", approve: "اعتماد", ask: "اسأل العميل",
     },
     blocks: [
-      { key: "industries", id: "industries", label: "لكل القطاعات", title: "مكتب طلبات واحد، مهما كان ما توزّعه.",
-        intro: "ليس لدى ordr قائمة منتجات خاصة به، بل يعمل من قائمتك أنت، فلا يهم نوع تجارتك: عملاؤك يكتبون كما اعتادوا، وكل سطر يُطابَق مع أكوادك.",
+      { key: "industries", id: "industries", label: "لكل القطاعات", title: "مكتب طلبات واحد بالذكاء الاصطناعي، مهما كان ما توزّعه.",
+        intro: "ليس لدى الذكاء الاصطناعي قائمة منتجات خاصة به، بل يعمل من قائمتك أنت، فلا يهم نوع تجارتك: عملاؤك يكتبون كما اعتادوا، وكل سطر يُطابَق مع أكوادك.",
         written: "كما يكتبه العميل", matched: "مطابق لقائمتك",
         items: [
           ["الأغذية والمشروبات", "١٠ كرتون صدور دجاج ٢ كغ", "CB-2006", "صدور دجاج مجمدة، ٢ كغ × ٦"],
@@ -270,7 +273,7 @@ export const distributors = {
           ["Sage", "sage.svg", 62], ["Oracle NetSuite", "netsuite.png", 44], ["QuickBooks", "quickbooks.svg", 30], ["NCR Voyix", "ncr.svg", 20], ["entrée by NECS", "entree.png", 40], ["Target Data Systems"]],
         foot: "تعمل على نظام آخر؟ أخبرنا باسمه. إن كان يستورد الطلبات من ملف، فالتجربة تعمل معه.",
         small: "الأسماء والشعارات ملك لأصحابها، وعرضها لا يعني وجود شراكة." },
-      { key: "problem", at: "top", wash: true, label: "أين تكلّفك الطلبات", title: "التكلفة أكبر من وقت الكتابة.",
+      { key: "problem", at: "top", wash: true, label: "لماذا الأتمتة", title: "معالجة الطلبات يدوياً تكلّف أكثر من الوقت.",
         intro: "إدخال كل طلب باليد يأخذ وقتاً. لكن ما يحدث حوله يكلّف أكثر: الأخطاء، والانتظار، والطلبات التي لا يراها أحد.",
         cards: [
           ["wrong", "توصيلات خاطئة", "خطأ في رمز أو كمية أو وحدة يصير توصيلاً خاطئاً وإشعاراً دائناً واتصالاً من العميل."],
@@ -280,7 +283,7 @@ export const distributors = {
           ["hidden", "لا أحد يرى القائمة كلها", "الطلبات موزعة بين الهواتف وصناديق البريد ومجموعات واتساب. ولا يرى أحد في مكان واحد ما ينتظر وما انتهى."],
           ["keyboard", "ساعات من الكتابة", "ينقل موظفو الطلبات الرسائل وملفات PDF والجداول إلى نظام الشركة، سطراً سطراً، طوال اليوم."],
         ] },
-      { key: "uses", at: "top", id: "uses", label: "ما الذي يتولاه", title: "من أول رسالة إلى نظامك.",
+      { key: "uses", at: "top", id: "uses", label: "ما يتولاه الذكاء الاصطناعي", title: "مسار طلباتك مؤتمت، من أول رسالة إلى نظامك.",
         intro: "على كل مهمة علامة تبيّن أين وصلت، فتعرف ما تحصل عليه في المرحلة التجريبية وما يأتي بعدها.",
         cards: [
           ["inbox", "طلبات من كل القنوات", "رسائل واتساب وملفات PDF وجداول Excel وبريد إلكتروني خاص بالطلبات تصل كلها في قائمة واحدة، ومع كل طلب عميله.", "pilot"],
@@ -338,8 +341,8 @@ export const distributors = {
             [["Excel", "file"], "سوبرماركت، عجمان", ["جاهز للمراجعة", "ok"]],
             [["Email", "mail"], "كافتيريا، مصفح", ["معتمد", "done"]],
           ] } },
-      { label: "العلامات", h: "السطر غير الواضح توضع عليه علامة، ولا يُخمَّن أبداً.",
-        p: "لا يطابَق السطر إلا إذا كان المنتج والكمية والوحدة واضحة. وما عدا ذلك توضع عليه علامة مع السبب. فيصرف المنسق وقته على الأسطر القليلة التي تحتاج إلى قرار، لا على الكثيرة التي لا تحتاج.",
+      { label: "العلامات", h: "الذكاء الاصطناعي يعرف متى يسأل.",
+        p: "لا يطابَق السطر إلا إذا كان المنتج والكمية والوحدة واضحة. وما عدا ذلك توضع عليه علامة مع السبب، ولا يُخمَّن أبداً. فيصرف المنسق وقته على الأسطر القليلة التي تحتاج إلى قرار، لا على الكثيرة التي لا تحتاج.",
         ticks: ["منتج أو كمية أو وحدة غير واضحة", "كمية بعيدة عما يطلبه ذلك العميل عادة", "طلب يشبه طلباً وصل من قبل"],
         draw: { alt: "رسم لثلاثة أسطر عليها علامات مع أسبابها: لم يُذكر منتج، والكمية غير معتادة لهذا العميل، والطلب يشبه طلباً وصل من قبل", caption: "رسم لأسطر عليها علامات وأسبابها.", label: "أسطر للمراجعة", cols: "auto 1fr",
           rows: [
@@ -356,9 +359,9 @@ export const distributors = {
             ["«دجاج»", "←", "CB-2006 صدور دجاج مجمدة، 2 كجم × 6"],
             ["«oil»", "←", "SO-1806 زيت دوار الشمس، 1.8 لتر × 6"],
           ], foot: "محفوظة من تصحيحات منسق الطلبات" } },
-      { label: "الاعتماد", h: "لا يصل شيء إلى نظامك دون موظف.",
-        p: "لا يُعتمد أي طلب تلقائياً. كل مسودة يراجعها أحد موظفيك، ويبيّن السجل من عدّل كل طلب ومن اعتمده ومتى. وتبقى الرسالة الأصلية ظاهرة دائماً، فيستطيع فريقك إدخال الطلب يدوياً إذا احتاج إلى ذلك.",
-        ticks: ["لا اعتماد تلقائياً", "سجل بمن عدّل كل طلب ومن اعتمده", "تُصدَّر الطلبات المعتمدة بالصيغة التي يستوردها نظامك"],
+      { label: "التحكم", h: "تبقى متحكماً في كل طلب.",
+        p: "كل مسودة تنتظر اعتماد فريقك، ويبيّن السجل من عدّل كل طلب ومن اعتمده ومتى. وتبقى الرسالة الأصلية ظاهرة دائماً، فيستطيع فريقك إدخال الطلب يدوياً إذا احتاج إلى ذلك.",
+        ticks: ["فريقك يعتمد كل طلب", "سجل بمن عدّل كل طلب ومن اعتمده", "تُصدَّر الطلبات المعتمدة بالصيغة التي يستوردها نظامك"],
         draw: { alt: "رسم للطلبات المعتمدة: لكل طلب رقمه وعميله ومن اعتمده ومتى، وعلامة تبيّن أنه صُدِّر", caption: "رسم للطلبات المعتمدة، والأسماء فيه من نسج الخيال.", label: "اعتُمد اليوم", cols: "auto 1fr auto",
           rows: [
             ["SO-1042", "مطعم، البرشاء · اعتمدته سارة، 09:14", ["صُدِّر", "done"]],
@@ -376,9 +379,9 @@ export const distributors = {
         ticks: ["في المرحلة التجريبية: تخرج الطلبات في ملف لا بربط مباشر", "لا رسائل صوتية ولا طلبات بخط اليد بعد", "طلبات المجموعات يحوّلها موظفوك"] },
     ],
     land: {
-      nav: ["كيف يعمل", "ما الذي يتولاه", "الحاسبة", "الأسئلة الشائعة"], menu: "القائمة", waUs: "تواصل عبر واتساب", waQuestion: "مرحباً، لدي سؤال عن إدخال طلبات البيع للموزّعين.",
-      kicker: "للموزّعين وتجار الجملة في الإمارات", h1: ["مكتب الطلبات", "لكل موزّع."],
-      lead: "مهما كان ما توزّعه، عملاؤك يطلبون عبر واتساب وملفات PDF وExcel. يقرأ ordr كل طلب، ويطابق كل سطر مع قائمة منتجاتك، ويضع علامة على كل ما ليس واضحاً. يعتمد فريقك الطلب فيصير جاهزاً لنظامك.",
+      nav: ["كيف يعمل", "ما الذي يؤتمته", "الحاسبة", "الأسئلة الشائعة"], menu: "القائمة", waUs: "تواصل عبر واتساب", waQuestion: "مرحباً، لدي سؤال عن معالجة طلبات الموزّعين بالذكاء الاصطناعي.",
+      kicker: "أتمتة الطلبات بالذكاء الاصطناعي للموزّعين", h1: ["طلباتك يعالجها", "الذكاء الاصطناعي."],
+      lead: "عملاؤك يطلبون عبر واتساب وملفات PDF وExcel. يقرأ الذكاء الاصطناعي في ordr كل طلب لحظة وصوله، ويطابق كل سطر مع قائمة منتجاتك، ويراجعه بحثاً عن الأخطاء، ويجهّز أمر البيع. يعتمده فريقك فيصير جاهزاً لنظامك.",
       cta: "اختبر طلباتك مجاناً", watch: "شاهد كيف يعمل", checks: ["لكل القطاعات", "بالعربية والإنجليزية", "دون تغيير نظامك"],
       status: { pilot: "في المرحلة التجريبية", today: "متاح اليوم", later: "بعد المرحلة التجريبية" },
       imgAlt: "رافعة شوكية تحمل بضائع في مستودع توزيع",
@@ -386,14 +389,14 @@ export const distributors = {
         more: [["٤٠ كيس إسمنت", "١٢ علبة بلاط", "إسمنت · ٤٠ كيساً", "بلاط · ١٢ علبة"], ["٢٤ فلتر زيت", "١٢ طقم فرامل", "فلاتر زيت · ٢٤", "فحمات فرامل · ١٢ طقماً"],
           ["٣٠ علبة قفازات", "٨ علب حقن", "قفازات · ٣٠ علبة", "حقن · ٨ علب"], ["١٠ لفات كيبل", "٥٠ لوحة LED", "كيبل · ١٠ لفات", "لوحات LED · ٥٠"]] },
       systems: "صدّر الطلبات المعتمدة كملفات يستوردها نظامك الحالي",
-      demo: { kicker: "جرّب مثالاً تفاعلياً", h2: "من طلب العميل إلى مسودة للمراجعة", p: "ثلاث صيغ من ثلاث تجارات: رسالة واتساب من مقهى، وملف PDF من مقاول، وجدول Excel من ورشة سيارات. اختر واحدة ثم راجع الصنف الذي يحتاج إلى توضيح.", formats: "صيغة الطلب", order: "طلب العميل", sample: "نموذج توضيحي", draft: "مسودة أمر البيع", approve: "اعتماد المسودة",
-        footnote: "يحتاج كل طلب إلى موافقة شخص. خلال المرحلة التجريبية، تحصل على ملف يستورده نظامك. يمكن إعداد الربط المباشر بعد نجاح التجربة." },
-      calc: { kicker: "حاسبة مكتب الطلبات", h2: "كم يكلّف إدخال الطلبات فريقك كل شهر؟", p: "استخدم أرقام فريقك. الساعات جزء من التكلفة فقط: كل طلب يُدخل خطأً يعود تصحيحاً أو إشعاراً دائناً أو اتصالاً. وفي المرحلة التجريبية تقارن الرقمين بأرقامك الفعلية.",
+      demo: { kicker: "شاهد الذكاء الاصطناعي يعمل", h2: "من طلب العميل إلى أمر بيع", p: "ثلاث صيغ من ثلاث تجارات: رسالة واتساب من مقهى، وملف PDF من مقاول، وجدول Excel من ورشة سيارات. اختر واحدة ثم احسم الصنف الوحيد الذي يسأل عنه الذكاء الاصطناعي.", formats: "صيغة الطلب", order: "طلب العميل", sample: "نموذج توضيحي", draft: "مسودة أمر البيع", approve: "اعتماد المسودة",
+        footnote: "فريقك يعتمد كل طلب. خلال المرحلة التجريبية، تحصل على ملف يستورده نظامك. يمكن إعداد الربط المباشر بعد نجاح التجربة." },
+      calc: { kicker: "حاسبة المعالجة اليدوية", h2: "كم تكلّفك معالجة الطلبات يدوياً كل شهر؟", p: "استخدم أرقام فريقك. الساعات جزء من التكلفة فقط: كل طلب يُدخل خطأً يعود تصحيحاً أو إشعاراً دائناً أو اتصالاً. وفي المرحلة التجريبية تقارن الرقمين بأرقامك الفعلية.",
         fields: ["الطلبات يومياً", "دقائق إدخال الطلب الواحد", "أيام العمل شهرياً", "طلبات من كل 100 تحتاج إلى تصحيح"], result: "ساعة تقريباً شهرياً لإدخال الطلبات يدوياً", fixes: "طلبات تحتاج إلى تصحيح كل شهر، تقريباً", cta: "اطلب اختباراً مجانياً" },
-      features: { label: "ما يراه فريقك", title: "شاشة واحدة لكل الطلبات، وموظف على كل اعتماد.", intro: "الصور رسوم توضيحية، والعملاء والمنتجات فيها من نسج الخيال. المنتج جديد وفي مرحلة تجريبية." },
+      features: { label: "ما يراه فريقك", title: "الذكاء الاصطناعي يعالج الطلبات، وفريقك يتولى الاستثناءات.", intro: "الصور رسوم توضيحية، والعملاء والمنتجات فيها من نسج الخيال. المنتج جديد وفي مرحلة تجريبية." },
       details: { label: "التفاصيل", title: "ما يجب أن تعرفه قبل أن تبدأ." },
       faq: { kicker: "الأسئلة الشائعة", h2: "قبل أن تبدأ", p: "لديك سؤال آخر؟ تواصل مباشرة مع فريقنا في دبي." },
-      end: { kicker: "اختبار مجاني لطلباتك السابقة", h2: "اكتشف كيف يتعامل ordr مع طلباتك الفعلية", p: "نختبر عينة من الطلبات السابقة باستخدام قائمة منتجاتك ونرسل لك تقريراً يوضح ما طابقناه وما احتاج إلى مراجعة وأي أخطاء في القراءة.", cta: "اطلب اختباراً مجانياً" },
+      end: { kicker: "اختبار مجاني لطلباتك السابقة", h2: "شاهد الذكاء الاصطناعي يعالج طلباتك الفعلية", p: "نختبر عينة من الطلبات السابقة باستخدام قائمة منتجاتك ونرسل لك تقريراً يوضح ما طابقناه وما احتاج إلى مراجعة وأي أخطاء في القراءة.", cta: "اطلب اختباراً مجانياً" },
       place: "دبي، الإمارات العربية المتحدة", allProducts: "كل منتجات ordr",
       form: { close: "إغلاق", kicker: "مع فريق ordr في دبي", h2: "اطلب اختباراً مجانياً", p: "سنطلب منك لاحقاً قائمة منتجاتك وعينة من الطلبات السابقة لنرسل لك تقرير المطابقة. لا حاجة لرفع ملفات الآن.",
         name: "اسمك", company: "اسم الشركة", phone: "رقم واتساب أو الهاتف", orders: "عدد الطلبات يومياً (اختياري)", whatsapp: "المتابعة عبر واتساب", send: "أرسل دون واتساب",
@@ -403,6 +406,7 @@ export const distributors = {
       ["هل الاختبار مجاني فعلاً؟", "نعم، نختبر عينة من طلباتك السابقة مجاناً. يصلك تقرير بالمطابقات الصحيحة والبنود التي تحتاج إلى مراجعة والأخطاء. إذا رغبت في تجربة تشغيلية، نحدد تكلفتها على أساس عدد الطلبات ونظامك."],
       ["ما الذي أحتاج إلى مشاركته؟", "ابدأ باسمك واسم شركتك. سيتواصل معك فريقنا لطلب قائمة المنتجات بصيغة Excel أو CSV وبعض الطلبات بصيغتها الأصلية: رسائل أو ملفات PDF أو جداول. يمكنك حذف أسماء العملاء أولاً."],
       ["هل يحتاج العملاء إلى تغيير طريقة الطلب؟", "لا. يواصلون إرسال رسائل واتساب وملفات PDF وجداول Excel، ولا يثبّتون شيئاً. يحوّل فريقك طلبات المجموعات إلى الرقم المرتبط. الرسائل الصوتية والخط اليدوي غير مدعومين حالياً."],
+      ["هل سيتحدث عملاؤنا مع روبوت محادثة؟", "لا. يرسل عملاؤك طلباتهم كما يفعلون اليوم ويتعاملون مع فريقك كما اعتادوا. يعمل الذكاء الاصطناعي في الخلفية، في مكتب طلباتك: يقرأ كل طلب ويطابقه ويراجعه."],
       ["ما اللغات التي يقرؤها؟", "العربية والإنجليزية والرسائل التي تجمع بينهما. وإن كانت طلباتكم تصل بلغات أخرى أيضاً فضعوا بعضها في العيّنة وسنخبركم بما نجد."],
       ["هل يعمل مع نظامنا الحالي؟", "إذا كان نظامك يستورد أوامر البيع من ملف، نراجع الصيغة معك. خلال الفترة التجريبية يستورد فريقك ملفاً معتمداً. ويأتي الربط المباشر كخطوة منفصلة بعد نجاح التجربة. الأنظمة المعروضة أعلاه أمثلة، ولا تعني وجود شراكة."],
       ["ماذا لو كان أحد الأصناف غير واضح؟", "يحدد ordr الأصناف والكميات والوحدات غير الواضحة لمراجعتها مع الطلب الأصلي. يستطيع المنسق تعديل المسودة أو رفضها. لا يُصدَّر أي طلب قبل اعتماد أحد أفراد فريقك له."],

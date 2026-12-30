@@ -84,9 +84,9 @@ export const home = {
         note: "✓ Approved by the manager",
       },
       dist: {
-        pill: "For distributors · in pilot",
+        pill: "AI order processing · in pilot",
         name: "ordr for Distributors",
-        p: "Your customers order by WhatsApp message, PDF and Excel sheet. ordr reads each order, matches every line to your product list and prepares a draft sales order. Your coordinator checks it and approves, and nothing reaches your system without a person.",
+        p: "Your customers order by WhatsApp message, PDF and Excel sheet. ordr's AI reads each order, matches every line to your product list, checks it for mistakes and prepares the sales order. Your coordinator approves, and it is ready for your system.",
         link: "Explore ordr for Distributors",
         title: "Draft order",
         customer: "Restaurant, Al Barsha",
@@ -95,7 +95,7 @@ export const home = {
         reason: "“the usual cheese”: which product?",
         approve: "Approve",
         ask: "Ask the customer",
-        note: "✓ Checked by a person",
+        note: "✓ Processed by AI",
       },
     },
     suite: {
@@ -247,9 +247,9 @@ export const home = {
         note: "✓ وافق المدير",
       },
       dist: {
-        pill: "للموزعين · مرحلة تجريبية",
+        pill: "معالجة الطلبات بالذكاء الاصطناعي · تجريبي",
         name: "ordr للموزعين",
-        p: "يرسل عملاؤك طلباتهم في رسالة واتساب أو ملف PDF أو جدول Excel. يقرأ ordr كل طلب، ويطابق كل سطر مع قائمة منتجاتك، ويجهّز مسودة أمر بيع. يراجعها منسق الطلبات ثم يعتمدها، ولا يصل شيء إلى نظامك دون موظف.",
+        p: "يرسل عملاؤك طلباتهم في رسالة واتساب أو ملف PDF أو جدول Excel. يقرأ الذكاء الاصطناعي في ordr كل طلب، ويطابق كل سطر مع قائمة منتجاتك، ويراجعه بحثاً عن الأخطاء، ويجهّز أمر البيع. يعتمده منسق الطلبات فيصير جاهزاً لنظامك.",
         link: "استكشف ordr للموزعين",
         title: "مسودة الطلب",
         customer: "مطعم، البرشاء",
@@ -258,7 +258,7 @@ export const home = {
         reason: "«the usual cheese»: أي منتج؟",
         approve: "اعتماد",
         ask: "اسأل العميل",
-        note: "✓ راجعه موظف",
+        note: "✓ عالجه الذكاء الاصطناعي",
       },
     },
     suite: {
