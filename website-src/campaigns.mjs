@@ -20,7 +20,7 @@ const booking = pages.find((p) => p.slug === "whatsapp-booking-system");
 // The wording every campaign page shares.
 const COMMON = {
   en: {
-    nav: ["How it works", "What you get", "See it", "FAQs"], menu: "Menu", waUs: "WhatsApp us", watch: "See how it works", cta: "Book a free demo",
+    waUs: "WhatsApp us", cta: "Book a free demo", dock: "Free demo", reach: "Prefer to talk?", band: "Want to see it with your own business?",
     faq: { kicker: "FAQs", h2: "Before you book a demo", p: "Have another question? Speak to our Dubai team." },
     contact: {
       nav: "Contact", kicker: "Contact us", h2: "Talk to our team.", p: "Ask a question, book a demo or ask for a price. Our team is in Dubai.", float: "Chat with us",
@@ -28,15 +28,16 @@ const COMMON = {
     },
     place: "Dubai, United Arab Emirates", allProducts: "All ordr products", fullPage: "Full product page",
     form: {
-      close: "Close", kicker: "Free demo", h2: "Book your demo", p: "Tell us who you are. Our Dubai team will contact you to arrange a time.",
-      name: "Your name", company: "Business name", phone: "WhatsApp or phone number", whatsapp: "Continue on WhatsApp", send: "Send without WhatsApp",
-      note: "On WhatsApp you review the message and send it yourself. Without WhatsApp, we receive your request by email.",
+      close: "Close", kicker: "Free demo", h2: "Book your free demo", p: "Tell us who you are. Our Dubai team will contact you to arrange a time.",
+      name: "Your name", company: "Business name", phone: "WhatsApp or phone number", submit: "Request my free demo", whatsapp: "Or continue on WhatsApp",
+      note: "We use your details only to contact you about this request.",
+      doneTitle: "Request sent.", doneWa: "Message us on WhatsApp",
       sendWa: "Send the message in WhatsApp to finish. If it didn’t open,", retry: "try again", orCall: "or call", sending: "Sending…",
-      busy: "Too many requests from here. Please try again in a few minutes, or use WhatsApp.", sent: "Sent. Our Dubai team will contact you about your demo.",
+      busy: "Too many requests from here. Please try again in a few minutes, or use WhatsApp.", sent: "Thank you. Our Dubai team will contact you about your demo.",
     },
   },
   ar: {
-    nav: ["كيف يعمل", "ما تحصل عليه", "شاهده", "الأسئلة الشائعة"], menu: "القائمة", waUs: "تواصل عبر واتساب", watch: "شاهد كيف يعمل", cta: "احجز عرضاً مجانياً",
+    waUs: "تواصل عبر واتساب", cta: "احجز عرضاً مجانياً", dock: "عرض مجاني", reach: "تفضّل التحدث معنا؟", band: "تريد أن تراه على نشاطك أنت؟",
     faq: { kicker: "الأسئلة الشائعة", h2: "قبل أن تحجز العرض", p: "لديك سؤال آخر؟ تواصل مباشرة مع فريقنا في دبي." },
     contact: {
       nav: "تواصل معنا", kicker: "تواصل معنا", h2: "تحدّث مع فريقنا.", p: "اطرح سؤالاً، أو احجز عرضاً توضيحياً، أو اطلب السعر. فريقنا في دبي.", float: "تحدّث معنا",
@@ -44,11 +45,12 @@ const COMMON = {
     },
     place: "دبي، الإمارات العربية المتحدة", allProducts: "كل منتجات ordr", fullPage: "صفحة المنتج الكاملة",
     form: {
-      close: "إغلاق", kicker: "عرض مجاني", h2: "احجز عرضك التوضيحي", p: "عرّفنا بنفسك، وسيتواصل معك فريقنا في دبي لتحديد الموعد.",
-      name: "اسمك", company: "اسم النشاط", phone: "رقم واتساب أو الهاتف", whatsapp: "المتابعة عبر واتساب", send: "أرسل دون واتساب",
-      note: "في واتساب تراجع الرسالة وترسلها بنفسك. ودون واتساب يصلنا طلبك بالبريد الإلكتروني.",
+      close: "إغلاق", kicker: "عرض مجاني", h2: "احجز عرضك المجاني", p: "عرّفنا بنفسك، وسيتواصل معك فريقنا في دبي لتحديد الموعد.",
+      name: "اسمك", company: "اسم النشاط", phone: "رقم واتساب أو الهاتف", submit: "اطلب عرضي المجاني", whatsapp: "أو تابع عبر واتساب",
+      note: "نستخدم بياناتك فقط للتواصل معك بخصوص هذا الطلب.",
+      doneTitle: "تم إرسال الطلب.", doneWa: "راسلنا عبر واتساب",
       sendWa: "أرسل الرسالة في واتساب لإكمال الطلب. إن لم يُفتح،", retry: "حاول مرة أخرى", orCall: "أو اتصل على", sending: "جارٍ الإرسال…",
-      busy: "طلبات كثيرة من هذا الجهاز. حاول بعد دقائق أو استخدم واتساب.", sent: "تم الإرسال. سيتواصل معك فريقنا في دبي بخصوص العرض.",
+      busy: "طلبات كثيرة من هذا الجهاز. حاول بعد دقائق أو استخدم واتساب.", sent: "شكراً لك. سيتواصل معك فريقنا في دبي بخصوص العرض.",
     },
   },
 };

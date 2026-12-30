@@ -224,10 +224,66 @@ nav a,.tools .outline{white-space:nowrap}
 @media(max-width:1240px){nav{gap:clamp(14px,1.7vw,24px);margin-inline-start:0}.tools{gap:18px}.bar{gap:15px}}
 @media(max-width:780px){.m-ways{grid-template-columns:1fr;max-width:440px}.m-way{padding:22px 18px}.m-float{inset-inline-end:14px;bottom:14px;width:54px;height:54px;padding:0;justify-content:center}.m-float span{display:none}}
 @media(prefers-reduced-motion:reduce){.m-way,.m-float{transition:none}}
-/* Campaign landing pages (campaign.mjs): the chat picture in the hero, the trades strip and real screens. */
-.c-hero{grid-template-columns:52% 44%;justify-content:space-between}
+/* Campaign landing pages (campaign.mjs). Built for one action, contacting us: the request form sits on the first
+   screen and at the end, the header carries the phone number and WhatsApp, and a phone gets a contact bar. */
+.c-tools{gap:22px}
+.c-tel{display:inline-flex;align-items:center;gap:8px;font-weight:620;white-space:nowrap;text-decoration:none;color:inherit}
+.c-tel svg{width:18px;height:18px;color:var(--green)}
+.c-tel:hover{color:#51e99e}
+.c-headwa{min-height:44px;padding-inline:20px;font-size:.95rem;white-space:nowrap}
+.c-headwa svg{width:20px;height:20px}
+.c-hero{grid-template-columns:52% 42%;justify-content:space-between;align-items:center}
+.c-hero .checks{flex-wrap:wrap;gap:10px 25px;margin-top:26px}
+.c-reach{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;margin-top:30px;padding-top:26px;border-top:1px solid #ffffff1c}
+.c-reach>span{color:#c3c8d0;font-size:.98rem;font-weight:520}
+.c-ghost{border:1px solid #ffffff55;border-radius:99px;min-height:46px;padding-inline:20px;font-size:.95rem;white-space:nowrap;color:inherit;text-decoration:none}
+.c-ghost svg{width:20px;height:20px;color:var(--green)}
+.c-ghost:hover{border-color:var(--green);color:#51e99e}
+.c-card{background:white;color:var(--ink);border-radius:22px;box-shadow:0 30px 70px #05090d66,0 0 0 1px #ffffff1f;scroll-margin-top:96px;text-align:start}
+.c-form{padding:32px 32px 26px}
+.c-form .m-hp{left:auto;inset-inline-start:0;top:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.c-short{display:none}
+.c-form .kicker{color:var(--accent);margin-bottom:8px}
+.c-form h2{font-size:1.7rem;line-height:1.15;margin:0 0 8px;letter-spacing:-.03em}
+.c-form p{font-size:.98rem;margin:0 0 20px;color:var(--gray);max-width:none;width:auto}
+.c-form label{margin-bottom:13px}
+.c-form input{height:46px}
+.c-form input:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+.c-form .primary{margin-top:18px;min-height:52px;font-size:1.02rem}
+.c-form .alternative{min-height:44px;margin-top:6px;font-size:.95rem;font-weight:600;text-decoration:none}
+.c-form .alternative svg{width:19px;height:19px}
+.c-note{margin-top:8px;font-size:.84rem}
+.c-note a{color:var(--accent);text-decoration:underline}
+.c-done{text-align:center;padding:26px 0 8px;outline:0}
+.c-done i{width:52px;height:52px;border-radius:50%;background:#1ab76d;color:white;justify-content:center;margin:0 auto 16px;font-size:1.3rem}
+.c-done p{margin-inline:auto}
+.c-how{display:grid;grid-template-columns:1fr 430px;gap:clamp(40px,7vw,110px);align-items:center}
+.c-how h2{margin-bottom:8px}
+.c-steps{list-style:none;counter-reset:step;margin:30px 0 0;padding:0;display:grid;gap:22px}
+.c-steps li{counter-increment:step;position:relative;padding-inline-start:58px}
+.c-steps li::before{content:counter(step);position:absolute;inset-inline-start:0;top:0;width:40px;height:40px;border-radius:50%;background:#e4f6ec;color:var(--accent);font-weight:720;display:grid;place-items:center}
+.c-steps h3{font-size:1.16rem;margin:0 0 4px;letter-spacing:-.02em}
+.c-steps p{margin:0;font-size:1rem;color:var(--gray)}
+.c-cta{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px;margin-top:34px}
+.c-cta .primary{min-height:50px;text-decoration:none}
+.c-cta .c-ghost{border-color:#c9d4cf;color:var(--ink)}
+.c-cta .c-ghost svg,.c-cta .c-tel svg{color:var(--accent)}
+.c-cta .c-ghost:hover,.c-cta .c-tel:hover{color:var(--accent);border-color:var(--accent)}
+.c-band{background:#e9f7ef;text-align:center;padding:54px 0}
+.c-band h2{font-size:clamp(1.5rem,2.6vw,2.1rem);margin:0}
+.c-band .c-cta{justify-content:center;margin-top:24px}
+.faq .c-cta{margin-top:26px}
+.c-end{display:grid;grid-template-columns:1fr 42%;gap:clamp(36px,6vw,90px);align-items:center}
+.c-end h2{margin-bottom:14px}
+.c-ways{display:grid;gap:12px;margin-top:30px;max-width:420px}
+.c-ways a{display:flex;align-items:center;gap:14px;padding:13px 16px;border:1px solid #ffffff26;border-radius:14px;text-decoration:none;color:inherit;transition:border-color .2s,background .2s}
+.c-ways a:hover{border-color:var(--green);background:#ffffff0a}
+.c-ways svg{width:42px;height:42px;padding:10px;border-radius:50%;background:#ffffff14;color:var(--green);flex:none}
+.c-ways b{display:block;font-weight:650}
+.c-ways small{display:block;color:#c3c8d0;font-size:.92rem;margin-top:1px}
+.c-dock{display:none}
 .c-art{position:relative;width:min(100%,430px);margin-inline:auto;padding-bottom:46px}
-.c-phone{background:#efe9e1;border:7px solid #0e1318;border-radius:34px;overflow:hidden;box-shadow:0 30px 70px #05090d80,0 0 0 1px #ffffff1f}
+.c-phone{background:#efe9e1;border:7px solid #0e1318;border-radius:34px;overflow:hidden;box-shadow:0 30px 60px #17232b33,0 0 0 1px #ffffff1f}
 .c-top{display:flex;align-items:center;gap:12px;padding:16px 18px;background:#14493b;color:white}
 .c-top i{width:40px;height:40px;border-radius:50%;background:#1fbf6b;font-size:1.25rem;flex:none}
 .c-top b{display:block;font-size:1rem;font-weight:650;letter-spacing:-.01em}
@@ -238,20 +294,32 @@ nav a,.tools .outline{white-space:nowrap}
 .c-thread .c-ai{align-self:flex-start;background:white;border-end-start-radius:4px}
 .c-chips{display:flex;flex-wrap:wrap;gap:7px}
 .c-chips span{background:white;border:1px solid #cfe4d9;color:#0b7a4b;font-weight:620;font-size:.82rem;border-radius:99px;padding:6px 12px}
-.c-result{position:absolute;inset-inline-start:-34px;bottom:0;display:flex;align-items:center;gap:12px;padding:14px 18px 14px 14px;color:#17232b;background:linear-gradient(115deg,#fff,#f6f8f7);border:1px solid white;box-shadow:0 10px 28px #081c164d,0 3px 14px #132e2625;border-radius:15px;line-height:1.45;max-width:92%}
+.c-result{position:absolute;inset-inline-start:-34px;bottom:0;display:flex;align-items:center;gap:12px;padding:14px 18px 14px 14px;color:#17232b;background:linear-gradient(115deg,#fff,#f6f8f7);border:1px solid var(--border);box-shadow:0 10px 28px #081c1433,0 3px 14px #132e2625;border-radius:15px;line-height:1.45;max-width:92%}
 .c-result i{width:38px;height:38px;border-radius:50%;background:#1ab76d;color:white;flex:none}
 .c-result b{display:block;font-size:.96rem;font-weight:680;letter-spacing:-.02em}
 .c-result small{display:block;font-size:.8125rem;color:#566469;margin-top:2px}
-.c-thread>*,.c-result{animation:c-in .5s both;animation-delay:calc(.35s + var(--i,0)*.55s)}
-@keyframes c-in{from{opacity:0;transform:translateY(10px)}}
 .c-for p{margin-bottom:18px}
 .c-trades{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 12px;max-width:1000px;margin:auto}
 .c-trades span{border:1px solid var(--border);border-radius:99px;padding:8px 16px;font-size:.94rem;font-weight:560;color:#33424a;background:white}
 .c-shot{margin:0}
 .c-shot img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--border);box-shadow:0 16px 50px #17232b14}
-@media(max-width:1120px){.c-result{inset-inline-start:-8px}}
-@media(max-width:780px){.c-hero{grid-template-columns:1fr;gap:46px}.c-art{width:min(100%,400px);text-align:start}}
+@media(max-width:1120px){.c-result{inset-inline-start:-8px}.c-how{grid-template-columns:1fr 380px}.c-headtel span{display:none}.c-headtel svg{width:22px;height:22px}}
+@media(max-width:900px){.c-hero,.c-end{grid-template-columns:1fr;gap:44px}.c-hero .pitch{text-align:start}.c-hero .pitch p{margin-inline:0}.c-hero .kicker,.c-hero .checks{justify-content:flex-start}.c-how{grid-template-columns:1fr;gap:50px}.c-card{max-width:520px;width:100%;margin-inline:auto}}
+@media(max-width:780px){
+.c-tools{gap:16px}.c-headwa{min-height:40px;padding-inline:12px;font-size:.86rem;gap:6px}.c-headtel{width:40px;height:40px;justify-content:center;border:1px solid #ffffff40;border-radius:50%}.c-headtel svg{width:19px;height:19px}.c-tools{gap:10px}.c-long{display:none}.c-short{display:inline}
+.c-float{display:none}
+.c-form{padding:26px 22px 22px}.c-form h2{font-size:1.5rem}
+.c-reach{display:none}.c-hero{gap:34px}
+.c-cta{gap:12px 18px}.c-band{padding:44px 0}
+.c-dock{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px;position:fixed;inset:auto 0 0;z-index:6;padding:9px 10px calc(9px + env(safe-area-inset-bottom));background:#151b23f2;backdrop-filter:blur(8px);border-top:1px solid #ffffff1f;transition:transform .25s}
+.c-dock.away{transform:translateY(110%)}
+.c-dock a{display:flex;align-items:center;justify-content:center;gap:7px;min-height:46px;border-radius:12px;font-size:.9rem;font-weight:650;color:white;text-decoration:none;border:1px solid #ffffff30;white-space:nowrap}
+.c-dock svg{width:19px;height:19px;color:var(--green)}
+.c-dock .c-dockmain{background:var(--green);color:#082c1c;border-color:transparent}
+body:has(.c-dock){padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+}
 @media(max-width:540px){.c-thread{min-height:0}.c-thread p{font-size:.88rem}.c-result{inset-inline-start:0}}
-@media(prefers-reduced-motion:reduce){.c-thread>*,.c-result{animation:none}}
+@media(max-width:380px){#lang span{display:none}.c-dock a{font-size:.82rem}}
+@media(prefers-reduced-motion:reduce){.c-dock{transition:none}}
 /* Filled marks (the WhatsApp logo from icons.mjs) keep their fill; every other icon is a line icon. */
 svg[fill="currentColor"]{fill:currentColor;stroke:none}
