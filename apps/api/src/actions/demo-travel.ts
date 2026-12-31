@@ -109,5 +109,6 @@ export function demoTravel(tenantId: string, set?: string): TravelDemo {
       modifierGroups: [],
     }),
   );
-  return { categories, offerings, settings: { facts: own ? EASEMYTRIP_FACTS : GENERIC_FACTS }, sample: SAMPLE };
+  return { categories, offerings, // The company has not asked for a public page under its name: only the chat and the dashboard show this demo.
+    settings: { facts: own ? EASEMYTRIP_FACTS : GENERIC_FACTS, ...(own ? { site: { published: false } } : {}) }, sample: SAMPLE };
 }

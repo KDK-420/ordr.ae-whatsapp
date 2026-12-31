@@ -44,6 +44,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   return {
     title: { absolute: site.name },
     description,
+    // A demo carries a real company's name: search engines must not list it as theirs.
+    robots: site.demo ? { index: false, follow: false } : undefined,
     openGraph: { title: site.name, description, images: site.heroImageUrl ? [site.heroImageUrl] : undefined },
   };
 }

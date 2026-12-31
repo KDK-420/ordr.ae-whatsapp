@@ -343,6 +343,8 @@ jobs:
           code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://$DOMAIN/v1/sites/$slug" || true)"
           echo "public page data for $slug -> HTTP $code"
           { echo "### Demo merchant"; echo "- $(tail -1 /tmp/demo-merchant.txt)"; echo "- Public page data: HTTP $code"; } >> "$GITHUB_STEP_SUMMARY"
+          # A demo for a company that has not signed up may keep its page unpublished (404).
+          [ "$DEMO_MERCHANT_IS_DEMO" = "true" ] && [ "$code" = "404" ] && exit 0
           [ "$code" = "200" ] || { echo "::error::The public page of $slug does not answer (HTTP $code)."; exit 1; }
 
       - name: Disable SSH password login

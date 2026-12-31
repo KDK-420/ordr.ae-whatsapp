@@ -230,7 +230,9 @@ function ActionButtons({ order, busy, onAction, size = "sm" }: { order: OrderVie
 
 function OrderCard({ order, blueprintId, tz, busy, onAction, onOpen }: { order: OrderView; blueprintId?: string; tz: string; busy: string | null; onAction: (o: OrderView, e: string) => void; onOpen: () => void }) {
   const t = useT();
-  const summary = order.items.map((i) => `${i.quantity}× ${i.title}`).join(", ");
+  const summary = order.travel ? (order.items[0]?.title ?? "") : order.items.map((i) => `${i.quantity}× ${i.title}`).join(", ");
+  // A new trip needs a price next, which is written in its panel; only help with a booking is done without one.
+  const needsPrice = order.travel !== undefined && order.travel.details.service !== "after_sale" && order.status === "requested";
   return (
     <article
       onClick={onOpen}
@@ -264,8 +266,13 @@ function OrderCard({ order, blueprintId, tz, busy, onAction, onOpen }: { order: 
       {order.isTerminal ? (
         <div className="mt-2 text-xs text-slate-500">{t(label(STATUS_LABEL, order.status))}</div>
       ) : (
-        <div className="mt-3">
-          <ActionButtons order={order} busy={busy} onAction={onAction} />
+        <div className="mt-3 flex flex-wrap gap-2">
+          {needsPrice ? (
+            <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(); }} className="rounded-lg bg-brand px-2.5 py-1 text-xs font-semibold text-white shadow-sm hover:bg-brand-dark">
+              {t("Send a price")}
+            </button>
+          ) : null}
+          <ActionButtons order={needsPrice ? { ...order, allowedEvents: order.allowedEvents.filter((e) => e !== "complete") } : order} busy={busy} onAction={(_, event) => onAction(order, event)} />
         </div>
       )}
     </article>
