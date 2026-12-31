@@ -248,6 +248,9 @@ export function NewTenantDrawer({ overview, onClose, onCreated }: { overview: Ad
   // A grocery demo is a small made-up shop, or the real catalogue of the supermarket the demo is for.
   const grocery = form.blueprintId === "grocery";
   const [groceryDemo, setGroceryDemo] = useState<"asas" | "">("asas");
+  // A travel demo is an invented agency, or the published packages and policies of the company the demo is for.
+  const travel = form.blueprintId === "travel";
+  const [travelDemo, setTravelDemo] = useState<"easemytrip" | "">("");
   const [sampleBookings, setSampleBookings] = useState(true);
   // An events business can also sell coffee and food: the online store, till, kitchen screen and stock beside the event bookings.
   const [shop, setShop] = useState(true);
@@ -260,7 +263,7 @@ export function NewTenantDrawer({ overview, onClose, onCreated }: { overview: Ad
     setBusy(true);
     setError(null);
     try {
-      await onCreated(await createTenant({ ...form, numberId: form.numberId || undefined, ...(suite ? { modules, swatch, ...(form.seedDemo && (restaurant ? demoSet === "coffee" : true) ? { demoSet: "coffee" as const } : {}) } : {}), ...(grocery && form.seedDemo && groceryDemo ? { demoSet: groceryDemo } : {}), ...((academy || events || salesDesk) && form.seedDemo && sampleBookings ? { sampleBookings: true } : {}) }));
+      await onCreated(await createTenant({ ...form, numberId: form.numberId || undefined, ...(suite ? { modules, swatch, ...(form.seedDemo && (restaurant ? demoSet === "coffee" : true) ? { demoSet: "coffee" as const } : {}) } : {}), ...(grocery && form.seedDemo && groceryDemo ? { demoSet: groceryDemo } : {}), ...(travel && form.seedDemo && travelDemo ? { demoSet: travelDemo } : {}), ...((academy || events || salesDesk || travel) && form.seedDemo && sampleBookings ? { sampleBookings: true } : {}) }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create the merchant");
     } finally {
@@ -375,6 +378,25 @@ export function NewTenantDrawer({ overview, onClose, onCreated }: { overview: Ad
               </select>
               {groceryDemo === "asas" ? <span className="mt-1 block text-xs font-normal text-slate-500">Copied from the shop&apos;s website for its own demo. Photos are linked from that website, not stored here.</span> : null}
             </label>
+          ) : null}
+          {travel && form.seedDemo ? (
+            <>
+              <label className="block text-sm font-medium">
+                Demo to load
+                <select value={travelDemo} onChange={(e) => setTravelDemo(e.target.value as "easemytrip" | "")} className={`${inputCls} mt-1`}>
+                  <option value="">Example travel agency: 5 holiday packages</option>
+                  <option value="easemytrip">EaseMyTrip UAE: its published packages, policies and contacts</option>
+                </select>
+                {travelDemo ? <span className="mt-1 block text-xs font-normal text-slate-500">Copied from the company&apos;s website for its own demo. It is not connected to its booking system.</span> : null}
+              </label>
+              <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" className="mt-1" checked={sampleBookings} onChange={(e) => setSampleBookings(e.target.checked)} />
+                <span>
+                  Add sample travel requests
+                  <span className="mt-0.5 block text-xs text-slate-500">For demos only: untick for a real agency. The example travellers have made-up numbers, so no message ever reaches a real phone.</span>
+                </span>
+              </label>
+            </>
           ) : null}
           {academy && form.seedDemo ? (
             <label className="flex items-start gap-2 text-sm">

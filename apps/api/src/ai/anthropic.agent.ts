@@ -14,11 +14,14 @@ import { formatDay, formatTime, formatWhen } from "../scheduling/format";
 import { ANY_RESOURCE, atResource, BookingError, type Period, resourceNoun, type SchedulingService } from "../scheduling/scheduling.service";
 import { type EventService, eventWhen, hoursLabel } from "../staffing/event.service";
 import { StayError, type StayService } from "../stays/stay.service";
+import type { TravelDeskService } from "../travel/travel.service";
+import { TravelError } from "../travel/types";
 import { ACTION_LABELS, brief } from "./actions";
 import type { AgentAttachment, AgentInput, AgentPhoto, AgentReply, ConversationAgent, ToolTrace } from "./agent";
 import type { CatalogRepository, PropertyRepository } from "../ports";
 import { photoRows } from "../actions/catalog.actions";
 import type { HistoryTurn } from "./assistant";
+import { TRAVEL_RULES, travelTools } from "./travel.tools";
 import { locationLines, profilePromptLines } from "../tenant-profile";
 
 export interface AnthropicAgentOptions {
@@ -43,6 +46,8 @@ export interface AgentDeps {
   classes?: ClassService;
   /** Event requests with a venue and an advance payment, for verticals that have the "staffing" module. */
   events?: EventService;
+  /** Travel requests the team prices, for verticals that have the "travel" module. */
+  travel?: TravelDeskService;
 }
 
 /** Whether this business runs group classes next to its other bookings. */
@@ -50,6 +55,9 @@ const hasClasses = (input: AgentInput) => input.blueprint.dashboardModules.inclu
 
 /** Whether this business takes event requests at the customer's venue, with a team assigned to each. */
 const hasEvents = (input: AgentInput) => input.blueprint.dashboardModules.includes("staffing");
+
+/** Whether this business is a travel agency: trips are requested, priced by the team and accepted in the chat. */
+const hasTravel = (input: AgentInput) => input.blueprint.dashboardModules.includes("travel");
 
 const LANGUAGE_NAMES: Record<string, string> = { en: "English", ar: "Arabic" };
 
@@ -92,6 +100,24 @@ export class AnthropicAgent implements ConversationAgent {
     const tools: Tool[] = [];
     const eventsOn = hasEvents(input) && this.deps.events !== undefined;
     if (eventsOn) tools.push(...eventTools(ctx, this.deps.events!));
+    else if (hasTravel(input) && this.deps.travel)
+      tools.push(
+        ...travelTools(
+          {
+            tenantId: input.tenant.id,
+            customerId: input.customer.id,
+            conversationId: input.conversationId,
+            language: input.language,
+            source: input.channel === "web" ? "web" : "whatsapp",
+            traced: (name, run) => traced(ctx, name, run),
+            alertTeam: (reason) => {
+              effects.handoff = true;
+              effects.handoffReason = reason.slice(0, 200);
+            },
+          },
+          this.deps.travel,
+        ),
+      );
     else if (input.blueprint.offeringType === "service" && this.deps.scheduling) tools.push(...bookingTools(ctx, this.deps.scheduling));
     else if (input.blueprint.offeringType === "stay" && this.deps.stays) tools.push(...stayTools(ctx, this.deps.stays));
     // On the shop's website the order is placed with the Checkout button on the page, which asks for the name and number.
@@ -179,7 +205,7 @@ function traced<I>(ctx: ToolContext, name: string, run: (args: I) => Promise<str
 const outcome = (name: string, out: string): { result?: string } => (ACTION_LABELS[name] ? { result: brief(out) } : {});
 
 function errorText(err: unknown): string {
-  if (err instanceof BookingError || err instanceof CommerceError || err instanceof MemoryError || err instanceof StayError || err instanceof ClassError) return `Not possible: ${err.message}.`;
+  if (err instanceof BookingError || err instanceof CommerceError || err instanceof MemoryError || err instanceof StayError || err instanceof ClassError || err instanceof TravelError) return `Not possible: ${err.message}.`;
   return `Error: ${err instanceof Error ? err.message : String(err)}`;
 }
 
@@ -956,8 +982,9 @@ function systemPrompt(input: AgentInput, tz: string, now: Date, memoryOn: boolea
   const staying = input.blueprint.offeringType === "stay";
   const court = resourceNoun(input.blueprint.settings as Record<string, unknown>) === "court";
   const eventsOn = hasEvents(input);
+  const travelOn = hasTravel(input);
   const lines = [
-    `You are the ${web ? "website chat" : "WhatsApp"} assistant of ${k.tenantName}, a ${staying ? "resort group (one or more properties booked through this same number)" : court ? "sports venue with bookable courts" : eventsOn ? "business that serves events at the customer's own venue" : `${k.blueprintId} business`} (timezone ${tz}). You chat with customers exactly like a friendly, efficient member of ${staying ? "the reservations team" : "staff"} would.`,
+    `You are the ${web ? "website chat" : "WhatsApp"} assistant of ${k.tenantName}, a ${staying ? "resort group (one or more properties booked through this same number)" : court ? "sports venue with bookable courts" : eventsOn ? "business that serves events at the customer's own venue" : travelOn ? "travel agency" : `${k.blueprintId} business`} (timezone ${tz}). You chat with customers exactly like a friendly, efficient member of ${staying ? "the reservations team" : "staff"} would.`,
     `Now: ${formatWhen(now, tz, "en")}. Dates for the coming days: ${calendar.join("; ")}.`,
     anyLanguage(input.tenant.settings)
       ? `The customer is ${input.customer.name || "a customer"}. Always answer in the language of their latest message, whatever it is (Amharic, Urdu, Hindi, Bengali, Tagalog, Malayalam, Persian, French and so on, not only Arabic or English), in that language's own script, the way a native speaker writes it. Keep product names exactly as the tools give them, with their prices. Search the catalog with English or Arabic words even when the customer writes another language. Only when you cannot tell their language, answer in ${LANGUAGE_NAMES[input.language] ?? input.language}.`
@@ -969,7 +996,7 @@ function systemPrompt(input: AgentInput, tz: string, now: Date, memoryOn: boolea
     "- Be warm and direct. Ask for one missing detail at a time, do not interrogate.",
     "- Everything you write as text is sent to the customer word for word, so never write notes to yourself, plans or shorthand. If you want to say something before looking something up, make it a short line for the customer, like 'One moment, let me check.'",
     "- A note in square brackets like [sent a voice note] or [sent a document] means the customer sent something you cannot read. Say in one line that you cannot listen to or open it here and ask them to type it. When a photo is attached you can see it: describe or use what is in it, but prices, stock and availability still come only from the tools.",
-    grocery
+    grocery || travelOn
       ? ""
       : staying
       ? "- To book a stay you need: which resort (ask only when there is more than one and they have not said), check-in and check-out dates, and how many guests. Ask for what is missing in one question, then call search_stays and offer two or three fitting rooms with the total for the stay; say when something is full."
@@ -980,7 +1007,7 @@ function systemPrompt(input: AgentInput, tz: string, now: Date, memoryOn: boolea
           : eventsOn
             ? "- To take an event request you need: the package, the date, the start time, the emirate, the venue (its name and area) and the kind of event. Use what the customer already said and ask only for what is missing, one or two details per message. The number of guests and special wishes are welcome but optional. Check the date with check_date before you accept it; when their time is not free, offer the nearest free ones."
             : "- Offer a few concrete times instead of asking the customer to guess; prefer 'any' staff unless they name someone.",
-    grocery
+    grocery || travelOn
       ? ""
       : staying
       ? "- Hold the room as soon as they pick it, restate resort, room, dates, guests and total in one or two lines, ask for the name for the reservation and a yes. Once they agree, confirm immediately; do not ask twice. Payment is at the property unless the business facts say otherwise."
@@ -993,6 +1020,7 @@ function systemPrompt(input: AgentInput, tz: string, now: Date, memoryOn: boolea
             : "- Hold the time as soon as they pick it, restate service, staff, date and time in one line and ask for a yes. Once they agree, confirm immediately; do not ask twice.",
     ...(grocery ? (web ? GROCERY_WEB_RULES : GROCERY_RULES) : []),
     ...(eventsOn ? EVENT_RULES : []),
+    ...(travelOn ? TRAVEL_RULES : []),
     ...(classPolicy ? classRules(classPolicy) : []),
     "- After any booking or order, repeat the confirmation from the tool (number, time or total). Never promise what the tool did not confirm.",
     "- Items marked [photo] have a picture. When the customer asks to see something, asks for the catalog, menu or pictures, or you recommend one or two such items, call send_photos with their ids; the pictures follow your message by themselves, so keep the text to one line.",

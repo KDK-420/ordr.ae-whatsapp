@@ -9,8 +9,9 @@ import { retail } from "./retail";
 import { sales } from "./sales";
 import { salon } from "./salon";
 import { sports } from "./sports";
+import { travel } from "./travel";
 
-export { academy, distributor, events, grocery, resort, restaurant, retail, sales, salon, sports };
+export { academy, distributor, events, grocery, resort, restaurant, retail, sales, salon, sports, travel };
 
 export const blueprints: Record<string, Blueprint> = {
   [restaurant.id]: restaurant,
@@ -23,6 +24,7 @@ export const blueprints: Record<string, Blueprint> = {
   [events.id]: events,
   [sales.id]: sales,
   [distributor.id]: distributor,
+  [travel.id]: travel,
 };
 
 export function getBlueprint(id: string): Blueprint | undefined {

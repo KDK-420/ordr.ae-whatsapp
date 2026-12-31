@@ -39,6 +39,7 @@ export const TOKENS = {
   InventoryRepository: Symbol("InventoryRepository"),
   ClassRepository: Symbol("ClassRepository"),
   StaffingRepository: Symbol("StaffingRepository"),
+  TravelRepository: Symbol("TravelRepository"),
   SalesRepository: Symbol("SalesRepository"),
   LoyaltyRepository: Symbol("LoyaltyRepository"),
   PromoRepository: Symbol("PromoRepository"),

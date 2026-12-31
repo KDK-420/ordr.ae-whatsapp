@@ -5,6 +5,7 @@ import { ApiError, listOrders, me, type OrderView, type StateMachine, transition
 import { useT } from "@/lib/i18n";
 import { EventBadges, EventPanel, eventTimeLine } from "./events/event-panel";
 import { MoneyPanel } from "./money-panel";
+import { isUrgent, TravelPanel } from "./travel-panel";
 import { dateKey } from "./calendar-month";
 import { age, dayOf, DESTRUCTIVE_EVENTS, EVENT_LABEL, label, money, STATUS_LABEL } from "@/lib/format";
 import { fulfillmentLabel, orderWords } from "@/lib/vertical";
@@ -243,6 +244,7 @@ function OrderCard({ order, blueprintId, tz, busy, onAction, onOpen }: { order: 
       </div>
       {!order.event && <div className="mt-1 text-sm">{order.customer?.name || order.customer?.waId || t("Customer")}</div>}
       <div className="mt-1 line-clamp-2 text-xs text-slate-600">{summary}</div>
+      {isUrgent(order) ? <div className="mt-2 inline-block rounded bg-red-100 px-1.5 py-0.5 text-[11px] font-semibold text-red-800">{t("Urgent")}</div> : null}
       {stayLine(order, t) ? <div className="mt-1 text-xs font-medium text-slate-700">{stayLine(order, t)}</div> : null}
       {order.event ? (
         <>
@@ -257,7 +259,7 @@ function OrderCard({ order, blueprintId, tz, busy, onAction, onOpen }: { order: 
       ) : null}
       <div className="mt-2 flex items-center justify-between text-xs">
         <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">{t(fulfillmentLabel(blueprintId, order.fulfillmentType))}</span>
-        <span className="font-medium">{money(order.totalMinor, order.currency)}</span>
+        <span className="font-medium">{order.travel && !order.travel.quote ? t("No price yet") : money(order.totalMinor, order.currency)}</span>
       </div>
       {order.isTerminal ? (
         <div className="mt-2 text-xs text-slate-500">{t(label(STATUS_LABEL, order.status))}</div>
@@ -335,6 +337,8 @@ function OrderDetail({ order, states, blueprintId, tz, busy, onAction, onChanged
             <p className="mt-1 text-sm">{stayLine(order, t)}</p>
           </section>
         ) : null}
+
+        {order.travel ? <TravelPanel order={order} tz={tz} onChanged={onChanged} /> : null}
 
         {order.event ? <EventPanel order={order} tz={tz} moneyVersion={moneyVersion} onChanged={onChanged} /> : null}
 

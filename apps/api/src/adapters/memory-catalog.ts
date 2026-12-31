@@ -350,9 +350,13 @@ export class InMemoryOrderRepository implements OrderRepository {
     if (patch.firedAt !== undefined) o.firedAt = iso(patch.firedAt);
     if (patch.readyAt !== undefined) o.readyAt = iso(patch.readyAt);
     if (patch.completedAt !== undefined) o.completedAt = iso(patch.completedAt);
+    if (patch.subtotalMinor !== undefined) o.subtotalMinor = patch.subtotalMinor;
+    if (patch.totalMinor !== undefined) o.totalMinor = patch.totalMinor;
     for (const p of items) {
       const line = o.items.find((i) => i.id === p.id);
       if (!line) continue;
+      if (p.unitPriceMinor !== undefined) line.unitPriceMinor = p.unitPriceMinor;
+      if (p.lineTotalMinor !== undefined) line.lineTotalMinor = p.lineTotalMinor;
       if (p.kitchenStatus) line.kitchenStatus = p.kitchenStatus;
       if (p.startedAt !== undefined) line.startedAt = iso(p.startedAt);
       if (p.readyAt !== undefined) line.readyAt = iso(p.readyAt);

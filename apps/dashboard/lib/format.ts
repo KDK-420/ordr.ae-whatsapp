@@ -33,6 +33,8 @@ export const STATUS_LABEL: Record<string, string> = {
   cancelled: "Cancelled",
   rejected: "Rejected",
   requested: "Requested",
+  quoted: "Quoted",
+  approved: "Accepted by customer",
   confirmed: "Confirmed",
   checked_in: "Checked in",
   in_progress: "In progress",
@@ -51,6 +53,7 @@ export const EVENT_LABEL: Record<string, string> = {
   deliver: "Delivered",
   complete: "Complete",
   confirm: "Confirm",
+  approve: "Mark accepted",
   check_in: "Check in",
   check_out: "Check out",
   no_show: "No show",
@@ -59,7 +62,7 @@ export const EVENT_LABEL: Record<string, string> = {
 /** Events that end an order; rendered as secondary buttons so they are harder to hit by accident. */
 export const DESTRUCTIVE_EVENTS = new Set(["reject", "cancel", "no_show"]);
 
-export const FULFILLMENT_LABEL: Record<string, string> = { delivery: "Delivery", pickup: "Pickup", dine_in: "Dine in", in_store: "In store", at_home: "At home", at_venue: "At the venue", stay: "Stay" };
+export const FULFILLMENT_LABEL: Record<string, string> = { delivery: "Delivery", pickup: "Pickup", dine_in: "Dine in", in_store: "In store", at_home: "At home", at_venue: "At the venue", stay: "Stay", travel: "Travel" };
 
 /** "Thu 24 Dec" in the tenant's zone. */
 export function dayOf(iso: string, timeZone: string): string {

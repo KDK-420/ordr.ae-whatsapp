@@ -39,6 +39,8 @@ export interface OrderView {
   customer: { id: string; name?: string; waId?: string; language?: string } | null;
   /** Events at a customer's venue: the place, the advance payment and the team. */
   event?: import("./events").EventView;
+  /** Travel agencies: what the traveller asked for and the price the team sent. */
+  travel?: import("./travel").TravelView;
   allowedEvents: string[];
   isTerminal: boolean;
 }
@@ -407,7 +409,7 @@ export interface CreateTenantResult {
   channel: { id: string; displayPhone: string } | null;
 }
 export const getAdminOverview = () => call<AdminOverview>("/merchant/admin/overview");
-export const createTenant = (input: { name: string; blueprintId: string; ownerEmail: string; ownerName: string; defaultLanguage?: string; numberId?: string; seedDemo?: boolean; modules?: string[]; swatch?: string; demoSet?: "coffee" | "asas"; sampleBookings?: boolean }) =>
+export const createTenant = (input: { name: string; blueprintId: string; ownerEmail: string; ownerName: string; defaultLanguage?: string; numberId?: string; seedDemo?: boolean; modules?: string[]; swatch?: string; demoSet?: "coffee" | "asas" | "easemytrip"; sampleBookings?: boolean }) =>
   call<CreateTenantResult>("/merchant/admin/tenants", { method: "POST", body: JSON.stringify(input) });
 export const resetTenantOwnerPassword = (tenantId: string, userId: string) =>
   call<{ email: string; temporaryPassword: string }>(`/merchant/admin/tenants/${encodeURIComponent(tenantId)}/owners/${encodeURIComponent(userId)}/reset-password`, { method: "POST" });

@@ -1,0 +1,15 @@
+{
+  "id": "main_menu",
+  "description": "Guided fallback when the assistant is unavailable: a short note and a person takes over.",
+  "entry": "handoff",
+  "nodes": [
+    {
+      "id": "handoff",
+      "type": "handoff",
+      "text": {
+        "en": "Thanks for writing to us! Our travel assistant is briefly unavailable, so a member of our team will reply here shortly. Meanwhile, tell us where you are going, your dates and how many are travelling, or your booking reference if you need help with a trip.",
+        "ar": "شكراً لتواصلك معنا! مساعد السفر غير متاح حالياً، وسيرد عليك أحد أعضاء فريقنا هنا قريباً. في هذه الأثناء، أخبرنا بوجهتك وتواريخ سفرك وعدد المسافرين، أو برقم حجزك إن كنت تحتاج مساعدة في رحلة."
+      }
+    }
+  ]
+}

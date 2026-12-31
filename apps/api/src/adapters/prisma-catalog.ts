@@ -492,7 +492,7 @@ export class PrismaOrderRepository implements OrderRepository {
       for (const p of items) {
         await tx.orderItem.updateMany({
           where: { id: p.id, orderId },
-          data: { ...(p.kitchenStatus ? { kitchenStatus: p.kitchenStatus } : {}), ...(p.startedAt !== undefined ? { startedAt: p.startedAt } : {}), ...(p.readyAt !== undefined ? { readyAt: p.readyAt } : {}) },
+          data: { ...(p.unitPriceMinor !== undefined ? { unitPriceMinor: p.unitPriceMinor } : {}), ...(p.lineTotalMinor !== undefined ? { lineTotalMinor: p.lineTotalMinor } : {}), ...(p.kitchenStatus ? { kitchenStatus: p.kitchenStatus } : {}), ...(p.startedAt !== undefined ? { startedAt: p.startedAt } : {}), ...(p.readyAt !== undefined ? { readyAt: p.readyAt } : {}) },
         });
       }
       const row = await tx.order.update({
@@ -504,6 +504,8 @@ export class PrismaOrderRepository implements OrderRepository {
           ...(patch.firedAt !== undefined ? { firedAt: patch.firedAt } : {}),
           ...(patch.readyAt !== undefined ? { readyAt: patch.readyAt } : {}),
           ...(patch.completedAt !== undefined ? { completedAt: patch.completedAt } : {}),
+          ...(patch.subtotalMinor !== undefined ? { subtotalMinor: patch.subtotalMinor } : {}),
+          ...(patch.totalMinor !== undefined ? { totalMinor: patch.totalMinor } : {}),
         },
         include: { items: true },
       });

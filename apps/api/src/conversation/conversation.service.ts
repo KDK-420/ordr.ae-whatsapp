@@ -282,7 +282,8 @@ export class ConversationService {
     if (!existing) {
       await this.requests.create({ tenantId: ctx.tenant.id, conversationId: conversation.id, customerId: customer.id, reason, preview });
       alert = true;
-    } else if (now.getTime() - existing.lastAlertedAt.getTime() >= REALERT_EVERY_MS) {
+    } else if (now.getTime() - existing.lastAlertedAt.getTime() >= REALERT_EVERY_MS || (reason?.startsWith("URGENT") && !existing.reason?.startsWith("URGENT"))) {
+      // A traveller stuck at an airport is told to the team at once, even minutes after an ordinary question.
       await this.requests.markAlerted(existing.id, now, { reason, preview });
       const waited = Math.round((now.getTime() - existing.createdAt.getTime()) / 60_000);
       effectiveReason = `${reason ?? existing.reason ?? "needs a person"} (still waiting, ${waited} min)`;

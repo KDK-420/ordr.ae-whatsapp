@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { resolve } from "node:path";
 import { NestFactory } from "@nestjs/core";
 import { config as loadEnv } from "dotenv";
+import { DEMO_SETS, type DemoSet } from "../actions/demo";
 import { AdminService } from "../admin/admin.service";
 import { AppModule } from "../app.module";
 import { loadConfig } from "../config";
@@ -23,12 +24,17 @@ loadEnv({ path: [resolve(__dirname, "../../../../.env"), resolve(process.cwd(), 
  * for any event. Someone whose number is already on the team is left alone. Numbers are not
  * printed in full.
  *
+ * DEMO_MERCHANT_SET loads a fuller demo set ("easemytrip" for a travel agency). DEMO_MERCHANT_IS_DEMO=true
+ * marks the business as a demo, so its public pages say so: use it for a company that has not signed up.
+ *
  * The owner's password is never printed: a platform admin sets one under Admin › the merchant ›
  * reset password, and hands it over privately.
  */
 async function main(): Promise<void> {
   const name = (process.env.DEMO_MERCHANT_NAME ?? "").trim();
   const blueprintId = (process.env.DEMO_MERCHANT_VERTICAL ?? "events").trim();
+  const set = (process.env.DEMO_MERCHANT_SET ?? "").trim();
+  if (set && !(DEMO_SETS as readonly string[]).includes(set)) throw new Error(`DEMO_MERCHANT_SET is one of ${DEMO_SETS.join(", ")}`);
   if (!name) throw new Error("DEMO_MERCHANT_NAME is needed, for example DEMO_MERCHANT_NAME=\"RAZAT Cafe\"");
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   if (!slug) throw new Error("the name needs at least one letter or digit");
@@ -43,7 +49,7 @@ async function main(): Promise<void> {
     if (existing) {
       lines.push(`"${existing.name}" already exists at ${slug} (${existing.blueprintId}); it was left as it is.`);
     } else {
-      const { tenant, owner } = await app.get(AdminService).createTenant({ name, blueprintId, ownerEmail, ownerName: process.env.DEMO_MERCHANT_OWNER_NAME?.trim() || `${name} owner`, sampleBookings: true });
+      const { tenant, owner } = await app.get(AdminService).createTenant({ name, blueprintId, ownerEmail, ownerName: process.env.DEMO_MERCHANT_OWNER_NAME?.trim() || `${name} owner`, sampleBookings: true, demoSet: set ? (set as DemoSet) : undefined, isDemo: process.env.DEMO_MERCHANT_IS_DEMO === "true" });
       tenantId = tenant.id;
       lines.push(`Created "${tenant.name}" (${tenant.blueprintId}) at ${tenant.slug}, owner ${owner.email}. Set the owner's password under Admin, then reset password.`);
     }

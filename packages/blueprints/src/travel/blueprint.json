@@ -1,0 +1,47 @@
+{
+  "id": "travel",
+  "version": 1,
+  "name": "Travel agency",
+  "description": "Flight, hotel, holiday and visa requests with a price from the team, accepted in the chat, and help with existing bookings: changes, cancellations and refunds.",
+  "defaultLanguage": "en",
+  "languages": ["en", "ar"],
+  "offeringType": "service",
+  "fulfillmentTypes": ["travel"],
+  "orderStates": {
+    "initial": "requested",
+    "states": ["requested", "quoted", "approved", "confirmed", "completed", "cancelled", "rejected"],
+    "transitions": [
+      { "from": "requested", "to": "quoted", "on": "quote" },
+      { "from": "requested", "to": "completed", "on": "complete" },
+      { "from": "requested", "to": "rejected", "on": "reject" },
+      { "from": "requested", "to": "cancelled", "on": "cancel" },
+      { "from": "quoted", "to": "quoted", "on": "quote" },
+      { "from": "quoted", "to": "approved", "on": "approve" },
+      { "from": "quoted", "to": "cancelled", "on": "cancel" },
+      { "from": "approved", "to": "confirmed", "on": "confirm" },
+      { "from": "approved", "to": "cancelled", "on": "cancel" },
+      { "from": "confirmed", "to": "completed", "on": "complete" },
+      { "from": "confirmed", "to": "cancelled", "on": "cancel" }
+    ],
+    "terminal": ["completed", "cancelled", "rejected"]
+  },
+  "entryFlow": "main_menu",
+  "fallbackFlow": "main_menu",
+  "globalCommands": [
+    { "keywords": ["menu", "start", "القائمة"], "flow": "main_menu" },
+    { "keywords": ["photos", "pictures", "صور"], "flow": "photos" },
+    { "keywords": ["agent", "موظف"], "flow": "talk_to_us" },
+    { "keywords": ["language", "lang", "اللغة", "لغة"], "flow": "language" }
+  ],
+  "dashboardModules": ["travel", "orders", "catalog", "customers", "inbox"],
+  "settings": {
+    "currency": "AED",
+    "vatRate": 0,
+    "vatInclusive": true,
+    "paymentMethods": ["transfer"],
+    "reminderMinutes": [],
+    "conversationStyle": "natural",
+    "memoryEnabled": true,
+    "replyInAnyLanguage": true
+  }
+}

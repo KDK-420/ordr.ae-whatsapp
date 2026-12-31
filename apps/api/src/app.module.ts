@@ -111,6 +111,11 @@ import { EventService } from "./staffing/event.service";
 import { StaffingController } from "./staffing/staffing.controller";
 import { StaffingService } from "./staffing/staffing.service";
 import type { StaffingRepository } from "./staffing/types";
+import { InMemoryTravelRepository } from "./adapters/memory-travel";
+import { PrismaTravelRepository } from "./adapters/prisma-travel";
+import { TravelController } from "./travel/travel.controller";
+import { TravelDeskService } from "./travel/travel.service";
+import type { TravelRepository } from "./travel/types";
 import { InMemorySalesRepository } from "./adapters/memory-sales";
 import { PrismaSalesRepository } from "./adapters/prisma-sales";
 import { AnthropicBackOffice } from "./sales/anthropic.backoffice";
@@ -241,6 +246,7 @@ export interface AppOptions {
     inventory: InventoryRepository;
     classes: ClassRepository;
     staffing: StaffingRepository;
+    travel: TravelRepository;
     sales: SalesRepository;
     loyalty: LoyaltyRepository;
     promo: PromoRepository;
@@ -313,6 +319,7 @@ export class AppModule {
       ClassService,
       StaffingService,
       EventService,
+      TravelDeskService,
       SalesService,
       SalesNotifier,
       QuotationService,
@@ -406,12 +413,12 @@ export class AppModule {
       },
       {
         provide: TOKENS.Agent,
-        useFactory: (scheduling: SchedulingService, commerce: CommerceService, memory: MemoryService, catalog: CatalogRepository, properties: PropertyRepository, stays: StayService, classes: ClassService, events: EventService): ConversationAgent => {
+        useFactory: (scheduling: SchedulingService, commerce: CommerceService, memory: MemoryService, catalog: CatalogRepository, properties: PropertyRepository, stays: StayService, classes: ClassService, events: EventService, travel: TravelDeskService): ConversationAgent => {
           if (overrides.agent) return overrides.agent;
           if (!config.ANTHROPIC_API_KEY) return new NoopAgent();
-          return new AnthropicAgent({ scheduling, commerce, memory, catalog, properties, stays, classes, events }, { apiKey: config.ANTHROPIC_API_KEY, model: config.ANTHROPIC_MODEL });
+          return new AnthropicAgent({ scheduling, commerce, memory, catalog, properties, stays, classes, events, travel }, { apiKey: config.ANTHROPIC_API_KEY, model: config.ANTHROPIC_MODEL });
         },
-        inject: [SchedulingService, CommerceService, MemoryService, TOKENS.CatalogRepository, TOKENS.PropertyRepository, StayService, ClassService, EventService],
+        inject: [SchedulingService, CommerceService, MemoryService, TOKENS.CatalogRepository, TOKENS.PropertyRepository, StayService, ClassService, EventService, TravelDeskService],
       },
       {
         provide: TOKENS.Transcriber,
@@ -470,6 +477,7 @@ export class AppModule {
         { provide: TOKENS.InventoryRepository, useValue: overrides.inventory ?? inventory },
         { provide: TOKENS.ClassRepository, useValue: overrides.classes ?? new InMemoryClassRepository(demo.academy?.schedules ?? [], demo.academy?.plans ?? []) },
         { provide: TOKENS.StaffingRepository, useValue: overrides.staffing ?? new InMemoryStaffingRepository(demo.events?.staff ?? []) },
+        { provide: TOKENS.TravelRepository, useValue: overrides.travel ?? new InMemoryTravelRepository() },
         { provide: TOKENS.SalesRepository, useValue: overrides.sales ?? new InMemorySalesRepository(demo.sales?.seed) },
         { provide: TOKENS.LoyaltyRepository, useValue: overrides.loyalty ?? new InMemoryLoyaltyRepository() },
         { provide: TOKENS.PromoRepository, useValue: overrides.promo ?? new InMemoryPromoRepository() },
@@ -561,6 +569,7 @@ export class AppModule {
         overrides.staffing
           ? { provide: TOKENS.StaffingRepository, useValue: overrides.staffing }
           : { provide: TOKENS.StaffingRepository, useFactory: (p: PrismaService) => new PrismaStaffingRepository(p), inject: [PrismaService] },
+        overrides.travel ? { provide: TOKENS.TravelRepository, useValue: overrides.travel } : { provide: TOKENS.TravelRepository, useFactory: (p: PrismaService) => new PrismaTravelRepository(p), inject: [PrismaService] },
         overrides.sales
           ? { provide: TOKENS.SalesRepository, useValue: overrides.sales }
           : { provide: TOKENS.SalesRepository, useFactory: (p: PrismaService) => new PrismaSalesRepository(p), inject: [PrismaService] },
@@ -653,6 +662,7 @@ export class AppModule {
               InventoryController,
               ClassController,
               StaffingController,
+              TravelController,
               SalesController,
               SalesFileLinkController,
               LoyaltyController,

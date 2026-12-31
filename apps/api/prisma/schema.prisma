@@ -1033,6 +1033,20 @@ model EventBooking {
   @@index([tenantId])
 }
 
+/// Travel agencies: what the traveller asked for and the team's price, beside the order (same id).
+model TravelRequest {
+  orderId   String   @id
+  tenantId  String
+  /// TravelDetails (src/travel/types.ts)
+  details   Json
+  /// TravelQuote; null until the team has priced it
+  quote     Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+}
+
 /// One person's place on one event: an invitation and what became of it.
 model StaffAssignment {
   id          String    @id @default(cuid())

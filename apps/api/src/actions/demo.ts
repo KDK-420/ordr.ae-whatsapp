@@ -9,6 +9,7 @@ import { demoRetailCatalog } from "./demo-retail";
 import { type SalesDemo, demoSales } from "./demo-sales";
 import { demoSalonCatalog } from "./demo-salon";
 import { demoSportsCatalog } from "./demo-sports";
+import { demoTravel, type TravelDemo } from "./demo-travel";
 
 export interface DemoData {
   categories: Category[];
@@ -26,10 +27,12 @@ export interface DemoData {
   sales?: SalesDemo;
   /** Grocery demo: the delivery terms and the facts the assistant shares. */
   grocery?: GroceryDemo;
+  /** Travel agency demo: the facts the assistant shares and requests at different stages. */
+  travel?: TravelDemo;
 }
 
-/** Demo sets besides a vertical's plain one. "coffee": the coffee shop for a restaurant or events business. "asas": the real catalogue of ASAS Al Madina Supermarket, for a grocery. */
-export const DEMO_SETS = ["coffee", "asas"] as const;
+/** Demo sets besides a vertical's plain one. "coffee": the coffee shop for a restaurant or events business. "asas": the real catalogue of ASAS Al Madina Supermarket, for a grocery. "easemytrip": the published packages and policies of EaseMyTrip UAE, for a travel agency. */
+export const DEMO_SETS = ["coffee", "asas", "easemytrip"] as const;
 export type DemoSet = (typeof DEMO_SETS)[number];
 
 /** The demo data that fits a vertical: salon services and staff, retail products with stock, four resorts with room types, sports courts, an academy timetable, event packages with a team, else the restaurant menu. */
@@ -53,6 +56,10 @@ export function demoDataFor(blueprintId: string, tenantId: string, set?: DemoSet
   if (blueprintId === "events") {
     const events = demoEvents(tenantId);
     return { categories: events.categories, offerings: events.offerings, resources: events.resources, properties: [], events };
+  }
+  if (blueprintId === "travel") {
+    const travel = demoTravel(tenantId, set);
+    return { categories: travel.categories, offerings: travel.offerings, resources: [], properties: [], travel };
   }
   if (blueprintId === "sales") {
     const sales = demoSales(tenantId);

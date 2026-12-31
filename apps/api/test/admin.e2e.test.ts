@@ -70,7 +70,7 @@ describe("platform admin: tenants and the number pool", () => {
     expect(before.status).toBe(200);
     expect(before.body.tenants.map((t: { tenant: { slug: string } }) => t.tenant.slug)).toEqual(["seed"]);
     expect(before.body.verticals.filter((v: { group: string }) => v.group === "enterprise").map((v: { id: string; label: string }) => `${v.id}: ${v.label}`).sort()).toEqual(["distributor: Distributors", "sales: Sales Desk"]);
-    expect(before.body.verticals.map((v: { id: string }) => v.id).sort()).toEqual(["academy", "distributor", "events", "grocery", "resort", "restaurant", "retail", "sales", "salon", "sports"]);
+    expect(before.body.verticals.map((v: { id: string }) => v.id).sort()).toEqual(["academy", "distributor", "events", "grocery", "resort", "restaurant", "retail", "sales", "salon", "sports", "travel"]);
 
     const added = await request(server())
       .post("/merchant/admin/numbers")

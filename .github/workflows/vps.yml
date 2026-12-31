@@ -61,8 +61,17 @@ on:
       demo_merchant_vertical:
         description: Business type of that demo merchant
         type: choice
-        options: [events, academy, salon, sports, resort, retail, restaurant, grocery]
+        options: [events, academy, salon, sports, resort, retail, restaurant, grocery, travel]
         default: events
+      demo_merchant_set:
+        description: A fuller demo set for that merchant (easemytrip is for the travel type)
+        type: choice
+        options: ["none", easemytrip]
+        default: "none"
+      demo_merchant_is_demo:
+        description: Mark that merchant as a demo, so its public pages say so (for a company that has not signed up)
+        type: boolean
+        default: false
       demo_merchant_team:
         description: "Real people to add to that merchant's event team for testing: Name=+971501234567; Name=+971501234568 (kept out of the logs)"
         default: ""
@@ -83,6 +92,8 @@ jobs:
       SEED_VERTICAL: ${{ inputs.seed || 'no' }}
       DEMO_MERCHANT: ${{ inputs.demo_merchant || '' }}
       DEMO_MERCHANT_VERTICAL: ${{ inputs.demo_merchant_vertical || 'events' }}
+      DEMO_MERCHANT_SET: ${{ inputs.demo_merchant_set == 'none' && '' || inputs.demo_merchant_set }}
+      DEMO_MERCHANT_IS_DEMO: ${{ inputs.demo_merchant_is_demo || 'false' }}
       BRANCH: ${{ github.ref_name }}
       SSHPASS: ${{ secrets.VPS_PASSWORD }}
       # ConnectionAttempts and the keep-alives ride out short drop-outs on port 22 (see docs/DEPLOY.md, "SSH timeouts").
@@ -326,7 +337,7 @@ jobs:
               exit 1
             fi
           fi
-          $SSH "root@$HOST" "cd /opt/ordr/deploy && docker compose exec -T -e DEMO_MERCHANT_NAME='$DEMO_MERCHANT' -e DEMO_MERCHANT_VERTICAL='$DEMO_MERCHANT_VERTICAL' -e DEMO_MERCHANT_TEAM='$team' api sh -c 'cd /app/apps/api && node dist/cli/demo-merchant.js'" | tee /tmp/demo-merchant.txt
+          $SSH "root@$HOST" "cd /opt/ordr/deploy && docker compose exec -T -e DEMO_MERCHANT_NAME='$DEMO_MERCHANT' -e DEMO_MERCHANT_VERTICAL='$DEMO_MERCHANT_VERTICAL' -e DEMO_MERCHANT_SET='$DEMO_MERCHANT_SET' -e DEMO_MERCHANT_IS_DEMO='$DEMO_MERCHANT_IS_DEMO' -e DEMO_MERCHANT_TEAM='$team' api sh -c 'cd /app/apps/api && node dist/cli/demo-merchant.js'" | tee /tmp/demo-merchant.txt
           slug="$(printf '%s' "$DEMO_MERCHANT" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]\+/-/g; s/^-//; s/-$//')"
           # Its public page must answer from the first minute.
           code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://$DOMAIN/v1/sites/$slug" || true)"

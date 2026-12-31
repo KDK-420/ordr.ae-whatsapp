@@ -549,10 +549,15 @@ export interface OrderPatch {
   firedAt?: Date | null;
   readyAt?: Date | null;
   completedAt?: Date | null;
+  /** A price written after the order was made: a travel request the team has quoted. */
+  subtotalMinor?: number;
+  totalMinor?: number;
 }
 
 export interface OrderItemPatch {
   id: string;
+  unitPriceMinor?: number;
+  lineTotalMinor?: number;
   kitchenStatus?: "queued" | "preparing" | "ready" | "served";
   startedAt?: Date | null;
   readyAt?: Date | null;

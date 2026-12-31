@@ -13,6 +13,7 @@ describe("product groups", () => {
       resort: "small_business",
       academy: "small_business",
       events: "small_business",
+      travel: "small_business",
       sales: "enterprise",
       distributor: "enterprise",
     });

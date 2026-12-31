@@ -1,11 +1,13 @@
 import { Inject, Injectable, Optional } from "@nestjs/common";
 import { machineFor } from "@ordr/flow-schema";
-import { type Customer, isTerminal, type Order, type Resource, type StateMachine } from "@ordr/domain";
+import { type Customer, InvalidTransitionError, isTerminal, type Order, type Resource, type StateMachine } from "@ordr/domain";
 import { OrderService } from "../orders/order.service";
 import type { BlueprintRegistry, ConversationRepository, OrderRepository, PropertyRepository, ResourceRepository } from "../ports";
 import { localized } from "@ordr/domain";
 import { EventService, type EventView } from "../staffing/event.service";
 import { TOKENS } from "../tokens";
+import { TravelDeskService } from "../travel/travel.service";
+import { TRAVEL_FULFILLMENT, type TravelDetails, type TravelQuote } from "../travel/types";
 
 export type OrderScope = "board" | "active" | "all";
 
@@ -15,6 +17,8 @@ export interface OrderView extends Order {
   propertyName?: string;
   /** Events at a customer's venue: the place, the advance payment and the team. */
   event?: EventView;
+  /** Travel agencies: what the traveller asked for and the price the team sent. */
+  travel?: { details: TravelDetails; quote?: TravelQuote };
   /** Transition events the merchant may apply from the current status, e.g. ["accept", "reject"]. */
   allowedEvents: string[];
   isTerminal: boolean;
@@ -46,6 +50,7 @@ export class MerchantOrdersService {
     @Inject(TOKENS.PropertyRepository) private readonly properties: PropertyRepository,
     @Inject(OrderService) private readonly orderService: OrderService,
     @Optional() @Inject(EventService) private readonly events?: EventService,
+    @Optional() @Inject(TravelDeskService) private readonly travel?: TravelDeskService,
   ) {}
 
   /** Every booking scheduled in [from, to), any status, plus the resources to lay them out by. */
@@ -91,6 +96,8 @@ export class MerchantOrdersService {
 
   /** Applies a blueprint event on behalf of a dashboard user. Throws like OrderService.transition. */
   async transition(tenantId: string, orderId: string, event: string, actor: string): Promise<OrderView> {
+    // A price needs an amount and a text: it is sent with POST /merchant/travel/:id/quote, never as a bare status.
+    if (event === "quote") throw new InvalidTransitionError("this request", "quote without a price");
     const order = await this.orderService.transition(tenantId, orderId, event, actor);
     const [view] = await this.present([order], await this.blueprintOf(tenantId));
     return view!;
@@ -112,6 +119,7 @@ export class MerchantOrdersService {
     const byId = new Map<string, Customer>(customers.map((c) => [c.id, c]));
     // Only bookings can be events; other businesses never pay for the lookup.
     const eventViews = tenantId && this.events && orders.some((o) => o.fulfillmentType === "at_venue") ? await this.events.views(tenantId, orders.filter((o) => o.fulfillmentType === "at_venue")) : new Map<string, EventView>();
+    const trips = tenantId && this.travel ? await this.travel.views(tenantId, orders.filter((o) => o.fulfillmentType === TRAVEL_FULFILLMENT)) : new Map();
     const propertyNames = new Map(properties.map((p) => [p.id, localized(p.name, "en")]));
     return orders.map((order) => {
       const c = byId.get(order.customerId);
@@ -121,7 +129,8 @@ export class MerchantOrdersService {
         customer: c ? { id: c.id, name: c.name, waId: c.waId, language: c.language } : null,
         propertyName: order.propertyId ? propertyNames.get(order.propertyId) : undefined,
         event: eventViews.get(order.id),
-        allowedEvents: states.transitions.filter((t) => t.from === order.status).map((t) => t.on),
+        ...(trips.has(order.id) ? { travel: { details: trips.get(order.id).details, quote: trips.get(order.id).quote } } : {}),
+        allowedEvents: states.transitions.filter((t) => t.from === order.status).map((t) => t.on).filter((on) => on !== "quote"),
         isTerminal: isTerminal(states, order.status),
       };
     });

@@ -14,6 +14,7 @@ import { AR_SALES } from "@/lib/ar-sales";
 import { AR_SALES_CUSTOMERS } from "@/lib/ar-sales-customers";
 import { AR_SALES_QUOTATIONS } from "@/lib/ar-sales-quotations";
 import { AR_SETTINGS } from "@/lib/ar-settings";
+import { AR_TRAVEL } from "@/lib/ar-travel";
 
 export const AR: Record<string, string> = {
   Breadcrumb: "مسار التنقل",
@@ -40,6 +41,7 @@ export const AR: Record<string, string> = {
   "Orders and customer chat on WhatsApp.": "الطلبات ومحادثات العملاء عبر واتساب.",
   "Store setup": "إعداد المتجر",
   "Table QR codes": "رموز QR للطاولات",
+  ...AR_TRAVEL,
   ...AR_DESK,
   ...AR_PROMO,
   ...AR_HOME,

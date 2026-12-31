@@ -72,7 +72,8 @@ export interface OrderWords {
 }
 const ORDER_WORDS: OrderWords = { title: "Orders", one: "Order #{n}", items: "Items", loadError: "Could not load orders", confirmAction: "{action} order #{n}?", ended: "This order is {status}." };
 const EVENT_WORDS: OrderWords = { title: "Events", one: "Event #{n}", items: "Package", loadError: "Could not load events", confirmAction: "{action} event #{n}?", ended: "This event is {status}." };
-export const orderWords = (blueprintId?: string | null): OrderWords => (blueprintId === "events" ? EVENT_WORDS : ORDER_WORDS);
+const TRAVEL_WORDS: OrderWords = { title: "Travel requests", one: "Request #{n}", items: "Request", loadError: "Could not load travel requests", confirmAction: "{action} request #{n}?", ended: "This request is {status}." };
+export const orderWords = (blueprintId?: string | null): OrderWords => (blueprintId === "events" ? EVENT_WORDS : blueprintId === "travel" ? TRAVEL_WORDS : ORDER_WORDS);
 export const fulfillmentLabel = (blueprintId: string | null | undefined, type: string): string => PLACE[blueprintId ?? ""]?.[type] ?? label(FULFILLMENT_LABEL, type);
 
 export type OfferingKind = "product" | "service" | "stay" | "class";
@@ -97,6 +98,7 @@ const KINDS: Record<string, KindOption[]> = {
   sports: [{ value: "service", label: "Session (booked by the hour)" }],
   resort: [{ value: "stay", label: "Room type (per night)" }],
   events: [{ value: "service", label: "Package (per event)" }],
+  travel: [{ value: "service", label: "Holiday package (from, per person)" }],
   sales: [{ value: "product", label: "Product" }],
   academy: [
     { value: "service", label: "Lesson with a coach (by appointment)" },
@@ -140,6 +142,11 @@ DEMO_EXAMPLES.sales = {
 DEMO_EXAMPLES.grocery = {
   en: "“2 kg tomatoes, 1 kg onions, a tray of 30 eggs, 2 litres of fresh milk and a pack of water”, “do you have basmati rice 5 kg?”, “add a jar of peanut butter”, “where is my order?”",
   ar: "«أريد ٢ كيلو طماطم وكيلو بصل وطبق بيض ٣٠ حبة ولترين حليب طازج»، «هل لديكم أرز بسمتي؟»، «أين طلبي؟»",
+};
+
+DEMO_EXAMPLES.travel = {
+  en: "“2 adults and a child, Dubai to London, 12 to 20 March”, “show me holiday packages”, “I need to change the date on my booking”, “my flight was cancelled and I am at the airport”",
+  ar: "«أريد رحلة من دبي إلى القاهرة لشخصين يوم 15 مارس»، «ما هي باقات العطلات لديكم؟»، «أريد إلغاء حجزي»",
 };
 
 export const demoExamples = (blueprintId?: string | null): DemoExamples => DEMO_EXAMPLES[blueprintId ?? ""] ?? SALON_EXAMPLES;

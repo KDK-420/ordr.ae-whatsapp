@@ -46,6 +46,14 @@ const VERTICALS: Record<string, { accent: string; soft: string; offer: Words; ct
     // We go to the customer, so nobody is invited to visit.
     visit: { en: "Get in touch", ar: "تواصل معنا" },
   },
+  travel: {
+    accent: "#0b5c8a",
+    soft: "#e7f1f7",
+    offer: { en: "Holiday packages", ar: "باقات العطلات" },
+    cta: { en: "Plan your trip", ar: "خطط لرحلتك" },
+    headline: { en: "Your next trip starts with one message.", ar: "رحلتك القادمة تبدأ برسالة." },
+    greeting: { en: "Hi, I'd like to plan a trip", ar: "مرحباً، أود التخطيط لرحلة" },
+  },
   sports: {
     accent: "#0f766e",
     soft: "#e6f4f1",
@@ -211,7 +219,7 @@ export function SitePage({ site }: { site: PublicSite }) {
         )}
 
         {/* Live: what can be booked in the next seven days. Resorts book by the night and events by the date, not by the hour. */}
-        {site.vertical !== "resort" && site.vertical !== "events" ? <AvailabilitySection slug={site.slug} language={site.language} chatHref={chatHref} /> : null}
+        {site.vertical !== "resort" && site.vertical !== "events" && site.vertical !== "travel" ? <AvailabilitySection slug={site.slug} language={site.language} chatHref={chatHref} /> : null}
 
         {hasVisit ? (
           <Section title={say(v.visit ?? LABELS.visit)}>

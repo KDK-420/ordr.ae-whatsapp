@@ -19,6 +19,8 @@ import { type DemoSettings, demoSettings, type InventoryRepository, SUITE_MODULE
 import { EventService } from "../staffing/event.service";
 import { StaffingService } from "../staffing/staffing.service";
 import type { StaffingRepository } from "../staffing/types";
+import { TravelDeskService } from "../travel/travel.service";
+import type { TravelDemo } from "../actions/demo-travel";
 import { templateButtons, TemplateService } from "../templates/template.service";
 import { TOKENS } from "../tokens";
 
@@ -123,6 +125,7 @@ export class AdminService {
     @Optional() @Inject(TemplateService) private readonly templates?: TemplateService,
     @Optional() @Inject(SalesService) private readonly sales?: SalesService,
     @Optional() @Inject(QuotationService) private readonly quotations?: QuotationService,
+    @Optional() @Inject(TravelDeskService) private readonly travel?: TravelDeskService,
   ) {}
 
   async listTenants(): Promise<TenantOverview[]> {
@@ -145,6 +148,7 @@ export class AdminService {
     if (!blueprint) throw new AdminError("invalid", `unknown vertical "${req.blueprintId}"`);
     if (req.demoSet === "coffee" && req.blueprintId !== "restaurant" && req.blueprintId !== "events") throw new AdminError("invalid", "the coffee shop demo is for the restaurant and events verticals");
     if (req.demoSet === "asas" && req.blueprintId !== "grocery") throw new AdminError("invalid", "the ASAS Al Madina catalogue is for the grocery vertical");
+    if (req.demoSet === "easemytrip" && req.blueprintId !== "travel") throw new AdminError("invalid", "the EaseMyTrip data is for the travel agency vertical");
     const email = req.ownerEmail.trim().toLowerCase();
     if (await this.users.findByEmail(email)) throw new AdminError("conflict", `${email} already has an account`);
     const number = req.numberId ? await this.pooled(req.numberId) : null;
@@ -376,6 +380,7 @@ export class AdminService {
     }
     // A grocery: the delivery fee and the facts the assistant shares about delivery and payment.
     if (demo.grocery) return (await this.tenants.updateSettings(tenant.id, demo.grocery.settings)) ?? tenant;
+    if (demo.travel) return this.seedTravel(tenant, demo.travel, offeringIds, req.sampleBookings === true);
     if (demo.sales) return this.seedSales(tenant, demo.sales, offeringIds, req.sampleBookings === true);
     return demo.suite ? this.seedSuite(tenant, demo.suite, { categoryIds, offeringIds, optionIds }, req) : tenant;
   }
@@ -437,6 +442,30 @@ export class AdminService {
       }
     }
     this.logger.log(`demo sales ${tenant.slug}: ${team.length} team members, ${made} sample leads`);
+    return saved;
+  }
+
+  /** A travel agency demo: what the assistant may say, and with the sample switched on, requests at different stages. */
+  private async seedTravel(tenant: Tenant, demo: TravelDemo, offeringIds: Map<string, string>, withSample = false): Promise<Tenant> {
+    const saved = (await this.tenants.updateSettings(tenant.id, demo.settings)) ?? tenant;
+    if (!withSample || !this.travel || !this.customers || !this.orders) return saved;
+    const today = localDateKey(new Date(), tenant.timezone || "Asia/Dubai");
+    let made = 0;
+    for (const s of demo.sample) {
+      try {
+        const customer = await this.customers.upsertCustomer(tenant.id, s.waId, s.customer);
+        const details = { ...s.details, departOn: s.departIn === undefined ? undefined : addDays(today, s.departIn), returnOn: s.returnIn === undefined ? undefined : addDays(today, s.returnIn), packageId: s.packageId ? offeringIds.get(s.packageId) : undefined };
+        const { order } = await this.travel.request({ tenantId: tenant.id, customerId: customer.id, details, language: tenant.defaultLanguage });
+        made += 1;
+        if (!s.quote) continue;
+        await this.travel.quote(tenant.id, order.id, { ...s.quote, validUntil: addDays(today, 7) }, "demo");
+        if (s.then) await this.orders.transition(tenant.id, order.id, "approve", "demo");
+        if (s.then === "confirm") await this.orders.transition(tenant.id, order.id, "confirm", "demo");
+      } catch (err) {
+        this.logger.warn(`demo travel ${tenant.slug}: sample for ${s.customer} skipped: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+    this.logger.log(`demo travel ${tenant.slug}: ${made} sample requests`);
     return saved;
   }
 

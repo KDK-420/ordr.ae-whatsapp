@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, type OnModuleInit } from "@nestjs/common";
+import { Inject, Injectable, Logger, type OnModuleInit, Optional } from "@nestjs/common";
 import { type DomainEvent, formatMoney } from "@ordr/domain";
 import { type MessageSender, text } from "@ordr/whatsapp";
 import { COPY, statusLabel, t } from "../actions/copy";
@@ -8,6 +8,8 @@ import { localDateKey } from "@ordr/domain";
 import { ORDER_STATUS_PURPOSE, TemplateService } from "../templates/template.service";
 import { businessProfile, locationLines } from "../tenant-profile";
 import { TOKENS } from "../tokens";
+import { quoteMessage, travelTitle } from "../travel/copy";
+import { TRAVEL_FULFILLMENT, type TravelRepository } from "../travel/types";
 
 /** Meta allows free-form messages only within 24 hours of the customer's last message. */
 const SERVICE_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -28,6 +30,7 @@ export class OrderNotifier implements OnModuleInit {
     @Inject(TOKENS.ConversationRepository) private readonly conversations: ConversationRepository,
     @Inject(TOKENS.MessageSender) private readonly sender: MessageSender,
     @Inject(TemplateService) private readonly templates: TemplateService,
+    @Optional() @Inject(TOKENS.TravelRepository) private readonly travel?: TravelRepository,
   ) {}
 
   onModuleInit(): void {
@@ -35,12 +38,15 @@ export class OrderNotifier implements OnModuleInit {
   }
 
   async onStatusChanged(event: DomainEvent): Promise<void> {
-    const payload = event.payload as { from?: string; to?: string };
+    const payload = event.payload as { from?: string; to?: string; actor?: string };
     // "delivered" already told the customer the order arrived; the final bookkeeping step adds nothing.
     if (payload.to === "completed" && payload.from === "delivered") return;
 
     const order = await this.orders.findById(event.tenantId, event.subject.id);
     if (!order) return;
+    const trip = order.fulfillmentType === TRAVEL_FULFILLMENT;
+    // A traveller who accepted or withdrew in the chat has their answer there already.
+    if (trip && payload.actor === "customer") return;
     // Till and storefront orders have no chat to answer in; their customers follow the order on a screen or a tracking page.
     if (order.source !== "whatsapp" && !order.conversationId) return;
     const conversation = order.conversationId ? await this.conversations.findConversationById(order.conversationId) : null;
@@ -68,6 +74,10 @@ export class OrderNotifier implements OnModuleInit {
         : booking
           ? t(COPY.bookingStatus, language, { ...values, when: formatWhen(new Date(order.scheduledAt!), tz, language) })
           : t(COPY.orderStatus, language, values);
+      if (trip) {
+        const request = await this.travel?.get(order.tenantId, order.id);
+        body = payload.to === "quoted" && request?.quote ? quoteMessage(order.number, travelTitle(request.details, language), request.quote, values.total, language) : t(COPY.travelStatus, language, values);
+      }
       // A confirmed booking is when the customer needs the address: add it with the map link once the merchant has filled them in.
       // Not for an event at the customer's own venue: nobody comes to the business.
       if (booking && order.status === "confirmed" && order.fulfillmentType !== "at_venue") body = [body, ...locationLines(businessProfile(ctx.tenant.settings))].join("\n");
