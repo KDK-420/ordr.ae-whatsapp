@@ -17,14 +17,6 @@ const APPS: Array<{ module: SuiteModule; icon: IconName; blurb: string }> = [
   { module: "whatsapp", icon: "chat", blurb: "Orders and customer chat on WhatsApp." },
 ];
 
-/** The address of our own app for the WhatsApp inbox: app.ordr.ae from daybreak.ordr.ae, localhost from daybreak.localhost. */
-function appOrigin(): string {
-  const { protocol, hostname, port } = window.location;
-  const parts = hostname.split(".");
-  const root = parts.slice(1).join(".");
-  return `${protocol}//${root === "localhost" ? "localhost" : `app.${root}`}${port ? `:${port}` : ""}`;
-}
-
 /** The front door for staff: one tile per app the restaurant has. */
 export function Launcher() {
   const { base } = useSuite();
@@ -42,7 +34,8 @@ function AppTiles() {
   const [links, setLinks] = useState<Record<SuiteModule, string>>({ pos: `${base}/pos`, kds: `${base}/kds`, inventory: `${base}/inventory`, storefront: "/", whatsapp: "/inbox" });
   useEffect(() => {
     const onHost = base === "/admin";
-    setLinks((l) => ({ ...l, storefront: onHost ? "/" : `/site/${suite.tenant.slug}`, whatsapp: onHost ? `${appOrigin()}/inbox` : "/inbox" }));
+    // The inbox opens on the host we are on: on the shop's own host it uses the same sign-in as /admin.
+    setLinks((l) => ({ ...l, storefront: onHost ? "/" : `/site/${suite.tenant.slug}` }));
   }, [base, suite.tenant.slug]);
 
   const tiles = (
