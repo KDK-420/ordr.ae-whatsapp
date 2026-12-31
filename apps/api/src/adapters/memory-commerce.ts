@@ -12,6 +12,8 @@ import type {
   MemoryRecord,
   PushSubscriptionRecord,
   PushSubscriptionRepository,
+  DeviceTokenRecord,
+  DeviceTokenRepository,
   MemoryRepository,
   OrderRepository,
   PaymentIntentRecord,
@@ -102,6 +104,33 @@ export class InMemoryPushSubscriptionRepository implements PushSubscriptionRepos
 
   async removeByEndpoint(endpoint: string, userId?: string): Promise<boolean> {
     const i = this.rows.findIndex((r) => r.endpoint === endpoint && (!userId || r.userId === userId));
+    if (i < 0) return false;
+    this.rows.splice(i, 1);
+    return true;
+  }
+}
+
+export class InMemoryDeviceTokenRepository implements DeviceTokenRepository {
+  readonly rows: DeviceTokenRecord[] = [];
+
+  async upsert(input: Omit<DeviceTokenRecord, "id" | "createdAt">): Promise<DeviceTokenRecord> {
+    const i = this.rows.findIndex((r) => r.token === input.token);
+    const row: DeviceTokenRecord = { id: i >= 0 ? this.rows[i]!.id : `device_${this.rows.length + 1}`, createdAt: i >= 0 ? this.rows[i]!.createdAt : new Date(), ...input };
+    if (i >= 0) this.rows[i] = row;
+    else this.rows.push(row);
+    return { ...row };
+  }
+
+  async listByTenant(tenantId: string): Promise<DeviceTokenRecord[]> {
+    return this.rows.filter((r) => r.tenantId === tenantId).map((r) => ({ ...r }));
+  }
+
+  async listByUser(userId: string): Promise<DeviceTokenRecord[]> {
+    return this.rows.filter((r) => r.userId === userId).map((r) => ({ ...r }));
+  }
+
+  async remove(token: string, userId?: string): Promise<boolean> {
+    const i = this.rows.findIndex((r) => r.token === token && (!userId || r.userId === userId));
     if (i < 0) return false;
     this.rows.splice(i, 1);
     return true;

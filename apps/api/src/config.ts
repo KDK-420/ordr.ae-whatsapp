@@ -50,6 +50,8 @@ const EnvSchema = z.object({
    */
   WEB_PUSH_PUBLIC_KEY: z.string().min(1).optional(),
   WEB_PUSH_PRIVATE_KEY: z.string().min(1).optional(),
+  /** Only when the Expo project turned on "enhanced security for push"; Expo accepts pushes without it otherwise. */
+  EXPO_ACCESS_TOKEN: z.string().min(1).optional(),
   WEB_PUSH_SUBJECT: z.string().regex(/^(mailto:|https:)/, "mailto: or https: URL").default("mailto:hello@ordr.ae"),
   /**
    * Website enquiries are emailed to ENQUIRY_EMAIL_TO through the mailbox SMTP_USER on SMTP_HOST. Nothing is stored. Without

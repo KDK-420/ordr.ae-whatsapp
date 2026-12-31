@@ -22,6 +22,7 @@ import {
   InMemoryMemoryRepository,
   InMemoryPaymentIntentRepository,
   InMemoryPushSubscriptionRepository,
+  InMemoryDeviceTokenRepository,
   InMemoryWebhookReceiptRepository,
   InMemoryWebSessionRepository,
 } from "./adapters/memory-commerce";
@@ -32,6 +33,7 @@ import {
   PrismaMemoryRepository,
   PrismaPaymentIntentRepository,
   PrismaPushSubscriptionRepository,
+  PrismaDeviceTokenRepository,
   PrismaWebhookReceiptRepository,
   PrismaWebSessionRepository,
 } from "./adapters/prisma-commerce";
@@ -41,7 +43,10 @@ import { MediaController } from "./media/media.controller";
 import { MemoryService } from "./memory/memory.service";
 import { MockPaymentProvider, type PaymentProvider } from "./payments/payment-provider";
 import { PaymentsController } from "./payments/payments.controller";
+import { MerchantDevicesController } from "./push/devices.controller";
+import { type ExpoPushSender, HttpExpoPushSender } from "./push/expo-push";
 import { HandoffPushNotifier } from "./push/handoff-push-notifier";
+import { StaffPushNotifier } from "./push/staff-push-notifier";
 import { MerchantPushController } from "./push/push.controller";
 import { VapidWebPushSender, type WebPushSender } from "./push/web-push";
 import { SiteController } from "./site/site.controller";
@@ -239,6 +244,7 @@ export interface AppOptions {
     numbers: NumberPoolRepository;
     paymentProvider: PaymentProvider;
     pushSender: WebPushSender;
+    expoPush: ExpoPushSender;
     properties: PropertyRepository;
     media: MediaRepository;
     handoffRequests: HandoffRequestRepository;
@@ -437,6 +443,8 @@ export class AppModule {
       HandoffNotifier,
       StaffAlertNotifier,
       HandoffPushNotifier,
+      StaffPushNotifier,
+      { provide: TOKENS.ExpoPushSender, useFactory: (): ExpoPushSender => overrides.expoPush ?? new HttpExpoPushSender(config) },
       {
         provide: TOKENS.WebPushSender,
         useFactory: (): WebPushSender => {
@@ -494,6 +502,7 @@ export class AppModule {
         { provide: TOKENS.PaymentIntentRepository, useValue: new InMemoryPaymentIntentRepository() },
         { provide: TOKENS.WebhookReceiptRepository, useValue: new InMemoryWebhookReceiptRepository() },
         { provide: TOKENS.PushSubscriptionRepository, useValue: new InMemoryPushSubscriptionRepository() },
+        { provide: TOKENS.DeviceTokenRepository, useValue: new InMemoryDeviceTokenRepository() },
         { provide: TOKENS.WebSessionRepository, useValue: new InMemoryWebSessionRepository() },
         { provide: TOKENS.MemoryRepository, useValue: new InMemoryMemoryRepository() },
         { provide: TOKENS.AgentRunRepository, useValue: new InMemoryAgentRunRepository() },
@@ -596,6 +605,7 @@ export class AppModule {
         { provide: TOKENS.PaymentIntentRepository, useFactory: (p: PrismaService) => new PrismaPaymentIntentRepository(p), inject: [PrismaService] },
         { provide: TOKENS.WebhookReceiptRepository, useFactory: (p: PrismaService) => new PrismaWebhookReceiptRepository(p), inject: [PrismaService] },
         { provide: TOKENS.PushSubscriptionRepository, useFactory: (p: PrismaService) => new PrismaPushSubscriptionRepository(p), inject: [PrismaService] },
+        { provide: TOKENS.DeviceTokenRepository, useFactory: (p: PrismaService) => new PrismaDeviceTokenRepository(p), inject: [PrismaService] },
         { provide: TOKENS.WebSessionRepository, useFactory: (p: PrismaService) => new PrismaWebSessionRepository(p), inject: [PrismaService] },
         { provide: TOKENS.MemoryRepository, useFactory: (p: PrismaService) => new PrismaMemoryRepository(p), inject: [PrismaService] },
         { provide: TOKENS.AgentRunRepository, useFactory: (p: PrismaService) => new PrismaAgentRunRepository(p), inject: [PrismaService] },
@@ -654,6 +664,7 @@ export class AppModule {
               SiteController,
               PaymentsController,
               MerchantPushController,
+              MerchantDevicesController,
               MediaController,
               SuiteController,
               SuiteAdminController,

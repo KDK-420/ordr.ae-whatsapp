@@ -381,6 +381,26 @@ export interface PushSubscriptionRepository {
   removeByEndpoint(endpoint: string, userId?: string): Promise<boolean>;
 }
 
+/** A staff phone app's Expo push token, stored per signed-in user. */
+export interface DeviceTokenRecord {
+  id: string;
+  userId: string;
+  tenantId: string;
+  token: string;
+  platform: "ios" | "android";
+  language?: "en" | "ar";
+  createdAt: Date;
+}
+
+export interface DeviceTokenRepository {
+  /** The same token again moves it to this user and tenant (a phone handed to someone else signs in again). */
+  upsert(input: Omit<DeviceTokenRecord, "id" | "createdAt">): Promise<DeviceTokenRecord>;
+  listByTenant(tenantId: string): Promise<DeviceTokenRecord[]>;
+  listByUser(userId: string): Promise<DeviceTokenRecord[]>;
+  /** Removes one token; with a userId only when it belongs to that user. */
+  remove(token: string, userId?: string): Promise<boolean>;
+}
+
 /** Remembers provider webhook ids so a replay changes nothing. */
 export interface WebhookReceiptRepository {
   /** True the first time an id is seen. */

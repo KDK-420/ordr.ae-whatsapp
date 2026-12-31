@@ -31,6 +31,8 @@ export const TOKENS = {
   PaymentProvider: Symbol("PaymentProvider"),
   PushSubscriptionRepository: Symbol("PushSubscriptionRepository"),
   WebPushSender: Symbol("WebPushSender"),
+  DeviceTokenRepository: Symbol("DeviceTokenRepository"),
+  ExpoPushSender: Symbol("ExpoPushSender"),
   PropertyRepository: Symbol("PropertyRepository"),
   StayRepository: Symbol("StayRepository"),
   MediaRepository: Symbol("MediaRepository"),

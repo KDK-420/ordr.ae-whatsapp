@@ -12,6 +12,8 @@ import type {
   CreateHoldInput,
   PushSubscriptionRecord,
   PushSubscriptionRepository,
+  DeviceTokenRecord,
+  DeviceTokenRepository,
   HoldStatus,
   MemoryRecord,
   MemoryRepository,
@@ -137,6 +139,38 @@ export class PrismaPushSubscriptionRepository implements PushSubscriptionReposit
   async removeByEndpoint(endpoint: string, userId?: string): Promise<boolean> {
     const res = await this.prisma.pushSubscription.deleteMany({ where: { endpoint, ...(userId ? { userId } : {}) } });
     return res.count > 0;
+  }
+}
+
+const toDevice = (r: { id: string; userId: string; tenantId: string; token: string; platform: string; language: string | null; createdAt: Date }): DeviceTokenRecord => ({
+  id: r.id,
+  userId: r.userId,
+  tenantId: r.tenantId,
+  token: r.token,
+  platform: r.platform === "ios" ? "ios" : "android",
+  language: r.language === "ar" || r.language === "en" ? r.language : undefined,
+  createdAt: r.createdAt,
+});
+
+export class PrismaDeviceTokenRepository implements DeviceTokenRepository {
+  constructor(private readonly prisma: PrismaClient) {}
+
+  async upsert(input: Omit<DeviceTokenRecord, "id" | "createdAt">): Promise<DeviceTokenRecord> {
+    const data = { userId: input.userId, tenantId: input.tenantId, platform: input.platform, language: input.language ?? null };
+    const row = await this.prisma.deviceToken.upsert({ where: { token: input.token }, create: { ...data, token: input.token }, update: data });
+    return toDevice(row);
+  }
+
+  async listByTenant(tenantId: string): Promise<DeviceTokenRecord[]> {
+    return (await this.prisma.deviceToken.findMany({ where: { tenantId }, orderBy: { createdAt: "asc" } })).map(toDevice);
+  }
+
+  async listByUser(userId: string): Promise<DeviceTokenRecord[]> {
+    return (await this.prisma.deviceToken.findMany({ where: { userId }, orderBy: { createdAt: "asc" } })).map(toDevice);
+  }
+
+  async remove(token: string, userId?: string): Promise<boolean> {
+    return (await this.prisma.deviceToken.deleteMany({ where: { token, ...(userId ? { userId } : {}) } })).count > 0;
   }
 }
 

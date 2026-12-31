@@ -45,6 +45,7 @@ model User {
 
   tenant            Tenant             @relation(fields: [tenantId], references: [id])
   pushSubscriptions PushSubscription[]
+  deviceTokens      DeviceToken[]
 
   @@index([tenantId])
 }
@@ -463,6 +464,25 @@ model PaymentIntent {
 
 /// Provider webhook deliveries already processed, keyed by provider and event id, so replays are no-ops.
 /// A dashboard user's browser or phone that asked for push notifications. One row per endpoint; dead endpoints are pruned on send.
+/// A staff phone app's Expo push token, for new-order and "needs a person" notifications.
+model DeviceToken {
+  id        String   @id @default(cuid())
+  userId    String
+  tenantId  String
+  /// ExponentPushToken[...] as the app got it from Expo
+  token     String   @unique
+  /// ios or android
+  platform  String
+  /// en or ar: the language this phone's notifications are written in
+  language  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+}
+
 model PushSubscription {
   id        String   @id @default(cuid())
   userId    String
