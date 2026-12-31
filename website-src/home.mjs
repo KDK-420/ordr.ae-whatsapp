@@ -3,7 +3,7 @@
 
 export const home = {
   // When the home pages last changed, for the sitemap.
-  updated: "2026-12-30",
+  updated: "2026-12-31",
   en: {
     title: "AI WhatsApp Assistant, Bookings and Restaurant POS, UAE | ordr.ae",
     description: "ordr.ae is an AI house in Dubai. Our AI takes orders and bookings on WhatsApp, processes distributor orders and prepares sales quotations, in Arabic and English.",
@@ -22,7 +22,7 @@ export const home = {
     pos: "Till, kitchen screen, stock<br>and online orders.",
     booking: "Manage appointments<br>and bookings on WhatsApp.",
     rail: "BUILT FOR<br>YOUR INDUSTRY",
-    railItems: [["salon", "Salon"], ["spa", "Spa"], ["restaurant", "Restaurant"], ["shop", "Shop"], ["padel", "Padel"], ["resort", "Resort"]],
+    railItems: [["travel", "Travel"], ["salon", "Salon"], ["restaurant", "Restaurant"], ["shop", "Shop"], ["padel", "Padel"], ["resort", "Resort"]],
     railMore: "Explore industries",
     statsLabel: "Platform highlights",
     stats: [
@@ -48,7 +48,7 @@ export const home = {
       small: {
         h3: "Everyday AI for restaurants, shops and service businesses.",
         p: "Ready-made and quick to set up. Take orders and bookings on WhatsApp, run the counter, and keep your team in the conversation.",
-        also: [["guides/whatsapp-class-booking-for-academies", "Academies & classes"], ["guides/events-whatsapp-enquiry-capture", "Events & catering"], ["grocery-whatsapp-ordering", "Grocery stores"]],
+        also: [["travel-agency-whatsapp-chatbot", "Travel agencies"], ["guides/whatsapp-class-booking-for-academies", "Academies & classes"], ["guides/events-whatsapp-enquiry-capture", "Events & catering"], ["grocery-whatsapp-ordering", "Grocery stores"]],
       },
       enterprise: {
         h3: "AI order and sales desks for distributors and field sales teams.",
@@ -128,8 +128,8 @@ export const home = {
       intro: "Every business has different conversations. Choose yours to see how ordr fits.",
       all: "See all industries",
       cards: [
-        ["salon", "salon-booking-software", "Salons & beauty", "Service menus, stylist availability and appointments."],
-        ["spa", "salon-booking-software", "Spas & wellness", "Treatments, packages and recurring visits."],
+        ["travel", "travel-agency-whatsapp-chatbot", "Travel agencies", "Flight, hotel, holiday and visa requests, quotes and changes."],
+        ["salon", "salon-booking-software", "Salons, spas & beauty", "Service menus, treatments, stylist availability and appointments."],
         ["restaurant", "whatsapp-ordering-system", "Restaurants & cafés", "Till, kitchen screen, stock and online orders."],
         ["shop", "sell-on-whatsapp", "Retail & shops", "Product questions, availability and sales enquiries."],
         ["padel", "padel-court-booking-system", "Padel & sports", "Court availability, sessions and reservations."],
@@ -185,7 +185,7 @@ export const home = {
     pos: "كاشير وشاشة مطبخ ومخزون<br>وطلبات إلكترونية.",
     booking: "أدر المواعيد<br>والحجوزات عبر واتساب.",
     rail: "مصمم<br>لقطاعك",
-    railItems: [["salon", "صالون"], ["spa", "سبا"], ["restaurant", "مطعم"], ["shop", "متجر"], ["padel", "بادل"], ["resort", "منتجع"]],
+    railItems: [["travel", "سفر"], ["salon", "صالون"], ["restaurant", "مطعم"], ["shop", "متجر"], ["padel", "بادل"], ["resort", "منتجع"]],
     railMore: "استكشف القطاعات",
     statsLabel: "أبرز مزايا المنصة",
     stats: [
@@ -211,7 +211,7 @@ export const home = {
       small: {
         h3: "ذكاء اصطناعي يومي للمطاعم والمتاجر وأعمال الخدمات.",
         p: "جاهزة وسريعة الإعداد. استقبل الطلبات والحجوزات عبر واتساب، وأدر نقطة البيع، وأبقِ فريقك حاضراً في المحادثة.",
-        also: [["guides/whatsapp-class-booking-for-academies", "الأكاديميات والحصص"], ["guides/events-whatsapp-enquiry-capture", "الفعاليات والتموين"], ["grocery-whatsapp-ordering", "البقالات"]],
+        also: [["travel-agency-whatsapp-chatbot", "وكالات السفر"], ["guides/whatsapp-class-booking-for-academies", "الأكاديميات والحصص"], ["guides/events-whatsapp-enquiry-capture", "الفعاليات والتموين"], ["grocery-whatsapp-ordering", "البقالات"]],
       },
       enterprise: {
         h3: "مكاتب طلبات ومبيعات بالذكاء الاصطناعي للموزعين وفرق المبيعات الميدانية.",
@@ -291,8 +291,8 @@ export const home = {
       intro: "لكل عمل محادثاته الخاصة. اختر قطاعك لترى كيف يناسبك ordr.",
       all: "جميع القطاعات",
       cards: [
-        ["salon", "salon-booking-software", "الصالونات والتجميل", "قوائم الخدمات وتوفر الموظفات والمواعيد."],
-        ["spa", "salon-booking-software", "السبا والعافية", "الجلسات والباقات والزيارات المتكررة."],
+        ["travel", "travel-agency-whatsapp-chatbot", "وكالات السفر", "طلبات الطيران والفنادق والعطلات والتأشيرات وعروض الأسعار والتغييرات."],
+        ["salon", "salon-booking-software", "الصالونات والسبا والتجميل", "قوائم الخدمات والجلسات وتوفر الموظفات والمواعيد."],
         ["restaurant", "whatsapp-ordering-system", "المطاعم والمقاهي", "كاشير وشاشة مطبخ ومخزون وطلبات إلكترونية."],
         ["shop", "sell-on-whatsapp", "التجزئة والمتاجر", "أسئلة المنتجات والتوفر واستفسارات البيع."],
         ["padel", "padel-court-booking-system", "البادل والرياضة", "توفر الملاعب والجلسات والحجوزات."],

@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://ordr.ae/</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2026-12-31</lastmod>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/"/>
@@ -10,7 +10,7 @@
   </url>
   <url>
     <loc>https://ordr.ae/ar/</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2026-12-31</lastmod>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/"/>
@@ -49,8 +49,24 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/guides/whatsapp-business-api-uae/"/>
   </url>
   <url>
+    <loc>https://ordr.ae/travel-agency-whatsapp-chatbot/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/travel-agency-whatsapp-chatbot/"/>
+  </url>
+  <url>
+    <loc>https://ordr.ae/ar/travel-agency-whatsapp-chatbot/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/travel-agency-whatsapp-chatbot/"/>
+  </url>
+  <url>
     <loc>https://ordr.ae/industries/</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-31</lastmod>
     <priority>0.8</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/industries/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/industries/"/>
@@ -58,7 +74,7 @@
   </url>
   <url>
     <loc>https://ordr.ae/ar/industries/</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-31</lastmod>
     <priority>0.8</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/industries/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/industries/"/>
@@ -417,6 +433,22 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/dubai/whatsapp-sales-crm/"/>
   </url>
   <url>
+    <loc>https://ordr.ae/dubai/travel-agency-whatsapp-chatbot/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/dubai/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/dubai/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/dubai/travel-agency-whatsapp-chatbot/"/>
+  </url>
+  <url>
+    <loc>https://ordr.ae/ar/dubai/travel-agency-whatsapp-chatbot/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/dubai/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/dubai/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/dubai/travel-agency-whatsapp-chatbot/"/>
+  </url>
+  <url>
     <loc>https://ordr.ae/abu-dhabi/restaurant-whatsapp-ordering/</loc>
     <lastmod>2026-12-21</lastmod>
     <priority>0.6</priority>
@@ -575,6 +607,22 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/abu-dhabi/whatsapp-sales-crm/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/abu-dhabi/whatsapp-sales-crm/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/abu-dhabi/whatsapp-sales-crm/"/>
+  </url>
+  <url>
+    <loc>https://ordr.ae/abu-dhabi/travel-agency-whatsapp-chatbot/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/abu-dhabi/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/abu-dhabi/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/abu-dhabi/travel-agency-whatsapp-chatbot/"/>
+  </url>
+  <url>
+    <loc>https://ordr.ae/ar/abu-dhabi/travel-agency-whatsapp-chatbot/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/abu-dhabi/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/abu-dhabi/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/abu-dhabi/travel-agency-whatsapp-chatbot/"/>
   </url>
   <url>
     <loc>https://ordr.ae/sharjah/restaurant-whatsapp-ordering/</loc>
@@ -737,6 +785,22 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/sharjah/whatsapp-sales-crm/"/>
   </url>
   <url>
+    <loc>https://ordr.ae/sharjah/travel-agency-whatsapp-chatbot/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/sharjah/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/sharjah/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/sharjah/travel-agency-whatsapp-chatbot/"/>
+  </url>
+  <url>
+    <loc>https://ordr.ae/ar/sharjah/travel-agency-whatsapp-chatbot/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/sharjah/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/sharjah/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/sharjah/travel-agency-whatsapp-chatbot/"/>
+  </url>
+  <url>
     <loc>https://ordr.ae/ajman/restaurant-whatsapp-ordering/</loc>
     <lastmod>2026-12-21</lastmod>
     <priority>0.6</priority>
@@ -895,6 +959,22 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/ajman/whatsapp-sales-crm/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/ajman/whatsapp-sales-crm/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/ajman/whatsapp-sales-crm/"/>
+  </url>
+  <url>
+    <loc>https://ordr.ae/ajman/travel-agency-whatsapp-chatbot/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/ajman/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/ajman/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/ajman/travel-agency-whatsapp-chatbot/"/>
+  </url>
+  <url>
+    <loc>https://ordr.ae/ar/ajman/travel-agency-whatsapp-chatbot/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/ajman/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/ajman/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/ajman/travel-agency-whatsapp-chatbot/"/>
   </url>
   <url>
     <loc>https://ordr.ae/ras-al-khaimah/restaurant-whatsapp-ordering/</loc>
@@ -1057,6 +1137,22 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/ras-al-khaimah/whatsapp-sales-crm/"/>
   </url>
   <url>
+    <loc>https://ordr.ae/ras-al-khaimah/travel-agency-whatsapp-chatbot/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/ras-al-khaimah/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/ras-al-khaimah/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/ras-al-khaimah/travel-agency-whatsapp-chatbot/"/>
+  </url>
+  <url>
+    <loc>https://ordr.ae/ar/ras-al-khaimah/travel-agency-whatsapp-chatbot/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/ras-al-khaimah/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/ras-al-khaimah/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/ras-al-khaimah/travel-agency-whatsapp-chatbot/"/>
+  </url>
+  <url>
     <loc>https://ordr.ae/fujairah/restaurant-whatsapp-ordering/</loc>
     <lastmod>2026-12-21</lastmod>
     <priority>0.6</priority>
@@ -1215,6 +1311,22 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/fujairah/whatsapp-sales-crm/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/fujairah/whatsapp-sales-crm/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/fujairah/whatsapp-sales-crm/"/>
+  </url>
+  <url>
+    <loc>https://ordr.ae/fujairah/travel-agency-whatsapp-chatbot/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/fujairah/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/fujairah/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/fujairah/travel-agency-whatsapp-chatbot/"/>
+  </url>
+  <url>
+    <loc>https://ordr.ae/ar/fujairah/travel-agency-whatsapp-chatbot/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/fujairah/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/fujairah/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/fujairah/travel-agency-whatsapp-chatbot/"/>
   </url>
   <url>
     <loc>https://ordr.ae/umm-al-quwain/restaurant-whatsapp-ordering/</loc>
@@ -1377,6 +1489,22 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/umm-al-quwain/whatsapp-sales-crm/"/>
   </url>
   <url>
+    <loc>https://ordr.ae/umm-al-quwain/travel-agency-whatsapp-chatbot/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/umm-al-quwain/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/umm-al-quwain/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/umm-al-quwain/travel-agency-whatsapp-chatbot/"/>
+  </url>
+  <url>
+    <loc>https://ordr.ae/ar/umm-al-quwain/travel-agency-whatsapp-chatbot/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/umm-al-quwain/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/umm-al-quwain/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/umm-al-quwain/travel-agency-whatsapp-chatbot/"/>
+  </url>
+  <url>
     <loc>https://ordr.ae/al-ain/restaurant-whatsapp-ordering/</loc>
     <lastmod>2026-12-21</lastmod>
     <priority>0.6</priority>
@@ -1535,6 +1663,22 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/al-ain/whatsapp-sales-crm/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/al-ain/whatsapp-sales-crm/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/al-ain/whatsapp-sales-crm/"/>
+  </url>
+  <url>
+    <loc>https://ordr.ae/al-ain/travel-agency-whatsapp-chatbot/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/al-ain/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/al-ain/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/al-ain/travel-agency-whatsapp-chatbot/"/>
+  </url>
+  <url>
+    <loc>https://ordr.ae/ar/al-ain/travel-agency-whatsapp-chatbot/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/al-ain/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/al-ain/travel-agency-whatsapp-chatbot/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/al-ain/travel-agency-whatsapp-chatbot/"/>
   </url>
   <url>
     <loc>https://ordr.ae/guides/restaurant-whatsapp-ordering-setup/</loc>
@@ -2335,6 +2479,86 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/blog/sales-ten-person-team-big-crm/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/blog/sales-ten-person-team-big-crm/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/blog/sales-ten-person-team-big-crm/"/>
+  </url>
+  <url>
+    <loc>https://ordr.ae/guides/whatsapp-chatbot-travel-agency-setup/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/guides/whatsapp-chatbot-travel-agency-setup/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/guides/whatsapp-chatbot-travel-agency-setup/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/guides/whatsapp-chatbot-travel-agency-setup/"/>
+  </url>
+  <url>
+    <loc>https://ordr.ae/ar/guides/whatsapp-chatbot-travel-agency-setup/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/guides/whatsapp-chatbot-travel-agency-setup/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/guides/whatsapp-chatbot-travel-agency-setup/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/guides/whatsapp-chatbot-travel-agency-setup/"/>
+  </url>
+  <url>
+    <loc>https://ordr.ae/guides/flight-enquiry-details-on-whatsapp/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/guides/flight-enquiry-details-on-whatsapp/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/guides/flight-enquiry-details-on-whatsapp/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/guides/flight-enquiry-details-on-whatsapp/"/>
+  </url>
+  <url>
+    <loc>https://ordr.ae/ar/guides/flight-enquiry-details-on-whatsapp/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/guides/flight-enquiry-details-on-whatsapp/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/guides/flight-enquiry-details-on-whatsapp/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/guides/flight-enquiry-details-on-whatsapp/"/>
+  </url>
+  <url>
+    <loc>https://ordr.ae/guides/travel-quotation-on-whatsapp/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/guides/travel-quotation-on-whatsapp/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/guides/travel-quotation-on-whatsapp/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/guides/travel-quotation-on-whatsapp/"/>
+  </url>
+  <url>
+    <loc>https://ordr.ae/ar/guides/travel-quotation-on-whatsapp/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/guides/travel-quotation-on-whatsapp/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/guides/travel-quotation-on-whatsapp/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/guides/travel-quotation-on-whatsapp/"/>
+  </url>
+  <url>
+    <loc>https://ordr.ae/blog/travel-chatbot-or-booking-engine/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/blog/travel-chatbot-or-booking-engine/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/blog/travel-chatbot-or-booking-engine/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/blog/travel-chatbot-or-booking-engine/"/>
+  </url>
+  <url>
+    <loc>https://ordr.ae/ar/blog/travel-chatbot-or-booking-engine/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/blog/travel-chatbot-or-booking-engine/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/blog/travel-chatbot-or-booking-engine/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/blog/travel-chatbot-or-booking-engine/"/>
+  </url>
+  <url>
+    <loc>https://ordr.ae/blog/flight-changes-cancellations-on-whatsapp/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/blog/flight-changes-cancellations-on-whatsapp/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/blog/flight-changes-cancellations-on-whatsapp/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/blog/flight-changes-cancellations-on-whatsapp/"/>
+  </url>
+  <url>
+    <loc>https://ordr.ae/ar/blog/flight-changes-cancellations-on-whatsapp/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ordr.ae/blog/flight-changes-cancellations-on-whatsapp/"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://ordr.ae/ar/blog/flight-changes-cancellations-on-whatsapp/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ordr.ae/blog/flight-changes-cancellations-on-whatsapp/"/>
   </url>
   <url>
     <loc>https://ordr.ae/guides/whatsapp-business-app-or-api-checklist/</loc>

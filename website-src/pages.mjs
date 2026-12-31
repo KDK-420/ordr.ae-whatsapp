@@ -2,6 +2,7 @@
 // Keep claims to what the product does today: see "What is mocked" in docs/RUNBOOK.md.
 // Inside text, {{slug}} becomes the link to that page in the same language.
 
+import { travelAgency } from "./travel.mjs";
 import { distributors } from "./distributors.mjs";
 import { salesDesk } from "./sales.mjs";
 import { posOverview, suitePages } from "./suite.mjs";
@@ -488,6 +489,7 @@ export const pages = [
 
   posOverview,
   ...suitePages,
+  travelAgency,
   salesDesk,
   distributors,
 
@@ -554,7 +556,7 @@ export const pages = [
     slug: "industries",
     host: "main",
     path: "/industries/",
-    updated: "2026-11-17",
+    updated: "2026-12-31",
     label: { en: "All industries", ar: "جميع القطاعات" },
     en: {
       title: "Industries We Serve in the UAE: WhatsApp Orders and Bookings | ordr.ae",
@@ -564,7 +566,7 @@ export const pages = [
       sections: [
         { h: "Selling products: ordr POS", p: "<a href=\"{{whatsapp-ordering-system}}\">ordr POS</a> is ready today for these businesses:", ticks: ["<a href=\"{{restaurant-whatsapp-ordering}}\">Restaurants, cafés and cloud kitchens</a>", "<a href=\"{{coffee-shop-pos}}\">Coffee shops</a>", "<a href=\"{{grocery-whatsapp-ordering}}\">Grocery stores and supermarkets</a>", "<a href=\"{{sell-on-whatsapp}}\">Shops selling products with sizes and stock</a>"] },
         { h: "Also a good fit for ordr POS", p: "These businesses sell the same way, so they can run on the same system. Tell us about yours and we'll set it up with you.", ticks: ["Bakeries and sweet shops", "Coffee roasters", "Butchers and fish shops", "Flower and gift shops", "Water and gas delivery", "Laundry with pickup and delivery"] },
-        { h: "Selling time: ordr Booking", p: "<a href=\"{{whatsapp-booking-system}}\">ordr Booking</a> is ready today for these businesses:", ticks: ["<a href=\"{{salon-booking-software}}\">Salons, spas, barbershops and nail bars</a>", "<a href=\"{{padel-court-booking-system}}\">Padel, tennis and football courts</a>", "<a href=\"{{hotel-whatsapp-booking}}\">Hotels, resorts and guesthouses</a>"] },
+        { h: "Selling time: ordr Booking", p: "<a href=\"{{whatsapp-booking-system}}\">ordr Booking</a> is ready today for these businesses:", ticks: ["<a href=\"{{salon-booking-software}}\">Salons, spas, barbershops and nail bars</a>", "<a href=\"{{padel-court-booking-system}}\">Padel, tennis and football courts</a>", "<a href=\"{{hotel-whatsapp-booking}}\">Hotels, resorts and guesthouses</a>", "<a href=\"{{travel-agency-whatsapp-chatbot}}\">Travel agencies: requests, quotes and after-sales</a>"] },
         { h: "Also a good fit for ordr Booking", p: "These businesses book time with a person or a resource, so they can run on the same system. Tell us about yours and we'll set it up with you.", ticks: ["Car wash and detailing", "Pet grooming", "Tutors and music teachers", "Photography studios", "Massage and wellness centres", "Meeting rooms and event spaces"] },
         { h: "Not sure where you fit?", p: "If customers ask you about prices and availability, we can probably help. <a href=\"mailto:hello@ordr.ae?subject=ordr.ae%20for%20my%20business\">Write to us</a> and tell us how you sell today." },
       ],
@@ -583,7 +585,7 @@ export const pages = [
       sections: [
         { h: "بيع المنتجات: ordr POS", p: "<a href=\"{{whatsapp-ordering-system}}\">ordr POS</a> جاهز اليوم لهذه الأنشطة:", ticks: ["<a href=\"{{restaurant-whatsapp-ordering}}\">المطاعم والمقاهي والمطابخ السحابية</a>", "<a href=\"{{coffee-shop-pos}}\">محلات القهوة</a>", "<a href=\"{{grocery-whatsapp-ordering}}\">البقالات والسوبرماركت</a>", "<a href=\"{{sell-on-whatsapp}}\">المتاجر التي تبيع منتجات بأحجام ومخزون</a>"] },
         { h: "يناسب ordr POS أيضاً", p: "هذه الأنشطة تبيع بالطريقة نفسها، فيمكنها العمل على النظام نفسه. أخبرنا عن نشاطك ونجهزه معك.", ticks: ["المخابز ومحلات الحلويات", "محامص القهوة", "الملاحم ومحلات الأسماك", "محلات الزهور والهدايا", "توصيل المياه والغاز", "المغاسل مع الاستلام والتوصيل"] },
-        { h: "بيع الوقت: ordr Booking", p: "<a href=\"{{whatsapp-booking-system}}\">ordr Booking</a> جاهز اليوم لهذه الأنشطة:", ticks: ["<a href=\"{{salon-booking-software}}\">الصالونات والسبا وصالونات الحلاقة والأظافر</a>", "<a href=\"{{padel-court-booking-system}}\">ملاعب البادل والتنس وكرة القدم</a>", "<a href=\"{{hotel-whatsapp-booking}}\">الفنادق والمنتجعات وبيوت الضيافة</a>"] },
+        { h: "بيع الوقت: ordr Booking", p: "<a href=\"{{whatsapp-booking-system}}\">ordr Booking</a> جاهز اليوم لهذه الأنشطة:", ticks: ["<a href=\"{{salon-booking-software}}\">الصالونات والسبا وصالونات الحلاقة والأظافر</a>", "<a href=\"{{padel-court-booking-system}}\">ملاعب البادل والتنس وكرة القدم</a>", "<a href=\"{{hotel-whatsapp-booking}}\">الفنادق والمنتجعات وبيوت الضيافة</a>", "<a href=\"{{travel-agency-whatsapp-chatbot}}\">وكالات السفر: الطلبات وعروض الأسعار وما بعد البيع</a>"] },
         { h: "يناسب ordr Booking أيضاً", p: "هذه الأنشطة تحجز وقتاً مع شخص أو مورد، فيمكنها العمل على النظام نفسه. أخبرنا عن نشاطك ونجهزه معك.", ticks: ["غسيل السيارات وتلميعها", "العناية بالحيوانات الأليفة", "المدرسون ومعلمو الموسيقى", "استوديوهات التصوير", "مراكز المساج والعافية", "قاعات الاجتماعات والمناسبات"] },
         { h: "لست متأكداً من موقعك؟", p: "إذا كان عملاؤك يسألونك عن الأسعار والتوفر، فالأرجح أننا نستطيع المساعدة. <a href=\"mailto:hello@ordr.ae?subject=ordr.ae%20for%20my%20business\">راسلنا</a> وأخبرنا كيف تبيع اليوم." },
       ],

@@ -8,7 +8,7 @@ export const hubs = {
     areasLine: "It works the same way across {city}, including",
     goLiveFaq: ["How quickly can a business in {city} go live?", "Contact us on WhatsApp or by email and we will show you a preview within 48 hours. Most businesses go live within days, not weeks."],
     cityTitle: "WhatsApp Ordering and Booking Systems in {city} | ordr.ae",
-    cityDescription: "WhatsApp ordering, booking and sales systems for businesses in {city}: restaurants, cafés, groceries, shops, salons, padel courts, hotels and academies.",
+    cityDescription: "WhatsApp ordering, booking and sales systems for businesses in {city}: restaurants, cafés, groceries, shops, salons, padel courts, hotels, travel agencies.",
     cityH1: "WhatsApp ordering and booking <em>in {city}.</em>",
     cityIndex: "Choose your business type",
     guides: {

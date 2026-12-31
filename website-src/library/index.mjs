@@ -23,6 +23,7 @@ import retail from "./verticals/retail.mjs";
 import sales from "./verticals/sales.mjs";
 import salon from "./verticals/salon.mjs";
 import sports from "./verticals/sports.mjs";
+import travel from "./verticals/travel.mjs";
 
 export const PUBLISHED = "2026-12-21";
 // The "WhatsApp automation in the AI era" series (ai/*.mjs): six groups of articles under their own hub page.
@@ -30,7 +31,7 @@ export const PUBLISHED = "2026-12-21";
 const AI_PUBLISHED = "2026-12-27";
 const AI_HUB = "whatsapp-automation";
 const aiGroups = [["start", aiStart], ["trust", aiTrust], ["growth", aiGrowth], ["operate", aiOperate], ["ordering", aiOrdering], ["services", aiServices], ["sales", aiSales], ["b2b", aiB2b]];
-export const verticals = [restaurant, cafe, grocery, retail, salon, sports, hotel, academy, events, sales];
+export const verticals = [restaurant, cafe, grocery, retail, salon, sports, hotel, academy, events, sales, travel];
 export { cities };
 
 const LANGS = ["en", "ar"];
@@ -52,7 +53,7 @@ function localPage(city, v, cityIndex, verticalIndex) {
   const next = cities[(cityIndex + 1) % cities.length];
   return {
     slug: localSlug(city, v), host: "main", path: `/${city.id}/${v.slug}/`, parent: citySlug(city), icon: v.icon, demos: v.demos,
-    updated: PUBLISHED, published: PUBLISHED,
+    updated: v.published ?? PUBLISHED, published: v.published ?? PUBLISHED,
     label: both((lang) => fill(v[lang].cityLabel, { city: city[lang].name })),
     ...both((lang) => {
       const c = city[lang];
@@ -62,8 +63,8 @@ function localPage(city, v, cityIndex, verticalIndex) {
       const kind = c.kinds[v.kind];
       const h = hubs[lang];
       const areasLine = `${h.areasLine} ${areas.join(h.comma)}.`;
-      // An event is requested in the chat and confirmed by the office, so the city's text about instant bookings does not apply.
-      const generic = v.id !== "events";
+      // An event or a trip is requested in the chat and confirmed by the office, so the city's text about instant bookings does not apply.
+      const generic = v.id !== "events" && v.id !== "travel";
       return fill({
         title: t.title, description: t.description, h1: t.h1, lead: t.lead, chat: t.chat,
         sections: generic
@@ -101,7 +102,7 @@ function articlePage(a, v) {
   const related = v ? [v.page, siblings[0], localSlug(cities[0], v)] : [a.related ?? "whatsapp-chatbot", siblings[0], siblings[1]];
   return {
     slug: articleSlug(a), host: "main", path: `/${articleSlug(a)}/`, parent: a.type === "blog" ? "blog" : "guides", guide: true,
-    icon: v ? v.icon : "spark", demos: v ? v.demos : ["store", "chat"], updated: PUBLISHED, published: PUBLISHED,
+    icon: v ? v.icon : "spark", demos: v ? v.demos : ["store", "chat"], updated: v?.published ?? PUBLISHED, published: v?.published ?? PUBLISHED,
     label: both((lang) => a[lang].label),
     ...both((lang) => ({ ...a[lang], related })),
   };

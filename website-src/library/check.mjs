@@ -9,7 +9,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const CITY_IDS = cities.map((c) => c.id);
 const LONGEST = { en: "Ras Al Khaimah", ar: "رأس الخيمة" };
 const CORE = new Set(pages.map((p) => p.slug));
-const ICONS = ["restaurant", "coffee", "grocery", "shop", "salon", "spa", "padel", "resort", "cap", "users", "sales", "booking", "pos"];
+const ICONS = ["restaurant", "coffee", "grocery", "shop", "salon", "spa", "padel", "resort", "cap", "users", "sales", "booking", "pos", "travel"];
 const DEMOS = ["store", "coffee", "chat"];
 const BANNED = [/minotti/i, /talabat/i, /deliveroo/i, /careem/i, /\bNoon (Food|app)\b/, /zomato/i, /\bfresha\b/i, /gallabox/i, /—/, /\d+\s?%\s+(of|more|less|increase)/i, /guarantee/i];
 const ARABIC = /[\u0600-\u06FF]/;
