@@ -21,9 +21,13 @@ const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "website");
 const UPDATED = "2026-11-06";
 // A live demo restaurant, linked from the restaurant suite pages. It is hidden from search engines.
 const STORE_DEMO = "https://daybreak.ordr.ae";
-// Visitor analytics are off until a site id is set here. With one set, every page loads Plausible
-// (no cookies) and assets/site.js reports "Book a demo" clicks as a goal.
-const ANALYTICS = { plausibleDomain: "" };
+// Visitor analytics are off until an id is set here. gaId is a Google Analytics 4 measurement id
+// ("G-XXXXXXXXXX"): with it set, every page loads the Google tag (which sets cookies) and the scripts in
+// assets/ report demo clicks, enquiries and the landing pages' events to it. plausibleDomain does the same
+// for Plausible (no cookies). Either, both or neither can be set. The tag below is the snippet Google
+// Analytics gives for the "ordr.ae" property (KDK420 account, stream "ordr.ae website").
+const ANALYTICS = { gaId: "G-32E8H51RR4", plausibleDomain: "" };
+if (ANALYTICS.gaId && !/^G-[A-Z0-9]{6,}$/.test(ANALYTICS.gaId)) throw new Error(`ANALYTICS.gaId is not a GA4 measurement id: ${ANALYTICS.gaId}`);
 const BROWSER_DEMO = "https://app.ordr.ae/chat/demo-salon";
 // Where "Book a demo" goes, on every page: the team's WhatsApp, not the demo bot's number in UI.whatsapp.
 const DEMO_REQUEST = {
@@ -213,7 +217,9 @@ ${landing ? `  <link rel="preload" href="/assets/landing/inter.woff2" as="font" 
   <link rel="preload" as="style" href="${FONTS[lang]}" onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link rel="stylesheet" href="${FONTS[lang]}"></noscript>
   <link rel="stylesheet" href="${asset("styles.css")}">`}
-  <script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": graph })}</script>${ANALYTICS.plausibleDomain ? `
+  <script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": graph })}</script>${ANALYTICS.gaId ? `
+  <script async src="https://www.googletagmanager.com/gtm.js?id=${ANALYTICS.gaId}"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date());</script>` : ""}${ANALYTICS.plausibleDomain ? `
   <script defer data-domain="${ANALYTICS.plausibleDomain}" src="https://plausible.io/js/script.js"></script>` : ""}
 </head>
 <body>

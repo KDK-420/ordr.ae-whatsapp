@@ -32,8 +32,8 @@ Stores (`<slug>.ordr.ae`):
 
 Not done in phase 1, and why:
 
-- **Analytics is not switched on.** It needs an account. Set `ANALYTICS.plausibleDomain` in
-  `website-src/build.mjs`, or say which tool you use.
+- **Analytics is Google Analytics 4**, property "ordr.ae" in the KDK420 account, set as
+  `ANALYTICS.gaId` in `website-src/build.mjs`. The site has no cookie notice yet.
 - **Separate Search Console properties** for the three hosts are created in Search Console, not
   in code.
 - **Social profiles** are not in the organisation data, because none were supplied.

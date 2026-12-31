@@ -71,5 +71,7 @@ and the visitor presses send. On a computer, where WhatsApp may not be installed
 `ENQUIRY_EMAIL_TO` are set on the server) and stores nothing. If the app does not answer or cannot send the
 email, the form opens WhatsApp instead, so the website can be published before the app is deployed.
 
-Visitor analytics are off until `ANALYTICS.plausibleDomain` is set in `website-src/build.mjs`.
-With it set, every page loads Plausible and "Book a demo" clicks are counted as a goal.
+Visitor analytics are off until an id is set in `ANALYTICS` in `website-src/build.mjs`. With `gaId` (a
+Google Analytics 4 measurement id, `G-XXXXXXXXXX`) every page loads the Google tag, and "Book a demo" clicks
+(`book_demo_click`), enquiries (`generate_lead`) and the landing pages' events are sent to it. With
+`plausibleDomain` every page loads Plausible and the same clicks are counted as goals.

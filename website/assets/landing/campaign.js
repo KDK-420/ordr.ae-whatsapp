@@ -3,7 +3,7 @@
 'use strict';
 const all=(s,root=document)=>[...root.querySelectorAll(s)];
 const arabic=document.documentElement.lang==='ar';
-const track=(event,detail={})=>{(window.dataLayer=window.dataLayer||[]).push({event,language:arabic?'ar':'en',...detail})};
+const track=(event,detail={})=>{const data={language:arabic?'ar':'en',...detail};if(typeof window.gtag==='function')window.gtag('event',event,data);else(window.dataLayer=window.dataLayer||[]).push({event,...data})};
 
 all('[data-contact]').forEach(a=>a.addEventListener('click',()=>track('contact_click',{channel:a.dataset.contact})));
 

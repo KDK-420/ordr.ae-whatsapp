@@ -206,6 +206,7 @@
 // Counts "Book a demo" clicks as a goal when visitor analytics are switched on in website-src/build.mjs.
 document.querySelectorAll('a[href*="wa.me/971501122420"]').forEach((a) => a.addEventListener("click", () => {
   if (typeof window.plausible === "function") window.plausible("Book a demo", { props: { page: location.pathname } });
+  if (typeof window.gtag === "function") window.gtag("event", "book_demo_click", { channel: "whatsapp" });
 }));
 
 // The enquiry form at the end of each page. On a phone the answers are written into a WhatsApp message to the
@@ -223,7 +224,10 @@ document.querySelectorAll("form.enquiry").forEach((form) => {
   }));
   const page = `${location.host}${location.pathname}`;
   const show = (name) => form.querySelectorAll("[data-note]").forEach((note) => { note.hidden = note.dataset.note !== name; });
-  const goal = (how) => { if (typeof window.plausible === "function") window.plausible("Enquiry form", { props: { page: location.pathname, how } }); };
+  const goal = (how) => {
+    if (typeof window.plausible === "function") window.plausible("Enquiry form", { props: { page: location.pathname, how } });
+    if (typeof window.gtag === "function") window.gtag("event", "generate_lead", { form: "enquiry", how });
+  };
   const openWhatsApp = () => {
     const lines = [form.dataset.intro, ""];
     fields.forEach((f) => { if (f.input.value.trim()) lines.push(`${f.label}: ${f.input.value.trim()}`); });

@@ -5,7 +5,7 @@ const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
 const arabic=document.documentElement.lang==='ar';
 let format=0,approved=false,chosen='',entry='';
 const t=(en,ar)=>arabic?ar:en;
-const track=(event,detail={})=>{(window.dataLayer=window.dataLayer||[]).push({event,language:arabic?'ar':'en',...detail})};
+const track=(event,detail={})=>{const data={language:arabic?'ar':'en',...detail};if(typeof window.gtag==='function')window.gtag('event',event,data);else(window.dataLayer=window.dataLayer||[]).push({event,...data})};
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
 
 // The sample order. Three formats from three trades (a café, a contractor, a garage), each with two lines
