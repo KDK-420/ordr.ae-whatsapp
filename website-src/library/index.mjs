@@ -52,7 +52,7 @@ const localSlug = (city, v) => `${city.id}/${v.slug}`;
 function localPage(city, v, cityIndex, verticalIndex) {
   const next = cities[(cityIndex + 1) % cities.length];
   return {
-    slug: localSlug(city, v), host: "main", path: `/${city.id}/${v.slug}/`, parent: citySlug(city), icon: v.icon, demos: v.demos,
+    slug: localSlug(city, v), host: "main", path: `/${city.id}/${v.slug}/`, parent: citySlug(city), icon: v.icon, demos: v.demos, learn: v.page,
     updated: v.published ?? PUBLISHED, published: v.published ?? PUBLISHED,
     label: both((lang) => fill(v[lang].cityLabel, { city: city[lang].name })),
     ...both((lang) => {
@@ -102,7 +102,7 @@ function articlePage(a, v) {
   const related = v ? [v.page, siblings[0], localSlug(cities[0], v)] : [a.related ?? "whatsapp-chatbot", siblings[0], siblings[1]];
   return {
     slug: articleSlug(a), host: "main", path: `/${articleSlug(a)}/`, parent: a.type === "blog" ? "blog" : "guides", guide: true,
-    icon: v ? v.icon : "spark", demos: v ? v.demos : ["store", "chat"], updated: v?.published ?? PUBLISHED, published: v?.published ?? PUBLISHED,
+    icon: v ? v.icon : "spark", demos: v ? v.demos : ["store", "chat"], learn: v?.page, updated: v?.published ?? PUBLISHED, published: v?.published ?? PUBLISHED,
     label: both((lang) => a[lang].label),
     ...both((lang) => ({ ...a[lang], related })),
   };

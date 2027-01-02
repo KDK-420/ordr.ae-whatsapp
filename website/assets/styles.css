@@ -37,13 +37,14 @@ summary.faq-q::-webkit-details-marker{display:none}
 @media(max-width:960px){.outline-link.demo-link{display:inline-block;padding:10px 15px;font-size:13px}.nav-right{gap:10px}}
 
 /* Inner pages */
-.stage-page{grid-template-columns:minmax(0,1.3fr) minmax(285px,.7fr);gap:70px;min-height:640px}
+.stage-page{grid-template-columns:minmax(0,1.12fr) minmax(285px,.88fr);gap:48px;min-height:640px}
 .stage-text{grid-template-columns:minmax(0,1fr);min-height:0;padding:54px 0 96px}
-.hero-page h1{font-size:clamp(40px,3.9vw,64px);letter-spacing:-2.6px}
+.hero-page h1{font-size:clamp(40px,3.9vw,64px);letter-spacing:-2.6px;text-wrap:balance}
 .hero-page .hero-copy>p{max-width:600px}
 .stage-text .hero-copy>p{max-width:760px}
 .crumbs{display:flex;flex-wrap:wrap;gap:10px;font-size:13px;color:#aeb4bd;margin-bottom:34px}
 .crumbs a:hover{color:var(--green)}
+.watch-icon svg{width:18px;height:18px}
 .hero-note{font-size:14px;color:#9ea5af;margin:22px 0 0}
 .chat-note{align-self:center;background:#fff9;border-radius:8px;padding:4px 9px;font-size:9px;color:#5c6b66}
 .fake-input{flex:1;background:#fff;border-radius:18px;padding:8px 11px;font-size:11px;color:#8b9894}
